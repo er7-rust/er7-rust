@@ -209,6 +209,29 @@ key this crate has (`separators.truncation`) is the case the plain type
 genuinely hides: it silently defaults to `None`, with no error at all,
 where `Strict<Message>` catches it.
 
+## Command-line tools
+
+Both CLIs ship with their crates (`cargo install er7`, `cargo install er7-redact`):
+
+```sh
+er7 message.er7                       # outline: one line per value, labelled with its HL7 path
+er7 -q PID-5.1 -q 'OBX[2]-5' file     # print values at paths (repeatable); "-" or no FILE reads stdin
+er7 -n -t lf message.er7              # rewrite as canonical ER7 (terminator cr|lf|crlf)
+er7 -m 2 batch.er7                    # use only the 2nd message of a batch
+er7 -r message.er7                    # show text as sent, escapes undecoded
+er7-redact -p policy -r RULE -k N -o out.er7 message.er7   # see `er7-redact --help` for policies, --show-policy
+```
+
+`--normalize` and `--query` are mutually exclusive. Run each binary with `--help` for the current option list.
+
+## Troubleshooting
+
+- **`parse` fails**: the only rejected inputs are a missing or unusable `MSH` header. Check the message really starts with `MSH|^~\&|` and that the segment terminator is `\r`, `\n` or `\r\n` as your source emits it.
+- **A value comes back changed after a round trip**: something edited `raw` directly or normalized whitespace upstream; use `Subcomponent::set` and never trim.
+- **A query returns nothing**: `query` is the first match; absent and empty are different. Use `query_all` and check `is_null()` / `is_empty()` explicitly.
+- **Redaction missed a field**: run `er7-redact --uncovered` to list positions no rule names.
+- **MSRV**: the crates track the repository toolchain policy (N-2); see each crate's `Cargo.toml` `rust-version`.
+
 ## Where to look next
 
 Each crate ships its own tutorial-style docs and a spec that is the
@@ -219,7 +242,8 @@ documentation before guessing at an edge case:
 - <https://er7-rust.github.io/> — worked examples for the format, paths,
   escapes, the CLI, and the ecosystem as a whole
 - <https://github.com/er7-rust/er7-rust> — source, specs (`spec/` in each
-  crate directory), and runnable `examples/`
+  crate directory), and runnable `examples/` (`cargo run -p er7 --example parse_a_message`)
+- `docs/getting-started`, `docs/which-crate`, `docs/hl7-v2-for-rust-developers`, `docs/glossary` in the repo
 
 ---
 
