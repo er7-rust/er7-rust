@@ -42,7 +42,7 @@ straight to the code.
 
 ## Make targets
 
-`make help` lists them: `check-trademarks`, `test-coverage` (tarpaulin, 95% floor; CI runs the strict `bin/test-coverage --llvm`, 100% of lines), `ci-minimum-supported-rust-version` (N-2 and N-1), `github-pages` / `publish` (push monorepo, then split the site subdir to the `github-pages` remote), `site-dev`, `site-check`, `test-benchmarks`.
+`make help` lists them: `check-trademarks`, `test-coverage` (100% published-source line coverage via cargo-llvm-cov), `ci-minimum-supported-rust-version` (N-2 and N-1), `github-pages` / `publish` (push monorepo, then split the site subdir to the `github-pages` remote), `site-dev`, `site-check`, `test-benchmarks`.
 
 ## The one discipline that binds every change
 
