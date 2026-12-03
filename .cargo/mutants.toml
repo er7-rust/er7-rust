@@ -1,0 +1,2 @@
+# cargo-mutants builds with the small profile defined in the root Cargo.toml.
+profile = "mutants"

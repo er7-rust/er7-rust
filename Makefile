@@ -11,7 +11,7 @@ SITE := er7-rust.github.io
 .PHONY: help
 help:
 	@echo 'check-trademarks  enforce the HL7 fair-use rules across the tree'
-	@echo 'test-coverage    require 100% published-source line coverage'
+	@echo 'test-coverage    published-source line coverage (tarpaulin, 95% floor)'
 	@echo 'ci-minimum-supported-rust-version  check the two supported older Rust minors'
 	@echo 'github-pages  push the monorepo, then publish the site (publish: same thing)'
 	@echo 'site-dev    run the site locally at http://localhost:5173'
@@ -24,8 +24,8 @@ help:
 check-trademarks:
 	@bin/check-trademarks
 
-# Merged executable-line coverage across the published crates. Requires
-# cargo-llvm-cov and the llvm-tools-preview rustup component; CI installs both.
+# Merged line coverage across the published crates. Requires cargo-tarpaulin and
+# the llvm-tools component. CI runs the strict `bin/test-coverage --llvm`.
 .PHONY: test-coverage
 test-coverage:
 	@bin/test-coverage

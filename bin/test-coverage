@@ -1,19 +1,24 @@
 #!/bin/sh
-# Require every executable line in the three published crates' source trees
-# to run in at least one test target. cargo-llvm-cov's summary adds duplicate
-# monomorphizations from every integration/example binary; LCOV instead gives
-# one merged DA record per source line, which is the stable quantity this gate
-# intentionally checks.
+# Line coverage for the three published crates' source trees.
+#
+#   bin/test-coverage                 cargo-tarpaulin; each crate must reach 95%
+#   bin/test-coverage --llvm          cargo-llvm-cov; every line must run (CI gate)
+#   bin/test-coverage --check FILE    only check an existing LCOV report, at 100%
+#                                     (bin/test-coverage-selftest uses it)
+#
+# Both tools are read through LCOV: one merged DA record per source line.
+# Tarpaulin attributes a few match-arm and generic lines as unexecuted that
+# llvm-cov counts as executed, so its floor is 95% and the strict gate stays
+# with llvm-cov.
 
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+floor=100
 
-# `bin/test-coverage --check FILE.lcov` skips the build and only checks an
-# existing LCOV report; bin/test-coverage-selftest uses it.
 if [ "${1:-}" = "--check" ]; then
     report=${2:?usage: bin/test-coverage --check FILE.lcov}
-else
+elif [ "${1:-}" = "--llvm" ]; then
     tmp_report=$(mktemp "${TMPDIR:-/tmp}/er7-coverage.XXXXXX")
     trap 'rm -f "$tmp_report"' EXIT HUP INT TERM
     report=$tmp_report
@@ -26,9 +31,30 @@ else
         --all-targets \
         --lcov \
         --output-path "$report"
+elif [ $# -eq 0 ]; then
+    floor=95
+    cd "$root"
+    out=target/tarpaulin/report
+    rm -rf "$out"
+    cargo tarpaulin \
+        --engine llvm \
+        --follow-exec \
+        --locked \
+        --workspace \
+        --exclude er7-bench \
+        --exclude er7-redact-bench \
+        --all-targets \
+        --exclude-files 'target/*' \
+        --target-dir target/tarpaulin \
+        --out Lcov \
+        --output-dir "$out"
+    report=$out/lcov.info
+else
+    echo "usage: bin/test-coverage [--llvm | --check FILE.lcov]" >&2
+    exit 2
 fi
 
-awk '
+awk -v floor="$floor" '
 function crate_of(path) {
     if (path ~ /\/er7-redact\/src\//) return "er7-redact"
     if (path ~ /\/serde-er7\/src\//) return "serde-er7"
@@ -63,7 +89,7 @@ END {
             bad = 1
         } else {
             printf "%s line coverage: %d/%d\n", c, covered[c], total[c]
-            if (missed[c] > 0) bad = 1
+            if (100 * covered[c] < floor * total[c]) bad = 1
             all += total[c]; allcov += covered[c]
         }
     }
