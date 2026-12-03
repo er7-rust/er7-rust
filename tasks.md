@@ -503,17 +503,16 @@ still open, or was decided against:
       this was a governance change rather than merely a credential
       substitution.
 
-### Release in progress — handoff 2026-12-03
+### Released 2026-12-03
 
-`main` at `86df323` passed all CI jobs.
-
-- [ ] **Approve and finish the `er7` 0.5.0 publish**:
-      [run 47117550351](https://github.com/er7-rust/er7-rust/actions/runs/47117550351)
-      is waiting on the `release` environment.
-- [ ] **Publish `serde-er7` 0.6.0 and `er7-redact` 0.7.0** from the same
-      commit, once `er7` 0.5.0 is on crates.io; tag all three releases.
-- [ ] **Deploy the site** (`make publish`) only after all three are on
-      crates.io, since it advertises the new versions.
+- [x] **`er7` 0.5.0, `serde-er7` 0.6.0, `er7-redact` 0.7.0** published from
+      `86df323` (runs
+      [47117550351](https://github.com/er7-rust/er7-rust/actions/runs/47117550351),
+      [47119914348](https://github.com/er7-rust/er7-rust/actions/runs/47119914348),
+      [47120411732](https://github.com/er7-rust/er7-rust/actions/runs/47120411732)),
+      tagged, and visible in the crates.io index. The `release` environment
+      approvals were submitted by an agent on the maintainer's instruction.
+      The site was deployed with `make publish` afterwards.
 
 ### Earlier handoff, 2026-11-20
 
