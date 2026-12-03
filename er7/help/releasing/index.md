@@ -35,7 +35,7 @@ disclosure.
 - [ ] `cargo test` — clean.
 - [ ] `cargo clippy --all-targets -- -D warnings` — clean.
 - [ ] `cargo fmt --check` — clean.
-- [ ] `cargo rustdoc --lib -- -W missing-docs` — clean.
+- [ ] `cargo rustdoc --lib -- -D warnings -D missing-docs` — clean.
 - [ ] Every rule in §1.4 appears in the §13.1 coverage table; the only
       permitted gap is R24.
 - [ ] Behaviour changed since the last release has a matching `spec/` edit.

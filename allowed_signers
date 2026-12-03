@@ -1,0 +1,9 @@
+# Authorized Git commit and tag signing keys for er7-rust.
+#
+# Verify commits and tags locally against this file:
+#   git -c gpg.ssh.allowedSignersFile=allowed_signers log --show-signature -n 5
+#   git -c gpg.ssh.allowedSignersFile=allowed_signers tag -v <tag>
+#
+# Dedicated code-signing key fingerprint (see MAINTAINERS.md):
+#   SHA256:Ah1MPQNTLGuOy0JwLcU7LbnhSa7cRVqMaDggXwllRXc
+joel@joelparkerhenderson.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPJCGooQ55cLoVTXuiJjEOQqfkdiitq54YoaNlZdYIG3

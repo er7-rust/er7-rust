@@ -117,7 +117,7 @@ cargo run --example parse_a_message      # Run an example
 cargo test                                 # 1. Unit + integration + doc tests
 cargo clippy --all-targets -- -D warnings  # 2. Lint
 cargo fmt --check                          # 3. Format check
-cargo rustdoc --lib -- -W missing-docs     # 4. Confirm every public item is documented
+cargo rustdoc --lib -- -D warnings -D missing-docs # 4. Confirm every public item is documented
 ```
 
 The last four are the **four checks**; all four are clean on `main` and must

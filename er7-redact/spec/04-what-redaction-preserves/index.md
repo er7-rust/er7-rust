@@ -107,9 +107,11 @@ Stated plainly, so nobody is surprised:
 - **Byte length.** `Replace` and `Pseudonym` change how long a value is.
   `Mask` does not, which is exactly why `Mask` leaks a little
   ([§5.5](../05-built-in-policies/index.md)).
-- **Cross-field consistency.** If a name appears in both `PID-5` and a
-  free-text `NTE-3`, redacting `PID-5` does not touch the copy. Nothing
-  positional can.
+- **Complete cross-field consistency.** By default the known-value sweep (D23,
+  [§2.10](../02-redaction-model/index.md)) catches whole-word repeats of
+  collected values in uncovered positions such as `NTE-3`, but reformatted,
+  abbreviated, or sub-3-character copies can still survive — nothing positional
+  or literal-matching replaces semantic NER.
 - **Any way back.** There is no mapping table and no undo
   ([§1.3](../01-purpose-and-scope/index.md)).
 

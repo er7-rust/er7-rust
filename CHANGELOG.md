@@ -15,6 +15,76 @@ raised minimum supported Rust version, which is always a breaking change
 and never lands in a patch
 ([`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md)).
 
+## Unreleased
+
+- `er7::escape::unescape` now borrows text containing only literal escape
+  sequences, including formatting commands and local extensions.
+- Formatting an `er7::Message` or `serde_er7::Message` with `Display`
+  writes directly to the destination, avoiding a temporary copy of the
+  complete message.
+- `serde-er7` reuses owned strings when deserializing subcomponents, saving
+  one allocation and text copy per nonempty leaf when consuming a JSON value.
+- `er7-redact` now calls a custom action once per rule application to a
+  leaf. The known-value sweep learns from the actual edit. Returning
+  `None` on the first call fails redaction and preserves the input message.
+- `er7-redact` adds `shareable_paths` for formatting multiple paths from
+  one message. The CLI uses it in `--report` and `--uncovered` to avoid
+  rescanning the message for every row.
+- With `--message N`, the `er7` and `er7-redact` CLIs now identify the
+  selected message by its original batch number in errors. The redactor
+  uses that number in `--report` and `--uncovered` comments as well.
+- `er7::read_messages` retries interrupted reads, preserving partial lines
+  and messages. At the first EOF it delivers any buffered final message
+  and stops reading the source. `MessageReader` now implements `FusedIterator`.
+- `er7` preserves bare `MSH`, `FHS`, and `BHS` segments in fragments and
+  message bodies. Their field lists are empty, so writing them back keeps
+  the field separator absent.
+- The `er7` CLI now includes the component index in outline labels for
+  fields such as `ZXX|A&B`, so each label can retrieve its displayed
+  subcomponent with `--query`. Labelling repeated segments takes two
+  passes over the message.
+- `er7` now honors repetition, component, and subcomponent indices on header
+  delimiter fields. For example, `MSH-2[2]` returns no match. Queries and
+  `Segment::first_value` read existing delimiter leaves literally.
+- `er7-redact` now finds eligible overlapping whole-word matches in the
+  known-value sweep. Under a rejecting default, each unnamed leaf receives
+  only the default action, even when its output contains a known value.
+- `serde-er7` caps untrusted sequence preallocations (`Field`, `Repetition`,
+  `Component`) to bound memory on malformed binary inputs, validates
+  deserialized `Separators` via `er7::Separators::validate()`, rejects
+  trailing elements in positional sequences, deserializes map keys without
+  allocating temporary `String`s, and derives `Copy`/`Default` on `Strict<T>`
+  with `Display` for `Strict<T>` and `Separators`.
+- `er7-redact` now redacts unnamed non-standard segment names under a
+  rejecting posture and in the known-value sweep, maps `first N`/`last N`
+  to `replace REDACTED` during the known-value sweep, indexes
+  punctuation-prefixed known values (such as phone numbers) by their first
+  alphanumeric run for linear-time matching, keeps empty leaves empty under
+  `reject null` (D3), restricts D5 field-2 delimiter skipping to segment 0,
+  redacts `Redactor`'s pseudonym key in `Debug`, strips a leading UTF-8 BOM
+  in `Policy::parse`, rejects `unrecognised null` as `Error::BadPolicy` and
+  fails closed on `Unrecognised::Apply(Action::Null)` instead of passing raw
+  payloads through, fails closed when conflicting CLI posture flags are
+  combined, scrubs non-standard leading tokens from `MissingHeader` CLI
+  diagnostics, supports `--` end-of-options, and skips running `redact`
+  during CLI `--uncovered`.
+- `er7-redact` expands `Policy::patient_identifiers()` from 40 to 57 rules
+  across seven segments (`PID`, `NK1`, `PV1`, `GT1`, `IN1`, `IN2`, `MRG`),
+  adding `PID-40`, `NK1-16`/`30`/`31`/`32`/`37`, `IN2-1.1`/`2`/`61.1`/`63`,
+  and `MRG-1.1`–`6.1`/`7`.
+- `er7` adds `Message::validate(&self) -> Result<(), ValidationError>` as an
+  opt-in structural check (verifying `Separators::validate()`, header
+  agreement, segment names, and absence of unescaped structural delimiters or
+  line endings in raw leaves), inherited by `serde_er7::Message` via `Deref`.
+- `er7` adds `MessageReader::with_max_message_bytes` to bound untrusted
+  streaming input, validates `MSH`/`FHS`/`BHS` prefixes and strips a leading
+  UTF-8 BOM in `Separators::from_header`, treats non-ASCII local segments
+  consistently with `Separators::validate()`, guards `Subcomponent::value`
+  when `"` is a delimiter, aligns `Message` MSH convenience accessors with
+  R22, distinguishes numeric overflow in `Path` parsing, escapes all control
+  characters in CLI outline and header output, preserves raw tabs under
+  `--query --raw`, and supports `--` end-of-options.
+
 ## 2026-11-27 — `er7` 0.4.0, `serde-er7` 0.5.0, `er7-redact` 0.6.0
 
 **`er7` is published first**: both

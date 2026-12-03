@@ -63,8 +63,9 @@ a caller who *does* understand them can still act on them via
 [`escapes`](#61-the-vocabulary-r12), and a caller who does not sees text
 that is at worst ugly rather than wrong.
 
-`unescape` returns `Cow::Borrowed` when the text contains no escape
-character at all, which is the overwhelmingly common case.
+`unescape` returns `Cow::Borrowed` when it decodes no sequences, including
+plain text and text containing only sequences preserved literally. When
+it decodes a sequence, it copies the intervening literal text unchanged.
 
 `decode_hex(body)` is public, and returns `None` for a body that is empty,
 of odd length, non-ASCII, or holding a non-hexadecimal character.

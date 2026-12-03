@@ -14,9 +14,8 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let (path, body) = text.split_once('\u{0}').unwrap_or((text, ""));
-    let message = match er7::parse(body) {
-        Ok(message) => message,
-        Err(_) => return,
+    let Ok(message) = er7::parse(body) else {
+        return;
     };
     // Whatever the path is, these must not panic, and `query` must agree
     // with the head of `query_all`.

@@ -243,9 +243,12 @@ pub enum Unrecognised {
     Pass,
     /// Apply this action to the whole payload, as if it were one value.
     ///
-    /// `Apply(Action::Keep)` and `Apply(Action::Null)` write nothing in
-    /// the payload's place, which is [`Unrecognised::Pass`];
-    /// [`Policy::on_unrecognised`] normalises both to it.
+    /// `Apply(Action::Keep)` leaves the payload unchanged, which is
+    /// [`Unrecognised::Pass`]; [`Policy::on_unrecognised`] normalises it
+    /// to that. Actions that produce no replacement text (such as
+    /// [`Action::Null`] or a custom action returning `None`) are **not**
+    /// normalised to `Pass` — [`crate::Redactor::unrecognised`] fails
+    /// closed with [`Error::NoReplacement`] instead.
     Apply(Action),
     /// Write nothing, and tell the caller the payload did not parse.
     ///
@@ -265,9 +268,14 @@ impl Unrecognised {
             ))),
             "refuse" => Ok(Unrecognised::Refuse),
             "pass" => Ok(Unrecognised::Pass),
-            _ => Ok(normalise_unrecognised(Unrecognised::Apply(Action::parse(
-                argument,
-            )?))),
+            _ => match Action::parse(argument)? {
+                Action::Null => Err(Error::BadPolicy(
+                    "action \"null\" applies only to HL7 fields, not unrecognised payloads; \
+                     use \"refuse\", \"pass\", or a text-producing action"
+                        .to_string(),
+                )),
+                action => Ok(normalise_unrecognised(Unrecognised::Apply(action))),
+            },
         }
     }
 }
@@ -292,11 +300,12 @@ fn normalise_posture(posture: Posture) -> Posture {
     }
 }
 
-/// A disposition that writes nothing in the payload's place passes it
-/// through; see [`Unrecognised::Apply`].
+/// Applying `Keep` to an unrecognised payload is passing it through; see
+/// [`Unrecognised::Apply`]. `Action::Null` is deliberately **not**
+/// normalised to `Pass`, so it fails closed rather than leaking a payload.
 fn normalise_unrecognised(unrecognised: Unrecognised) -> Unrecognised {
     match unrecognised {
-        Unrecognised::Apply(Action::Keep | Action::Null) => Unrecognised::Pass,
+        Unrecognised::Apply(Action::Keep) => Unrecognised::Pass,
         unrecognised => unrecognised,
     }
 }
@@ -527,11 +536,17 @@ impl Policy {
             ("PID-21.1", Action::Pseudonym),
             ("PID-23", Action::Clear),
             ("PID-29", Action::First(4)),
+            ("PID-40", Action::Clear),
             // NK1 — next of kin.
             ("NK1-2", Action::redacted()),
             ("NK1-4", Action::Clear),
             ("NK1-5", Action::Clear),
             ("NK1-6", Action::Clear),
+            ("NK1-16", Action::First(4)),
+            ("NK1-30", Action::redacted()),
+            ("NK1-31", Action::Clear),
+            ("NK1-32", Action::Clear),
+            ("NK1-37", Action::Clear),
             // PV1 — patient visit.
             ("PV1-5.1", Action::Pseudonym),
             ("PV1-7", Action::redacted()),
@@ -554,6 +569,19 @@ impl Policy {
             ("IN1-19", Action::Clear),
             ("IN1-36", Action::Pseudonym),
             ("IN1-49.1", Action::Pseudonym),
+            // IN2 — insurance additional information.
+            ("IN2-1.1", Action::Pseudonym),
+            ("IN2-2", Action::Clear),
+            ("IN2-61.1", Action::Pseudonym),
+            ("IN2-63", Action::Clear),
+            // MRG — merge patient information.
+            ("MRG-1.1", Action::Pseudonym),
+            ("MRG-2.1", Action::Pseudonym),
+            ("MRG-3.1", Action::Pseudonym),
+            ("MRG-4.1", Action::Pseudonym),
+            ("MRG-5.1", Action::Pseudonym),
+            ("MRG-6.1", Action::Pseudonym),
+            ("MRG-7", Action::redacted()),
         ];
         let rules = table
             .iter()
@@ -640,9 +668,10 @@ impl Policy {
 
     /// Set what a payload that is not ER7 gets (spec §2.8).
     ///
-    /// [`Unrecognised::Apply`] with an action that writes nothing —
-    /// [`Action::Keep`] or [`Action::Null`] — is normalised to
-    /// [`Unrecognised::Pass`], which is what it does.
+    /// [`Unrecognised::Apply`] with [`Action::Keep`] is normalised to
+    /// [`Unrecognised::Pass`], which is what it does. [`Action::Null`] is
+    /// left intact so [`crate::Redactor::unrecognised`] fails closed rather
+    /// than passing an unrecognised payload through unchanged.
     #[must_use]
     pub fn on_unrecognised(mut self, unrecognised: Unrecognised) -> Policy {
         self.unrecognised = normalise_unrecognised(unrecognised);
@@ -710,6 +739,7 @@ impl Policy {
     /// because a typo means a value that silently was not redacted (spec
     /// §6.4).
     pub fn parse(text: &str) -> Result<Policy, Error> {
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let mut policy = Policy::accept_all().on_unrecognised(Unrecognised::Refuse);
         for (index, line) in text.lines().enumerate() {
             // A `#` starts a comment wherever it appears, so replacement
@@ -795,7 +825,10 @@ impl Policy {
     /// disposition there is, [`Unrecognised::Refuse`], so every value one
     /// carries is somebody's decision — and a file that goes to the
     /// trouble of writing `unrecognised pass` should not be quietly
-    /// overruled by a default it never saw.
+    /// overruled by a default it never saw. Note that [`Policy::accept_all`]
+    /// sets [`Unrecognised::Pass`], so when building a rule bundle in Rust to
+    /// append onto a refusing policy, either call
+    /// `.on_unrecognised(Unrecognised::Refuse)` or parse with [`Policy::parse`].
     ///
     /// Example:
     ///
@@ -960,12 +993,13 @@ mod tests {
             Posture::Accept
         );
         assert_eq!(
-            Policy::parse("unrecognised null").unwrap().unrecognised,
+            Policy::parse("unrecognised keep").unwrap().unrecognised,
             Unrecognised::Pass
         );
 
-        // A file that says nothing accepts, and refuses what it cannot read.
-        let quiet = Policy::parse("PID-5 clear").unwrap();
+        // A file that says nothing accepts, and refuses what it cannot read,
+        // including one saved with a leading UTF-8 byte-order mark.
+        let quiet = Policy::parse("\u{feff}PID-5 clear").unwrap();
         assert_eq!(quiet.posture, Posture::Accept);
         assert_eq!(quiet.unrecognised, Unrecognised::Refuse);
     }
@@ -1012,6 +1046,12 @@ mod tests {
                 "unrecognised sideways",
                 "policy line 1: \"unrecognised sideways\": unknown action \"sideways\"",
             ),
+            (
+                "unrecognised null",
+                "policy line 1: \"unrecognised null\": action \"null\" applies only to HL7 \
+                 fields, not unrecognised payloads; use \"refuse\", \"pass\", or a \
+                 text-producing action",
+            ),
             // The `*` line of 0.1, refused with its replacement (spec §6.3).
             (
                 "MSH keep\n* replace REDACTED",
@@ -1040,13 +1080,14 @@ mod tests {
         // list is *sufficient* — no test can (spec §5.5) — only that it is
         // the list the spec documents.
         let policy = Policy::patient_identifiers();
-        assert_eq!(policy.rules.len(), 40);
+        assert_eq!(policy.rules.len(), 57);
         assert_eq!(policy.posture, Posture::Accept);
         assert_eq!(policy.unrecognised, Unrecognised::Refuse);
 
         let named: Vec<String> = policy.rules.iter().map(|r| r.path.to_string()).collect();
         for path in [
-            "PID-3.1", "PID-5", "PID-7", "PID-11", "PID-19", "NK1-2", "GT1-3", "IN1-16",
+            "PID-3.1", "PID-5", "PID-7", "PID-11", "PID-19", "PID-40", "NK1-2", "NK1-37", "GT1-3",
+            "IN1-16", "IN2-2", "MRG-1.1", "MRG-7",
         ] {
             assert!(named.contains(&path.to_string()), "missing {path}");
         }
@@ -1180,5 +1221,28 @@ mod tests {
         let mut off = Policy::accept_all().search_known_values(false);
         off.append(Policy::accept_all().search_known_values(false));
         assert!(!off.search_known_values, "off appended to off stays off");
+    }
+
+    #[test]
+    fn policy_display_and_builder_propagate_errors() {
+        struct FailAfter(usize);
+        impl fmt::Write for FailAfter {
+            fn write_str(&mut self, _s: &str) -> fmt::Result {
+                if self.0 == 0 {
+                    return Err(fmt::Error);
+                }
+                self.0 -= 1;
+                Ok(())
+            }
+        }
+
+        assert!(Policy::parse("reject bogus").is_err());
+        assert!(Policy::accept_all().with("PID-0", Action::Clear).is_err());
+
+        let policy = Policy::parse("PID-5 clear\nreject replace X").unwrap();
+        for limit in 0..24 {
+            let mut writer = FailAfter(limit);
+            let _ = fmt::Write::write_fmt(&mut writer, format_args!("{policy}"));
+        }
     }
 }

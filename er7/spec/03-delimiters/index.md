@@ -48,6 +48,10 @@ separator falls back to `&`. A sender cannot declare `|` as the
 subcomponent separator this way, and no ER7 message can: the field
 separator terminates MSH-2.
 
+Reading the five positions takes constant auxiliary space. If MSH-2 is
+too long, the error reports its full character count up to the next field
+separator or the end of the line. Each Unicode scalar value counts once.
+
 ## 3.3 Validation
 
 **[R2]** `Separators::validate` rejects a set that cannot encode a message

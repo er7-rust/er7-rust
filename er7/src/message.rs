@@ -11,7 +11,7 @@
 //! accessors). A tutorial is in `docs/usage/index.md`.
 
 use crate::escape::unescape;
-use crate::{Error, Path, Separators};
+use crate::{Error, Path, Separators, ValidationError};
 use std::borrow::Cow;
 
 /// The literal text HL7® uses for an explicit null: a value the sender is
@@ -30,8 +30,10 @@ pub const NULL: &str = "\"\"";
 /// is where [`Message::separators`] came from.
 ///
 /// Every field is `pub`, so a message can be built from literals as well as
-/// parsed (spec §5.1). Nothing is memoized, which is what makes mutating
-/// those fields safe: there is no cache to invalidate.
+/// parsed (spec §5.1). Note that [`Message::separators`] and the first header
+/// segment's delimiter fields (`MSH-1` and `MSH-2`) are stored separately: if
+/// you change [`Message::separators`], update `MSH-1` and `MSH-2` (and any
+/// escaped leaves) to match so the rendered message stays self-consistent.
 ///
 /// Example:
 ///
@@ -165,7 +167,7 @@ impl Subcomponent {
     /// ```
     #[must_use]
     pub fn value(&self, separators: &Separators) -> Cow<'_, str> {
-        if self.is_null() {
+        if self.is_null() && !separators.is_delimiter('"') {
             return Cow::Borrowed("");
         }
         unescape(&self.raw, separators)
@@ -513,6 +515,7 @@ impl Segment {
 
     /// The decoded text of `field.component` (first repetition, first
     /// subcomponent), treating an empty result as absent (R26).
+    /// Header fields 1 and 2 are read literally (R8).
     ///
     /// The scoped sibling of [`Message::query`]: a query searches the whole
     /// message for the first matching segment, and this is the same lookup
@@ -550,12 +553,13 @@ impl Segment {
         component: usize,
         separators: &Separators,
     ) -> Option<String> {
-        let text = self
-            .component(field, component)?
-            .subcomponent(1)?
-            .value(separators)
-            .into_owned();
-        (!text.is_empty()).then_some(text)
+        let leaf = self.component(field, component)?.subcomponent(1)?;
+        let text = if self.is_delimiter_field(field) {
+            Cow::Borrowed(leaf.raw.as_str())
+        } else {
+            leaf.value(separators)
+        };
+        (!text.is_empty()).then(|| text.into_owned())
     }
 
     /// True when this segment declares the message's delimiters, i.e. it is
@@ -576,6 +580,10 @@ impl Segment {
     #[must_use]
     pub fn is_header(&self) -> bool {
         is_header_name(&self.name)
+    }
+
+    fn is_delimiter_field(&self, field: usize) -> bool {
+        (1..=2).contains(&field) && self.is_header()
     }
 }
 
@@ -852,6 +860,140 @@ impl Message {
         out
     }
 
+    /// Check the structural invariants that [`Message::to_er7`] relies on to
+    /// emit well-formed, round-trippable ER7 (spec §5.6).
+    ///
+    /// Useful after editing public tree fields directly or deserializing an
+    /// untrusted message tree (for example through `serde-er7`). Any message
+    /// produced by [`crate::parse()`] with non-empty segment names passes.
+    ///
+    /// Checks:
+    /// - [`Separators::validate`] succeeds.
+    /// - The message has at least one segment, and the first segment is a
+    ///   header (`MSH`, `FHS`, or `BHS`).
+    /// - The header's field 1 matches `separators.field`, and field 2 (when
+    ///   present and non-empty) is a prefix of `separators.encoding_characters()`.
+    /// - Every segment name is non-empty and holds no `\r`, `\n`, or field
+    ///   separator; any non-first header segment with fields keeps
+    ///   `separators.field` in field 1.
+    /// - No non-delimiter [`Subcomponent::raw`] holds `\r`, `\n`, or an
+    ///   unescaped structural delimiter (`field`, `component`, `repetition`,
+    ///   or `subcomponent`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ValidationError`] describing the first structural violation
+    /// found.
+    pub fn validate(&self) -> Result<(), ValidationError> {
+        self.separators
+            .validate()
+            .map_err(|e| ValidationError::new(e.to_string()))?;
+
+        let Some(first) = self.segments.first() else {
+            return Err(ValidationError::new("message has no segments"));
+        };
+        if !first.is_header() {
+            return Err(ValidationError::new(format!(
+                "first segment is {:?}, not MSH, FHS, or BHS",
+                first.name
+            )));
+        }
+
+        let mut field_buf = [0u8; 4];
+        let field_sep = self.separators.field.encode_utf8(&mut field_buf);
+        let Some(first_field) = first.fields.first() else {
+            return Err(ValidationError::new(
+                "header segment is missing field 1 (the field separator)",
+            ));
+        };
+        if single_raw(first_field) != Some(field_sep) {
+            return Err(ValidationError::new(
+                "header field 1 does not match message.separators.field",
+            ));
+        }
+        if let Some(second_field) = first.fields.get(1)
+            && !second_field.is_empty()
+        {
+            let expected = self.separators.encoding_characters();
+            if !single_raw(second_field).is_some_and(|raw| expected.starts_with(raw)) {
+                return Err(ValidationError::new(
+                    "header field 2 does not match message.separators encoding characters",
+                ));
+            }
+        }
+
+        for (seg_index, segment) in self.segments.iter().enumerate() {
+            if segment.name.is_empty()
+                || segment
+                    .name
+                    .chars()
+                    .any(|c| c == '\r' || c == '\n' || c == self.separators.field)
+            {
+                return Err(ValidationError::new(format!(
+                    "segment {} has an invalid name {:?}",
+                    seg_index + 1,
+                    segment.name
+                )));
+            }
+            if seg_index > 0
+                && segment.is_header()
+                && let Some(field) = segment.fields.first()
+                && single_raw(field) != Some(field_sep)
+            {
+                return Err(ValidationError::new(format!(
+                    "header segment {} field 1 does not match message.separators.field",
+                    seg_index + 1
+                )));
+            }
+            for (field_index, field) in segment.fields.iter().enumerate() {
+                let is_literal_delimiter = (seg_index == 0 && field_index < 2)
+                    || (seg_index > 0 && segment.is_header() && field_index == 0);
+                if is_literal_delimiter {
+                    continue;
+                }
+                for repetition in &field.repetitions {
+                    for component in &repetition.components {
+                        for subcomponent in &component.subcomponents {
+                            if let Some(bad) = subcomponent.raw.chars().find(|&c| {
+                                c == '\r'
+                                    || c == '\n'
+                                    || c == self.separators.field
+                                    || c == self.separators.component
+                                    || c == self.separators.repetition
+                                    || c == self.separators.subcomponent
+                            }) {
+                                return Err(ValidationError::new(format!(
+                                    "subcomponent at {}-{} contains unescaped structural character {:?}",
+                                    segment.name,
+                                    field_index + 1,
+                                    bad
+                                )));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// If `field` holds exactly one repetition, one component, and one
+/// subcomponent, return that subcomponent's raw text.
+fn single_raw(field: &Field) -> Option<&str> {
+    let [repetition] = field.repetitions.as_slice() else {
+        return None;
+    };
+    let [component] = repetition.components.as_slice() else {
+        return None;
+    };
+    let [subcomponent] = component.subcomponents.as_slice() else {
+        return None;
+    };
+    Some(&subcomponent.raw)
+}
+
+impl Message {
     /// Descend from one matching segment into the field, repetition,
     /// component and subcomponent the path asks for, appending whatever it
     /// lands on.
@@ -877,12 +1019,9 @@ impl Message {
         let Some(field) = segment.field(number) else {
             return;
         };
-        // A header segment's first two fields are the delimiters, which
-        // are structure rather than data and so are never decoded.
-        if segment.is_header() && number <= 2 {
-            out.push(field.to_er7(separators));
-            return;
-        }
+        // Header delimiters are literal at every depth (R8). Resolve the
+        // requested position just as in any other field (R20).
+        let decode = decode && !segment.is_delimiter_field(number);
         if path.repetition.is_none() && path.component.is_none() {
             out.push(write(
                 field,
@@ -988,14 +1127,14 @@ impl Message {
     /// ```
     #[must_use]
     pub fn message_code(&self) -> Option<String> {
-        self.first_value("MSH-9.1")
+        self.msh_component(9, 1)
     }
 
     /// MSH-9.2, the trigger event, e.g. `A08` — what happened that caused
     /// the message. See [`Message::message_code`] for an example.
     #[must_use]
     pub fn trigger_event(&self) -> Option<String> {
-        self.first_value("MSH-9.2")
+        self.msh_component(9, 2)
     }
 
     /// MSH-9.3, the message structure, e.g. `ADT_A01` — which segments the
@@ -1010,7 +1149,7 @@ impl Message {
     /// See [`Message::message_code`] for an example.
     #[must_use]
     pub fn message_structure(&self) -> Option<String> {
-        self.first_value("MSH-9.3")
+        self.msh_component(9, 3)
     }
 
     /// MSH-10, the message control ID: the sender's unique identifier for
@@ -1019,7 +1158,12 @@ impl Message {
     /// See [`Message::message_code`] for an example.
     #[must_use]
     pub fn control_id(&self) -> Option<String> {
-        self.first_value("MSH-10")
+        let field = self.segment("MSH")?.field(10)?;
+        if field.is_empty() {
+            return None;
+        }
+        let text = field.to_text(&self.separators);
+        (!text.is_empty()).then_some(text)
     }
 
     /// MSH-12.1, the HL7 version ID, e.g. `2.5`.
@@ -1031,17 +1175,18 @@ impl Message {
     /// See [`Message::message_code`] for an example.
     #[must_use]
     pub fn version(&self) -> Option<String> {
-        self.first_value("MSH-12.1")
+        self.msh_component(12, 1)
     }
 
-    /// The first value at a path known to be well-formed, dropping empties
-    /// so that a field the sender left blank reads as absent.
-    fn first_value(&self, path: &str) -> Option<String> {
-        let path = Path::parse(path).expect("path literal is well-formed");
-        self.query_path(&path)
-            .into_iter()
-            .next()
-            .filter(|value| !value.is_empty())
+    /// Read one component from the first `MSH` segment without scanning
+    /// later segments, treating empty delimiters and explicit nulls as absent.
+    fn msh_component(&self, field: usize, component: usize) -> Option<String> {
+        let node = self.segment("MSH")?.component(field, component)?;
+        if node.is_empty() {
+            return None;
+        }
+        let text = node.to_text(&self.separators);
+        (!text.is_empty()).then_some(text)
     }
 }
 
@@ -1142,6 +1287,47 @@ mod tests {
         let message = message();
         assert_eq!(message.query("MSH-1").unwrap().as_deref(), Some("|"));
         assert_eq!(message.query("MSH-2").unwrap().as_deref(), Some("^~\\&"));
+    }
+
+    #[test]
+    fn header_queries_respect_every_position() {
+        for header in ["MSH", "FHS", "BHS"] {
+            let message = parse(&format!("{header}#*!?@#LAB")).unwrap();
+            for (suffix, expected) in [
+                ("1[1].1.1", Some("#")),
+                ("2[1].1.1", Some("*!?@")),
+                ("1[2]", None),
+                ("2[2]", None),
+                ("1.2", None),
+                ("2.1.2", None),
+            ] {
+                let path = format!("{header}-{suffix}");
+                let parsed = Path::parse(&path).unwrap();
+                assert_eq!(message.query(&path).unwrap().as_deref(), expected, "{path}");
+                assert_eq!(message.query_path(&parsed), expected.as_slice(), "{path}");
+                assert_eq!(
+                    message.query_path_raw(&parsed),
+                    expected.as_slice(),
+                    "{path}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn header_leaves_remain_literal_even_when_they_resemble_escapes() {
+        // A later header is carried as sent (R6). The same text in an
+        // ordinary field still decodes according to the first header.
+        let message = parse("MSH|^~\\&|LAB\rBHS|\\F\\|\\F\\").unwrap();
+        let header = message.segment("BHS").unwrap();
+        for (field, expected) in [(2, r"\F\"), (3, "|")] {
+            let path = format!("BHS-{field}[1].1.1");
+            assert_eq!(message.query(&path).unwrap().as_deref(), Some(expected));
+            assert_eq!(
+                header.first_value(field, 1, &message.separators).as_deref(),
+                Some(expected)
+            );
+        }
     }
 
     #[test]
@@ -1273,5 +1459,193 @@ mod tests {
 
         let subcomponent: Path = "PID-5.1.1".parse().unwrap();
         assert_eq!(message.query_path_raw(&subcomponent), ["SMITH"]);
+    }
+
+    #[test]
+    fn msh_conveniences_treat_empty_delimiters_and_nulls_as_none() {
+        let delimiters_only = parse("MSH|^~\\&|||||||&^|~~||&").unwrap();
+        assert_eq!(delimiters_only.message_code(), None);
+        assert_eq!(delimiters_only.control_id(), None);
+        assert_eq!(delimiters_only.version(), None);
+
+        let nulled = parse("MSH|^~\\&|||||||\"\"|\"\"||\"\"").unwrap();
+        assert_eq!(nulled.message_code(), None);
+        assert_eq!(nulled.control_id(), None);
+        assert_eq!(nulled.version(), None);
+
+        // Messages without an MSH segment (e.g. FHS) return None for MSH conveniences.
+        let fhs = parse("FHS|^~\\&|LAB").unwrap();
+        assert_eq!(fhs.control_id(), None);
+        assert_eq!(fhs.message_code(), None);
+        assert_eq!(fhs.version(), None);
+
+        // A component with zero subcomponents returns None from first_value.
+        let seg = Segment {
+            name: "PID".to_string(),
+            fields: vec![Field {
+                repetitions: vec![Repetition {
+                    components: vec![Component::default()],
+                }],
+            }],
+        };
+        assert_eq!(seg.first_value(1, 1, &Separators::default()), None);
+    }
+
+    #[test]
+    fn quote_escape_character_keeps_double_quotes_literal_in_value() {
+        let message = parse("MSH|^~\"&|LAB\rPID|\"\"").unwrap();
+        let leaf = message
+            .segment("PID")
+            .unwrap()
+            .component(1, 1)
+            .unwrap()
+            .subcomponent(1)
+            .unwrap();
+        assert_eq!(leaf.value(&message.separators), "\"\"");
+    }
+
+    #[test]
+    fn validate_checks_structural_invariants() {
+        // Valid parsed messages (including minimal header and secondary BHS) pass.
+        for text in [
+            "MSH|^~\\&|LAB\rPID|1||PAT",
+            "MSH|",
+            "MSH|^",
+            "MSH|^~\\&|LAB\rBHS",
+            "MSH|^~\\&|LAB\rBHS|X",
+        ] {
+            parse(text).unwrap().validate().unwrap();
+        }
+
+        // Invalid separators fail.
+        let mut bad_sep = parse("MSH|^~\\&|LAB").unwrap();
+        bad_sep.separators.component = bad_sep.separators.field;
+        let err = bad_sep.validate().unwrap_err();
+        assert_ne!(err.detail(), "");
+        assert_eq!(err.to_string(), err.detail());
+
+        // Empty message fails.
+        let empty = Message {
+            separators: Separators::default(),
+            segments: Vec::new(),
+        };
+        assert_eq!(
+            empty.validate().unwrap_err().detail(),
+            "message has no segments"
+        );
+
+        // Non-header first segment fails.
+        let mut no_header = parse("MSH|^~\\&|LAB").unwrap();
+        no_header.segments[0].name = "PID".to_string();
+        assert!(
+            no_header
+                .validate()
+                .unwrap_err()
+                .detail()
+                .contains("first segment")
+        );
+
+        // Missing header field 1 fails.
+        let mut bare_msh = parse("MSH|^~\\&|LAB").unwrap();
+        bare_msh.segments[0].fields.clear();
+        assert!(
+            bare_msh
+                .validate()
+                .unwrap_err()
+                .detail()
+                .contains("missing field 1")
+        );
+
+        // Desynced MSH-1 fails (including empty/multi-child shapes).
+        for bad_field in [
+            Field::default(),
+            Field {
+                repetitions: vec![Repetition::default()],
+            },
+            Field {
+                repetitions: vec![Repetition {
+                    components: vec![Component::default()],
+                }],
+            },
+            Field {
+                repetitions: vec![Repetition {
+                    components: vec![Component {
+                        subcomponents: vec![Subcomponent::new("!")],
+                    }],
+                }],
+            },
+        ] {
+            let mut bad_msh1 = parse("MSH|^~\\&|LAB").unwrap();
+            bad_msh1.segments[0].fields[0] = bad_field;
+            assert!(
+                bad_msh1
+                    .validate()
+                    .unwrap_err()
+                    .detail()
+                    .contains("header field 1")
+            );
+        }
+
+        // Desynced MSH-2 fails.
+        let mut bad_msh2 = parse("MSH|^~\\&|LAB").unwrap();
+        bad_msh2.segments[0].fields[1] = Field {
+            repetitions: vec![Repetition {
+                components: vec![Component {
+                    subcomponents: vec![Subcomponent::new("!@#$")],
+                }],
+            }],
+        };
+        assert!(
+            bad_msh2
+                .validate()
+                .unwrap_err()
+                .detail()
+                .contains("header field 2")
+        );
+    }
+
+    #[test]
+    fn validate_checks_segment_and_leaf_invariants() {
+        // Invalid segment name (empty, newline, or field separator) fails.
+        for bad_name in ["", "PI\rD", "PI|D"] {
+            let mut msg = parse("MSH|^~\\&|LAB\rPID|1").unwrap();
+            msg.segments[1].name = bad_name.to_string();
+            assert!(
+                msg.validate()
+                    .unwrap_err()
+                    .detail()
+                    .contains("invalid name")
+            );
+        }
+
+        // Non-first header segment with mismatched field 1 fails.
+        let mut bad_bhs = parse("MSH|^~\\&|LAB\rBHS|X").unwrap();
+        bad_bhs.segments[1].fields[0] = Field {
+            repetitions: vec![Repetition {
+                components: vec![Component {
+                    subcomponents: vec![Subcomponent::new("NOTPIPE")],
+                }],
+            }],
+        };
+        assert!(
+            bad_bhs
+                .validate()
+                .unwrap_err()
+                .detail()
+                .contains("header segment 2")
+        );
+
+        // Unescaped structural character or line ending in a leaf fails.
+        for bad_raw in ["A\rB", "A\nB", "A|B", "A^B", "A~B", "A&B"] {
+            let mut msg = parse("MSH|^~\\&|LAB\rPID|1").unwrap();
+            msg.segments[1].fields[0].repetitions[0].components[0].subcomponents[0].raw =
+                bad_raw.to_string();
+            assert!(
+                msg.validate()
+                    .unwrap_err()
+                    .detail()
+                    .contains("unescaped structural character")
+            );
+        }
     }
 }

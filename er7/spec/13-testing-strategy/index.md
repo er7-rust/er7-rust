@@ -21,7 +21,7 @@ enforces it. A rule with no test is a bug in this table.
 | R5 | `rejects_input_without_a_header` | `src/parse.rs` |
 | R6 | `only_a_missing_or_broken_header_is_an_error` | `tests/main.rs` |
 | R7 | `an_empty_field_has_no_repetitions` | `src/parse.rs` |
-| R8 | `numbers_header_fields_the_way_hl7_does`, `queries_header_delimiters_literally` | `src/parse.rs`, `src/message.rs` |
+| R8 | `numbers_header_fields_the_way_hl7_does`, `queries_header_delimiters_literally`, `header_leaves_remain_literal_even_when_they_resemble_escapes` | `src/parse.rs`, `src/message.rs` |
 | R9 | `decodes_escape_sequences_only_on_request` | `tests/main.rs` |
 | R10 | `distinguishes_absent_empty_and_null` | `src/message.rs` |
 | R11 | `distinguishes_absent_empty_and_null`, `carries_the_corners_through_unchanged` | `src/message.rs`, `tests/main.rs` |
@@ -29,18 +29,18 @@ enforces it. A rule with no test is a bug in this table.
 | R13 | `unescapes_delimiters_and_hex`, `keeps_undecodable_sequences_literal` | `src/escape.rs` |
 | R14 | `escapes_delimiters_and_segment_terminators`, `escapes_the_null_text_so_it_stays_text` | `src/escape.rs` |
 | R15 | `escape_and_unescape_round_trip` | `src/escape.rs` |
-| R16 | `round_trips_a_canonical_message`, `round_trips_custom_delimiters`, `keeps_empty_positions`, `every_sample_round_trips_byte_for_byte` | `src/render.rs`, `tests/main.rs` |
+| R16 | `round_trips_a_canonical_message`, `round_trips_custom_delimiters`, `keeps_empty_positions`, `every_sample_round_trips_byte_for_byte`, `preserves_absent_and_empty_header_fields` | `src/render.rs`, `tests/main.rs` |
 | R17 | `decodes_only_the_leaves` | `src/render.rs` |
 | R18 | `rejects_malformed_paths` | `src/path.rs` |
 | R19 | `queries_repetitions_and_occurrences`, `reads_values_by_path` | `src/message.rs`, `tests/main.rs` |
-| R20 | `a_missing_position_yields_no_value` | `src/message.rs` |
+| R20 | `a_missing_position_yields_no_value`, `header_queries_respect_every_position` | `src/message.rs` |
 | R21 | `splits_a_batch_file`, `does_not_mistake_a_local_segment_for_an_envelope`, `keeps_a_headerless_first_message_for_parse_to_reject` | `src/parse.rs` |
 | R22 | `reads_the_msh_conveniences`, `msh_conveniences_are_none_when_absent` | `src/message.rs` |
 | R23 | `only_a_missing_or_broken_header_is_an_error`, `cli_reports_errors_on_stderr` | `tests/main.rs` |
 | R24 | *by review* — enforced by [`AGENTS/safety.md`](../../AGENTS/safety.md), not by a test; there is no way to assert the absence of a feature | — |
 | R25 | `the_crate_has_no_runtime_dependencies` | `tests/main.rs` |
 | R26 | `first_value_reads_a_leaf_scoped_to_one_segment` | `src/message.rs` |
-| R27 | `reads_messages_one_at_a_time_from_a_bufread`, `read_messages_matches_split_messages_on_every_batch_shape` | `src/parse.rs` |
+| R27 | `reads_messages_one_at_a_time_from_a_bufread`, `read_messages_matches_split_messages_on_every_batch_shape`, `interrupted_reads_preserve_the_partial_message`, `the_first_eof_finishes_the_batch`, `an_io_error_ends_the_iteration_for_good`, `invalid_utf8_is_reported_as_an_io_error` | `src/parse.rs` |
 
 The table is **checked by `cargo test`**, not only by review:
 `every_rule_has_a_coverage_row` in `tests/main.rs` reads this file
@@ -71,7 +71,7 @@ Every change runs all four, and all four are clean on `main`:
 cargo test                                # unit, integration, and doc tests
 cargo clippy --all-targets -- -D warnings # lints, including examples and tests
 cargo fmt --check                         # formatting
-cargo rustdoc --lib -- -W missing-docs    # every public item documented
+cargo rustdoc --lib -- -D warnings -D missing-docs # every public item documented
 ```
 
 The second check is stricter than it looks: `Cargo.toml` sets
@@ -138,8 +138,8 @@ and this section is the citation each task's own "done when" asked for.
 
 **Fuzzing.** R6 claims parsing is total below the header — nothing there
 can panic, overflow the stack, or hang, whatever bytes arrive. `er7/fuzz/`
-carries `parse_roundtrip` (fuzzes `parse`, including the round-trip
-idempotence claim in R12) and `parse_with_total` (fuzzes `parse_with`
+carries `parse_roundtrip` (checks that the first render preserves the input
+segments under R16 and that subsequent renders are stable) and `parse_with_total` (fuzzes `parse_with`
 directly, which is what actually reaches the below-the-header logic on
 most fuzzer-generated input — `parse` itself rejects anything without a
 recognisable `MSH`/`FHS`/`BHS` header before getting there at all). Both
@@ -174,7 +174,7 @@ was. `escape_roundtrip` and `query_paths` fuzz
 adjacent properties (escape/unescape round-tripping, and `query` agreeing
 with the head of `query_all`) and are not R6 evidence specifically. The
 targets live in `er7/fuzz/`, its own workspace, so `er7` itself keeps R25.
-CI builds and briefly smoke-runs all four on every push
+CI builds and briefly smoke-runs all seven on every push
 (`.github/workflows/ci.yml`'s `fuzz` job); the durations above are a
 longer, one-off run, not what CI itself spends per push.
 

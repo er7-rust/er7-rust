@@ -48,10 +48,10 @@ silent corruption `er7`'s own documentation warns against.
 to stay three different answers, not one, because collapsing them is a
 patient-safety bug (a withdrawn value read back as merely blank). Because
 this crate changes no data, only its container, that distinction survives
-automatically: an absent field has no repetitions and serializes as `[]`
-(S4); an empty field has repetitions holding empty subcomponents; a null
-field's one subcomponent serializes as the four-character string `"\"\""`
-(the ER7 null, written literally, since it is never decoded per §4.2).
+automatically: an absent field is omitted from `segment.fields` entirely;
+an empty field (`||`) has no repetitions and serializes as `[]` (S4); a null
+field's one subcomponent carries the two-character ER7 null string `""`
+(written literally as `"\"\""` in JSON, since it is never decoded per §4.2).
 `tests/main.rs`'s
 `keeps_absent_empty_and_null_distinct_through_json` test pins this down
 directly.

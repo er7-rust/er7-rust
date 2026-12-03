@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { crates } from '#lib/site.js';
+  import { crates, versions } from '#lib/site.js';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -120,6 +120,13 @@
       <figcaption>Command line</figcaption>
       <pre><code>{`cargo install er7-redact`}</code></pre>
     </figure>
+  </div>
+  <div class="prose">
+    <p>
+      This page documents <code>er7-redact</code> {versions['er7-redact']}. The Rust example below
+      also calls <code>er7::parse</code>, so add <code>er7</code> {versions.er7} as a direct
+      dependency too: <code>cargo add er7 er7-redact</code>.
+    </p>
   </div>
 </section>
 
@@ -391,7 +398,7 @@ known-values on             # sweep every repeat of a value already redacted`}</
       </tbody>
     </table>
   </div>
-  <pre><code>{`cargo run --example redact_a_message`}</code></pre>
+  <pre><code>{`cargo run -p er7-redact --example redact_a_message`}</code></pre>
 </section>
 
 <section class="section" id="not">

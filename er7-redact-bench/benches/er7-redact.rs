@@ -13,7 +13,7 @@
 //! with `cargo bench -p er7-redact-bench -- --save-baseline before`.
 #![forbid(unsafe_code)]
 
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use er7::Message;
 use er7_redact::{Policy, Redactor};
 use std::hint::black_box;
@@ -44,26 +44,50 @@ fn batch() -> Vec<Message> {
         .collect()
 }
 
+/// A synthetic message carrying a long repeated-word clinical note (`NTE-3`)
+/// alongside punctuation-prefixed phone numbers and patient names, to guard
+/// the known-value sweep against quadratic rescanning regressions.
+fn adt_with_long_note() -> Message {
+    let mut text = adt_a08();
+    text.push_str("\rNTE|1||");
+    for _ in 0..200 {
+        text.push_str("Follow-up call scheduled; patient reviewed lab results. ");
+    }
+    text.push_str("Callback number (919)379-1212 confirmed on file.");
+    er7::parse(&text).expect("the long-note message parses")
+}
+
 fn bench_redact(c: &mut Criterion) {
     let small = er7::parse(&adt_a08()).unwrap();
     let batch = batch();
+    let long_note = adt_with_long_note();
+    let redactor = Redactor::new(Policy::patient_identifiers());
     let mut group = c.benchmark_group("redact");
     group.bench_function("small", |b| {
-        b.iter(|| {
-            let mut message = black_box(&small).clone();
-            Redactor::new(Policy::patient_identifiers())
-                .redact(&mut message)
-                .expect("redacts")
-        });
+        b.iter_batched(
+            || small.clone(),
+            |mut message| black_box(redactor.redact(black_box(&mut message)).expect("redacts")),
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("known_value_sweep_long_note", |b| {
+        b.iter_batched(
+            || long_note.clone(),
+            |mut message| black_box(redactor.redact(black_box(&mut message)).expect("redacts")),
+            BatchSize::SmallInput,
+        );
     });
     group.bench_function("batch_of_50", |b| {
-        b.iter(|| {
-            let redactor = Redactor::new(Policy::patient_identifiers());
-            for message in black_box(&batch) {
-                let mut message = message.clone();
-                let _ = redactor.redact(&mut message).expect("redacts");
-            }
-        });
+        b.iter_batched(
+            || batch.clone(),
+            |mut messages| {
+                for message in &mut messages {
+                    let _ = black_box(redactor.redact(message).expect("redacts"));
+                }
+                messages
+            },
+            BatchSize::SmallInput,
+        );
     });
     group.finish();
 }
@@ -74,22 +98,34 @@ fn bench_redact(c: &mut Criterion) {
 /// side by side rather than assuming the gap is small.
 fn bench_posture(c: &mut Criterion) {
     let small = er7::parse(&adt_a08()).unwrap();
+    let accept_redactor = Redactor::new(Policy::patient_identifiers());
+    let reject_redactor = Redactor::new(Policy::all_but_the_header());
     let mut group = c.benchmark_group("posture");
     group.bench_function("accept_by_default", |b| {
-        b.iter(|| {
-            let mut message = black_box(&small).clone();
-            Redactor::new(Policy::patient_identifiers())
-                .redact(&mut message)
-                .expect("redacts")
-        });
+        b.iter_batched(
+            || small.clone(),
+            |mut message| {
+                black_box(
+                    accept_redactor
+                        .redact(black_box(&mut message))
+                        .expect("redacts"),
+                )
+            },
+            BatchSize::SmallInput,
+        );
     });
     group.bench_function("reject_by_default", |b| {
-        b.iter(|| {
-            let mut message = black_box(&small).clone();
-            Redactor::new(Policy::all_but_the_header())
-                .redact(&mut message)
-                .expect("redacts")
-        });
+        b.iter_batched(
+            || small.clone(),
+            |mut message| {
+                black_box(
+                    reject_redactor
+                        .redact(black_box(&mut message))
+                        .expect("redacts"),
+                )
+            },
+            BatchSize::SmallInput,
+        );
     });
     group.finish();
 }

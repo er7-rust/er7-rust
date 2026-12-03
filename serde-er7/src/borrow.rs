@@ -1,11 +1,13 @@
 //! Private borrowing serializers: the wire shape of spec §2, written straight
 //! from the `er7` tree without cloning it into wrapper types first.
 //!
-//! Every public `Serialize` impl in this crate delegates here. That keeps
-//! one owning wrapper per tree level as the public API (spec §6.4) while
-//! serialization itself copies nothing. Before this, each level cloned its
-//! children to wrap them, which doubled peak memory when serializing a
-//! large message (see `BENCHMARKS.md`).
+//! Every message-tree `Serialize` impl in this crate (`Message`, `Segment`,
+//! `Field`, `Repetition`, `Component`, `Subcomponent`) delegates here (`Copy`
+//! wrappers `Separators` and `Terminator` serialize directly, and `Strict<T>`
+//! delegates to `T`). That keeps one owning wrapper per tree level as the
+//! public API (spec §6.4) while serialization itself copies nothing. Before
+//! this, each level cloned its children to wrap them, which doubled peak memory
+//! when serializing a large message (see `BENCHMARKS.md`).
 
 use serde::ser::{SerializeSeq, SerializeStruct};
 use serde::{Serialize, Serializer};

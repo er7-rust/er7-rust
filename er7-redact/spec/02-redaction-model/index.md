@@ -154,12 +154,20 @@ Rules and the posture compose in one pass over the message:
 
 Rejecting by default never reaches the header's delimiter fields (D5,
 [§4.4](../04-what-redaction-preserves/index.md)), because a message whose
-`MSH-1` reads `REDACTED` is not a message.
+`MSH-1` reads `REDACTED` is not a message. On non-first header segments in
+the same message, field 1 stays structural while field 2 is treated as
+ordinary content.
 
-A posture of `reject null` writes the explicit null into each leaf it
-covers, rather than collapsing anything: the position a posture names *is*
+A segment whose ID is not the standard three-character shape (such as a
+stray line or a newline-split note inside a message) and that no rule names
+has its segment ID redacted under a rejecting posture as well, so sender
+text in the segment-name slot cannot leak past `reject`.
+
+A posture of `reject null` writes the explicit null into each non-empty leaf
+it covers, rather than collapsing anything: the position a posture names *is*
 the leaf, so there is nothing above it to collapse to
-([§3.4](../03-actions/index.md)).
+([§3.4](../03-actions/index.md)). Empty leaves stay empty (D3), so `reject
+null` never turns an omitted component into an explicit HL7 null.
 
 ### Appending never weakens the posture [D20]
 
@@ -200,12 +208,13 @@ a default it never saw.
 
 ## 2.7 Determinism
 
-Two runs of the same policy, with the same key, over the same message
-produce byte-identical output. Nothing in the crate reads the clock, the
+For a policy using built-in actions, the same message and key produce
+byte-identical output on each run. Nothing in the crate reads the clock, the
 environment, or a random source, and `Pseudonym` is a pure function of the
 key and the value ([§7](../07-pseudonyms/index.md)). This is priority 4 in
 [§1.5](../01-purpose-and-scope/index.md), and it is what lets a redacted
-message be committed to a repository and diffed.
+message be committed to a repository and diffed. For policies with custom
+actions, reproducibility also depends on the caller's callbacks.
 
 ## 2.8 A payload that is not ER7 [D21]
 
@@ -307,15 +316,18 @@ from `PID-5` is still in the `NTE-3` that says "spoke with Mrs Everywoman
 about the result" ([§14.2](../14-roadmap/index.md)). This is the second
 pass that closes it, and it is on by default.
 
-**What counts as a known value.** Every leaf a rule named, whose action
-was not `keep`, that carried text (D3, D4), and whose value that action
-would change — its **decoded** value, before the rule's own action changed
-it. A value its own action leaves as it is (`first 4` on `ABCD`,
+**What counts as a known value.** When a rule changes a named leaf that
+originally carried text (D3, D4), the sweep collects its original
+**decoded** value. A value its own action leaves as it is (`first 4` on `ABCD`,
 `replace REDACTED` on `REDACTED`) stays at the named position, so hunting
 it elsewhere would be inconsistent. Skipping it is also what keeps a
 replay idempotent ([§3.6](../03-actions/index.md)). A rule's action is reused
-exactly as found; `keep` never contributes one, because a `keep`'d
-position is a declaration that the value there is not identifying at all
+with one safety substitution: `first N` and `last N` are mapped to
+`replace REDACTED` when applied by the sweep, because truncating a whole
+free-text note to its first or last characters could preserve a patient
+name or other prefix/suffix PHI. `keep` never contributes a known value,
+because a `keep`'d position is a declaration that the value there is not
+identifying at all
 ([§2.4](#24-rules-apply-in-order-d7-and-a-reject-beats-an-accept-d19)).
 Collecting happens against the message as it arrived, so a `first 4` on
 `PID-7` still contributes the full, undoctored date of birth as a known
@@ -332,18 +344,21 @@ above), and `x`, so it reaches the threshold. The named position receives
 its rule's action in both cases.
 
 **Cost.** The sweep is linear in the size of the message for ordinary
-input. Collected values are indexed by their first alphanumeric run, and a
-whole-word match can only start at one of the leaf's runs. So a leaf is
-only checked against the values filed under its own runs, plus any value
-that does not start with an alphanumeric character. Many values that share
-one first word are still each checked against a leaf holding that word.
+input. Collected values (including punctuation-prefixed values such as phone
+numbers) are indexed by their first alphanumeric run and matched at each
+candidate offset rather than rescanning the full leaf, so a leaf is only
+checked against values filed under its own runs (plus any purely
+non-alphanumeric values). Many values that share one first word are still
+each checked against a leaf holding that word.
 
 **Where the sweep looks.** Every leaf that carries text and that no rule
 or posture already touched — the same set [`uncovered`](#29-what-no-rule-names-d22)
-reports, computed the same way. A leaf a `keep` rule named is exempt from
-the sweep for the same reason it is exempt from the posture: `keep` is
-this policy's word for "not identifying," and the sweep does not
-second-guess it.
+reports, computed the same way — plus unnamed non-standard segment names. A
+leaf a `keep` rule named is exempt from the sweep for the same reason it is
+exempt from the posture: `keep` is this policy's word for "not identifying,"
+and the sweep does not second-guess it. A rejecting posture handles every
+unnamed leaf, including one whose text already equals its replacement. The
+sweep has no eligible positions under that posture.
 
 **What a match does.** Case-insensitively, and only as a **whole word** —
 bounded by a non-alphanumeric character or the edge of the leaf, so a
@@ -357,7 +372,8 @@ of the middle of a value, so `NTE-3` loses the whole sentence, not just
 the name inside it. A leaf that matches more than one known value takes
 the action of whichever was collected first — rule order, then message
 order, the same order [`Change`](../08-report/index.md) rows already
-follow.
+follow. Each occurrence has its own boundaries, even when two occurrences
+overlap. For example, `AB-AB` matches the final `AB-AB` in `XAB-AB-AB`.
 
 Comparison uses Unicode lowercasing of the decoded strings. Composed and
 decomposed accents keep their original representations. A collected

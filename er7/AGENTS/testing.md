@@ -15,7 +15,7 @@ Run all four before finishing any change. All four are clean on `main`.
 cargo test                                # unit, integration, and doc tests
 cargo clippy --all-targets -- -D warnings # lints, including examples and tests
 cargo fmt --check                         # formatting
-cargo rustdoc --lib -- -W missing-docs    # every public item documented
+cargo rustdoc --lib -- -D warnings -D missing-docs # every public item documented
 ```
 
 `--all-targets` is not optional: it is what compiles `examples/`, and an

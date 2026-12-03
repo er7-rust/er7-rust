@@ -33,8 +33,8 @@ starting point, not a compliance certification [D14]** — read
 
 What the CLI uses when no policy is given, and what
 `Redactor::default()` applies. It names the positions that carry a
-**patient identifier** in the five segments that carry them in every HL7
-v2 release from 2.3 to 2.9.
+**patient identifier** in the seven segments that carry them across HL7
+v2 releases (`PID`, `NK1`, `PV1`, `GT1`, `IN1`, `IN2`, and `MRG`).
 
 An identifier rule names the field's **first component** — `PID-3.1`, not
 `PID-3` — because that component is the ID number itself. The assigning
@@ -44,7 +44,7 @@ looks like the one it came from, which is most of what makes it useful as
 test data. Everything else names the whole field.
 
 There is deliberately no `Policy::default()`. An empty default would
-silently redact nothing and a curated one would silently redact forty
+silently redact nothing and a curated one would silently redact fifty-seven
 positions; a redaction crate can afford neither surprise, so a caller
 names the policy they mean.
 
@@ -78,6 +78,7 @@ list of what accepting by default still means in practice.
 | `PID-21.1` | Mother's identifier | `pseudonym` | identifies a second person |
 | `PID-23` | Birth place | `clear` | as `PID-12` |
 | `PID-29` | Death date and time | `first 4` | as `PID-7` |
+| `PID-40` | Patient telecommunication information | `clear` | directly contactable (v2.7+) |
 
 ### NK1 — next of kin
 
@@ -87,6 +88,11 @@ list of what accepting by default still means in practice.
 | `NK1-4` | Address | `clear` |
 | `NK1-5` | Phone number | `clear` |
 | `NK1-6` | Business phone number | `clear` |
+| `NK1-16` | Date/time of birth | `first 4` |
+| `NK1-30` | Contact person's name | `replace REDACTED` |
+| `NK1-31` | Contact person's telephone number | `clear` |
+| `NK1-32` | Contact person's address | `clear` |
+| `NK1-37` | Contact person's social security number | `clear` |
 
 ### PV1 — patient visit
 
@@ -125,6 +131,27 @@ most often objected to in a shared message.
 | `IN1-19` | Insured's address | `clear` |
 | `IN1-36` | Policy number | `pseudonym` |
 | `IN1-49.1` | Insured's ID number | `pseudonym` |
+
+### IN2 — insurance additional information
+
+| Path | Field | Action |
+| ---- | ----- | ------ |
+| `IN2-1.1` | Insured's employee ID | `pseudonym` |
+| `IN2-2` | Insured's social security number | `clear` |
+| `IN2-61.1` | Patient member number | `pseudonym` |
+| `IN2-63` | Insured's home phone number | `clear` |
+
+### MRG — merge patient information
+
+| Path | Field | Action |
+| ---- | ----- | ------ |
+| `MRG-1.1` | Prior patient identifier list | `pseudonym` |
+| `MRG-2.1` | Prior alternate patient ID | `pseudonym` |
+| `MRG-3.1` | Prior patient account number | `pseudonym` |
+| `MRG-4.1` | Prior patient ID | `pseudonym` |
+| `MRG-5.1` | Prior visit number | `pseudonym` |
+| `MRG-6.1` | Prior alternate visit ID | `pseudonym` |
+| `MRG-7` | Prior patient name | `replace REDACTED` |
 
 ## 5.2 `Policy::all_but_the_header()`
 
@@ -173,8 +200,9 @@ layer above, and knowing which positions carry patient detail is precisely
 the capability it exists to add. The table is:
 
 - **explicit** — written out above, not inferred from a data dictionary;
-- **narrow** — five segments, chosen because their identifier fields have
-  not moved since v2.3;
+- **narrow** — seven segments (`PID`, `NK1`, `PV1`, `GT1`, `IN1`, `IN2`,
+  `MRG`), chosen because their identifier fields have been stable across
+  v2 releases;
 - **overridable** — every built-in policy is an ordinary `Policy` value
   that a caller can extend, edit, or ignore;
 - **not authoritative** — see below.

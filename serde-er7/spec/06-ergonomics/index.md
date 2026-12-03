@@ -18,6 +18,9 @@ implements:
 
 ## 6.2 Why these are not part of the wire contract
 
+Formatting a `Message` with `Display` delegates to the wrapped
+`er7::Message`, including its incremental writes to the formatter.
+
 Unlike the shapes in [§2](../02-wire-shapes/index.md),
 `Deref`/`DerefMut`/`From` are Rust-side ergonomics with no wire
 representation — removing or adding one does not change what bytes a
@@ -36,8 +39,8 @@ rule forbids `impl Serialize for er7::Message` here directly. The wrapper
 newtype (`pub struct Message(pub er7::Message)`) is what makes the `impl`
 legal: `Message` is local to this crate, so implementing a foreign trait
 (`Serialize`) on it is allowed. Every wrapper in this crate exists for this
-reason, not merely as a style preference — see `src/message.rs` for the
-one place this is spelled out at the type most callers reach for first.
+reason, not merely as a style preference — see the crate root in `src/lib.rs`
+for the full explanation.
 
 ## 6.4 Why one owning wrapper per level, not a borrowing family
 

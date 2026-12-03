@@ -13,7 +13,7 @@ use crate::Repetition;
 /// A field is nothing but its repetitions in order
 /// ([`er7::Field::repetitions`]), so — like [`Repetition`] one level down —
 /// it serializes as a plain array: `555-1111~555-2222` becomes
-/// `[["555-1111"], ["555-2222"]]`. A field that was sent empty (`||`) has
+/// `[[["555-1111"]], [["555-2222"]]]`. A field that was sent empty (`||`) has
 /// no repetitions at all, and serializes as `[]`; this is what
 /// distinguishes it from a present-but-empty repetition ([`er7::Field`]
 /// spec).
@@ -31,7 +31,7 @@ use crate::Repetition;
 /// let back: Field = serde_json::from_str(&json)?;
 /// assert_eq!(back.to_er7(&message.separators), "555-1111~555-2222");
 ///
-/// // Absent (`||`) round-trips as an empty array, not `[[]]`.
+/// // An empty field (`||`) round-trips as an empty array, not `[[]]`.
 /// let empty: Field = serde_json::from_str("[]")?;
 /// assert!(empty.repetitions.is_empty());
 /// # Ok(())
@@ -89,7 +89,8 @@ impl<'de> Visitor<'de> for FieldVisitor {
     where
         A: SeqAccess<'de>,
     {
-        let mut repetitions = Vec::with_capacity(seq.size_hint().unwrap_or(0));
+        let mut repetitions =
+            Vec::with_capacity(crate::cautious_capacity::<er7::Repetition>(seq.size_hint()));
         while let Some(repetition) = seq.next_element::<Repetition>()? {
             repetitions.push(repetition.0);
         }

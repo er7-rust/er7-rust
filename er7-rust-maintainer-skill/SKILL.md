@@ -76,7 +76,7 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --check
 for c in er7 er7-redact serde-er7; do
-    cargo rustdoc --lib -p "$c" -- -W missing-docs
+    cargo rustdoc --lib -p "$c" -- -D warnings -D missing-docs
 done
 ```
 

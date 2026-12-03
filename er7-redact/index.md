@@ -209,7 +209,7 @@ progress, and is not the same thing as a safe one.
 cargo test                                  # unit, integration, and doc tests
 cargo clippy --all-targets -- -D warnings   # lint
 cargo fmt --check                           # format
-cargo rustdoc --lib -- -W missing-docs      # every public item documented
+cargo rustdoc --lib -- -D warnings -D missing-docs # every public item documented
 ```
 
 All four are clean on `main` and must stay that way. Behavioural changes

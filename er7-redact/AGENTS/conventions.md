@@ -44,8 +44,8 @@ that line — never a crate-level hole in the group.
 
 ## Doc comments
 
-Every public item is documented, and `cargo rustdoc --lib -- -W
-missing-docs` stays clean. The shape:
+Every public item is documented, and `cargo rustdoc --lib -- -D warnings
+-D missing-docs` stays clean. The shape:
 
 ```rust
 /// One sentence saying what it is.

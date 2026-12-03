@@ -38,21 +38,21 @@
       "label": "check: public docs (er7)",
       "type": "process",
       "command": "cargo",
-      "args": ["rustdoc", "--locked", "-p", "er7", "--lib", "--", "-D", "missing-docs"],
+      "args": ["rustdoc", "--locked", "-p", "er7", "--lib", "--", "-D", "warnings", "-D", "missing-docs"],
       "problemMatcher": ["$rustc"]
     },
     {
       "label": "check: public docs (er7-redact)",
       "type": "process",
       "command": "cargo",
-      "args": ["rustdoc", "--locked", "-p", "er7-redact", "--lib", "--", "-D", "missing-docs"],
+      "args": ["rustdoc", "--locked", "-p", "er7-redact", "--lib", "--", "-D", "warnings", "-D", "missing-docs"],
       "problemMatcher": ["$rustc"]
     },
     {
       "label": "check: public docs (serde-er7)",
       "type": "process",
       "command": "cargo",
-      "args": ["rustdoc", "--locked", "-p", "serde-er7", "--lib", "--", "-D", "missing-docs"],
+      "args": ["rustdoc", "--locked", "-p", "serde-er7", "--lib", "--", "-D", "warnings", "-D", "missing-docs"],
       "problemMatcher": ["$rustc"]
     },
     {

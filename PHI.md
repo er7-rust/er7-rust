@@ -4,7 +4,7 @@
 anyone filling in a vendor questionnaire.** This page consolidates claims
 that are made — and enforced — in the normative sources, and cites them
 rather than restating them, so it cannot drift far from them: the
-`er7-redact` specification (rules `D1`–`D21`, especially
+`er7-redact` specification (rules `D1`–`D26`, especially
 [`§1.3`](er7-redact/spec/01-purpose-and-scope/index.md),
 [`§5`](er7-redact/spec/05-built-in-policies/index.md), and
 [`§7`](er7-redact/spec/07-pseudonyms/index.md)) and
@@ -23,7 +23,7 @@ crates are not a medical device.
 | Does it embed or call an AI model? | **No.** [`AI_STATEMENT.md`](AI_STATEMENT.md) §1: these crates ship no AI. AI is used to *build* the software. |
 | Does it store PHI? | **No.** Nothing here persists anything. Messages exist in your process's memory for the duration of a call. |
 | Can it remove patient detail from a message? | That is `er7-redact`'s purpose: remove or mask patient detail from HL7 v2 messages in the ER7 encoding without breaking the message ([`§1.1`](er7-redact/spec/01-purpose-and-scope/index.md)). Read the rest of this page before treating its output as de-identified. |
-| Does its audit report leak what it redacted? | **No, by rule.** A report names paths and actions and never contains the text that was removed (`D13`). |
+| Does its audit report leak what it redacted? | **No, by rule.** A report names paths and actions and never contains the text that was removed (`D13`). The CLI `--report` / `--uncovered` output and `shareable_paths` also replace non-standard segment IDs with placeholders (`D26`); the library's `Change::path` and `Report::Display` retain the segment ID as sent. |
 | Is redaction deterministic? | **Yes.** Same policy, key, and message produce the same output, byte for byte ([`§1.5`](er7-redact/spec/01-purpose-and-scope/index.md) priority 4) — usable as an audit trail. |
 | Are the pseudonyms secure? | **No, and they do not claim to be.** FNV-1a, not a security primitive. See below. |
 | Does redacting with the built-in policy make a message HIPAA-compliant? | **No.** See the Safe Harbor section below, which is most of why this page exists. |
@@ -65,16 +65,16 @@ and the [default policy's coverage](er7-redact/spec/05-built-in-policies/index.m
 
 | # | Safe Harbor category | What `patient_identifiers()` does | What it does not do |
 | --- | --- | --- | --- |
-| 1 | Names | Replaces patient, alias, mother's maiden, next-of-kin, guarantor, insured, and clinician names at `PID-5/6/9`, `NK1-2`, `PV1-7/8/9/17`, `GT1-3/4`, `IN1-16` | Names can survive in free text and unnamed positions |
-| 2 | Geographic subdivisions smaller than a state | Clears addresses, county, birth place at `PID-11/12/23`, `NK1-4`, `GT1-5`, `IN1-19` | Facility names (`MSH-3`–`MSH-6`) are deliberately kept and can be quasi-identifiers |
-| 3 | Dates (all elements except year) related to the individual | Truncates birth and death dates to the year (`first 4` on `PID-7`, `PID-29`, `GT1-8`, `IN1-18`) | **Admission, discharge, and event timestamps are not touched** (`PV1`, `MSH-7`, `EVN`, `OBX-14`, …); the ≥90 age aggregation rule is not implemented |
-| 4 | Telephone numbers | Clears `PID-13/14`, `NK1-5/6`, `GT1-6/7` | Phone numbers anywhere else stay |
-| 5 | Fax numbers | Only insofar as they sit in the cleared phone fields | No fax-specific rule exists |
-| 6 | Email addresses | Only insofar as they sit inside the cleared `PID-13`/`PID-14` fields | No email-specific rule exists |
-| 7 | Social security numbers | Clears `PID-19`, `GT1-12` | SSNs elsewhere stay |
-| 8 | Medical record numbers | **Pseudonymizes** `PID-2.1/3.1/4.1` | A pseudonym is a *replacement*, not a removal — see the caveat below the table |
-| 9 | Health plan beneficiary numbers | Pseudonymizes `IN1-36`, `IN1-49.1` | Same caveat |
-| 10 | Account numbers | Pseudonymizes `PID-18.1`, `GT1-2.1`; also visit/preadmit numbers `PV1-5.1/19.1` | Same caveat |
+| 1 | Names | Replaces patient, alias, mother's maiden, next-of-kin/contact, guarantor, insured, merge-prior, and clinician names at `PID-5/6/9`, `NK1-2/30`, `PV1-7/8/9/17`, `GT1-3/4`, `IN1-16`, `MRG-7` | Names can survive in free text and unnamed positions |
+| 2 | Geographic subdivisions smaller than a state | Clears addresses, county, birth place at `PID-11/12/23`, `NK1-4/32`, `GT1-5`, `IN1-19` | Facility names (`MSH-3`–`MSH-6`) are deliberately kept and can be quasi-identifiers |
+| 3 | Dates (all elements except year) related to the individual | Truncates birth and death dates to the year (`first 4` on `PID-7`, `PID-29`, `NK1-16`, `GT1-8`, `IN1-18`) | **Admission, discharge, and event timestamps are not touched** (`PV1`, `MSH-7`, `EVN`, `OBX-14`, …); the ≥90 age aggregation rule is not implemented |
+| 4 | Telephone numbers | Clears `PID-13/14/40`, `NK1-5/6/31`, `GT1-6/7`, `IN2-63` | Phone numbers anywhere else stay |
+| 5 | Fax numbers | Only insofar as they sit in the cleared phone/telecom fields | No fax-specific rule exists |
+| 6 | Email addresses | Only insofar as they sit inside the cleared `PID-13`/`PID-14`/`PID-40` fields | No email-specific rule exists |
+| 7 | Social security numbers | Clears `PID-19`, `NK1-37`, `GT1-12`, `IN2-2` | SSNs elsewhere stay |
+| 8 | Medical record numbers | **Pseudonymizes** `PID-2.1/3.1/4.1`, `MRG-1.1/2.1/4.1` | A pseudonym is a *replacement*, not a removal — see the caveat below the table |
+| 9 | Health plan beneficiary numbers | Pseudonymizes `IN1-36`, `IN1-49.1`, `IN2-1.1`, `IN2-61.1` | Same caveat |
+| 10 | Account numbers | Pseudonymizes `PID-18.1`, `GT1-2.1`, `MRG-3.1`; also visit/preadmit numbers `PV1-5.1/19.1`, `MRG-5.1/6.1` | Same caveat |
 | 11 | Certificate / license numbers | Clears the driver's licence at `PID-20` | No other certificate or license position is named |
 | 12 | Vehicle identifiers | **Nothing** — no positional home in the curated table | |
 | 13 | Device identifiers and serial numbers | **Nothing** | |

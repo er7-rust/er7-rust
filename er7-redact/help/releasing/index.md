@@ -22,7 +22,7 @@ disclosure.
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
-cargo rustdoc --lib -- -W missing-docs
+cargo rustdoc --lib -- -D warnings -D missing-docs
 cargo build --examples
 ```
 

@@ -116,7 +116,7 @@ impl DerefMut for Message {
 impl fmt::Display for Message {
     /// The message as ER7; see [`er7::Message::to_er7`].
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0.to_er7())
+        fmt::Display::fmt(&self.0, f)
     }
 }
 
@@ -160,9 +160,12 @@ impl<'de> Visitor<'de> for MessageVisitor {
         let mut separators: Option<Separators> = None;
         let mut segments: Option<Vec<Segment>> = None;
 
-        while let Some(key) = map.next_key::<String>()? {
-            match key.as_str() {
-                "separators" => {
+        while let Some(key) = map.next_key_seed(crate::FieldKeySeed {
+            fields: FIELDS,
+            strict: self.strict,
+        })? {
+            match key {
+                Some(0) => {
                     if separators.is_some() {
                         return Err(de::Error::duplicate_field("separators"));
                     }
@@ -172,7 +175,7 @@ impl<'de> Visitor<'de> for MessageVisitor {
                         map.next_value()?
                     });
                 }
-                "segments" => {
+                Some(1) => {
                     if segments.is_some() {
                         return Err(de::Error::duplicate_field("segments"));
                     }
@@ -181,9 +184,6 @@ impl<'de> Visitor<'de> for MessageVisitor {
                     } else {
                         map.next_value()?
                     });
-                }
-                _ if self.strict => {
-                    return Err(de::Error::unknown_field(&key, FIELDS));
                 }
                 _ => {
                     let _ = map.next_value::<de::IgnoredAny>()?;
@@ -210,6 +210,9 @@ impl<'de> Visitor<'de> for MessageVisitor {
         let Some(segments) = seq.next_element_seed(SegmentsSeed { strict })? else {
             return Err(de::Error::invalid_length(1, &self));
         };
+        if seq.next_element::<de::IgnoredAny>()?.is_some() {
+            return Err(de::Error::invalid_length(FIELDS.len() + 1, &self));
+        }
         Ok(build(separators, segments))
     }
 }

@@ -5,6 +5,7 @@ import json
 import pathlib
 import subprocess
 import sys
+import tomllib
 
 GENERATOR_VERSION = "0.5.10"
 PUBLISHED = ("er7", "er7-redact", "serde-er7")
@@ -94,11 +95,10 @@ def main():
     workspace = pathlib.Path(__file__).resolve().parent.parent
 
     for crate in PUBLISHED:
-        version = next(
-            line.split('"')[1]
-            for line in (workspace / crate / "Cargo.toml").read_text(encoding="utf-8").splitlines()
-            if line.startswith("version = ")
+        manifest_data = tomllib.loads(
+            (workspace / crate / "Cargo.toml").read_text(encoding="utf-8")
         )
+        version = manifest_data["package"]["version"]
         manifest = workspace / "target" / "package" / f"{crate}-{version}" / "Cargo.toml"
         check_document(one_file(directory, f"{crate}-{version}-"), crate, manifest, target)
 

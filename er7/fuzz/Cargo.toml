@@ -81,3 +81,9 @@ debug = false
 inherits = "test"
 debug = "none"
 incremental = false
+
+[profile.release]
+overflow-checks = true
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }

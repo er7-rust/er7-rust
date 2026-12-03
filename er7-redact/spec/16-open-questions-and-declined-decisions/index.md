@@ -241,8 +241,8 @@ free:
   question does not have to be settled, because the caller's own closure
   does the parsing — this crate never touches a timestamp either way.
 - *"What happens to a timestamp the action cannot parse."* The caller's
-  closure decides, the same way it decides everything else `Action::custom`
-  runs: `None` to leave it, `Some(String::new())` to clear it.
+  closure can return `None` to fail the redaction or `Some(String::new())`
+  to clear the value. Returning the input text preserves it.
 - *"Where the per-patient key comes from when the policy is applied to
   one message at a time."* From the message's own patient identifier,
   read before the policy for *that* message is built, the same way a

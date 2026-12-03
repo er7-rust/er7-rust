@@ -136,13 +136,15 @@ A patient name removed from `PID-5` is often still sitting in `NTE-3`:
 this, on by default: a value a rule found at a named position is redacted
 wherever else it turns up, case-insensitively and only as a whole word (so
 a surname `Wood` does not catch the `Wood` inside `Woodward`). A
-`keep` rule contributes no value to the sweep.
+`keep` rule contributes no value to the sweep. A rejecting default already
+handles every unnamed position, so its output receives no further sweep.
 
 The following examples use a rule that replaces the named field. The
 rule always replaces that field. A note containing the value may survive.
 
 | Value in the field | What happens in a note |
 | --- | --- |
+| `AB-AB` | The last `AB-AB` in `XAB-AB-AB` has word boundaries on both sides. The rule applies to the whole note. |
 | `CAFÉ` | `«café»` matches when both accents use a single character. An `e` followed by a combining acute accent survives. The sweep preserves the distinction between the two spellings. |
 | `İX` | Lowercasing produces three Unicode scalar values (`i`, combining dot above, and `x`). That meets the three-scalar minimum. The dotted spelling matches and plain `ix` survives. |
 | `示例` | This two-scalar value falls below the minimum. Even an exact repeat in the note survives. |

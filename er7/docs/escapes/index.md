@@ -94,8 +94,10 @@ assert_eq!(er7::escape::decode_hex("GG"), None);
 Bytes are read as UTF-8 with the usual lossy replacement, which is the best
 a receiver can do for a sender that meant some other repertoire.
 
-`unescape` returns `Cow::Borrowed` when the text contains no escape
-character at all — the overwhelmingly common case, and free.
+`unescape` borrows the original text whenever no sequence decodes. For
+example, a note containing only formatting commands keeps its original
+buffer. Decoding a delimiter or valid hexadecimal sequence yields an
+owned string.
 
 ## Encoding
 

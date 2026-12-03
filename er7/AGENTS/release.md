@@ -54,7 +54,7 @@ $EDITOR CITATION.cff              # if the description or authors changed
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
-cargo rustdoc --lib -- -W missing-docs
+cargo rustdoc --lib -- -D warnings -D missing-docs
 cargo package --list              # Check what will ship
 
 # 3. Build the normalized package
@@ -105,7 +105,7 @@ workflow repeats Cargo's publish dry-run before authentication.
 
 1. Confirm <https://docs.rs/er7> built. A docs.rs failure is almost always a
    doc-test or an intra-doc link, both of which
-   `cargo rustdoc --lib -- -W missing-docs` would have caught locally.
+   `cargo rustdoc --lib -- -D warnings -D missing-docs` would have caught locally.
 2. Confirm <https://crates.io/crates/er7> shows the right description,
    keywords, categories, and license.
 3. Open the next cycle by editing

@@ -92,13 +92,20 @@ are stored whole — never split on any delimiter, never escape-decoded —
 because doing either would be circular. The same applies to `FHS` and
 `BHS`.
 
+When delimiters are already known, a bare `MSH`, `FHS`, or `BHS` has
+zero fields. With the standard field separator, `BHS|` has a literal
+`|` in field 1 and a present, empty field 2. As the first line passed
+to `parse`, a bare header still fails because it declares no separator.
+
 This keeps HL7®'s own numbering intact: `msh.field(1)` is the field
 separator, `msh.field(9)` is the message type, exactly as the standard
 numbers them.
 
 ## 4.5 Complexity and allocation
 
-Parsing is a single pass, O(n) in the input length. One `String` is
+Parsing takes O(n) time in the input length. The parser checks the first
+non-blank line before scanning later segments. It builds the value tree
+as it reads each line, using constant space for the line scan. One `String` is
 allocated per subcomponent and per segment name; nothing else is copied.
 Callers who want to avoid even that for a read-only pass should use
 [`split_messages`](../09-batch-input/index.md), which borrows, and query

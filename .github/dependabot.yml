@@ -23,6 +23,11 @@ updates:
     schedule:
       interval: weekly
       day: monday
+  - package-ecosystem: github-actions
+    directory: /er7-rust.github.io
+    schedule:
+      interval: weekly
+      day: monday
   - package-ecosystem: cargo
     directory: /
     open-pull-requests-limit: 0
@@ -31,6 +36,12 @@ updates:
       day: monday
   - package-ecosystem: cargo
     directory: /er7/fuzz
+    open-pull-requests-limit: 0
+    schedule:
+      interval: weekly
+      day: monday
+  - package-ecosystem: npm
+    directory: /er7-rust.github.io
     open-pull-requests-limit: 0
     schedule:
       interval: weekly

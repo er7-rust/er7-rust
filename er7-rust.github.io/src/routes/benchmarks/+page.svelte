@@ -240,6 +240,25 @@ cargo bench -p er7-bench -- parse`}</code></pre>
 </section>
 
 <section class="section">
+  <h2 class="section-heading"><code>er7-redact</code> benchmarks</h2>
+  <div class="prose">
+    <p>
+      The companion <code>er7-redact-bench</code> crate benchmarks <code>Redactor::redact</code> on
+      a synthetic <code>ADT^A08</code> message, a 50-message batch, a long-note known-value sweep
+      including punctuation-prefixed phone numbers, and accept-by-default versus reject-by-default
+      postures.
+    </p>
+  </div>
+  <pre><code>{`cargo bench -p er7-redact-bench`}</code></pre>
+  <div class="prose">
+    <p>
+      See <a href="{links.repository}/blob/main/BENCHMARKS.md"><code>BENCHMARKS.md</code></a> for
+      measured baselines and methodology.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading">Fuzzing</h2>
   <div class="prose">
     <p>
@@ -251,7 +270,7 @@ cargo bench -p er7-bench -- parse`}</code></pre>
       and each asserts a property the specification states rather than merely checking for panics.
     </p>
   </div>
-  <pre><code>{`cargo +nightly fuzz run parse_roundtrip -- -max_total_time=60`}</code></pre>
+  <pre><code>{`cd er7 && cargo +nightly fuzz run parse_roundtrip -- -max_total_time=60`}</code></pre>
   <div class="prose">
     <p>
       The full write-up, with the method and the raw Criterion output, is

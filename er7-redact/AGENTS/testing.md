@@ -44,7 +44,7 @@ the redaction works.
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
-cargo rustdoc --lib -- -W missing-docs
+cargo rustdoc --lib -- -D warnings -D missing-docs
 ```
 
 All four are clean on `main` and must stay that way. `--all-targets` is

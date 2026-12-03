@@ -91,7 +91,9 @@ impl<'de> Visitor<'de> for ComponentVisitor {
     where
         A: SeqAccess<'de>,
     {
-        let mut subcomponents = Vec::with_capacity(seq.size_hint().unwrap_or(0));
+        let mut subcomponents = Vec::with_capacity(crate::cautious_capacity::<er7::Subcomponent>(
+            seq.size_hint(),
+        ));
         while let Some(subcomponent) = seq.next_element::<Subcomponent>()? {
             subcomponents.push(subcomponent.0);
         }

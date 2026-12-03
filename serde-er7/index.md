@@ -155,7 +155,7 @@ presented together at <https://er7-rust.github.io/ecosystem/>.
 cargo test                                # unit, integration, and doc tests
 cargo clippy --all-targets -- -D warnings # lint-clean
 cargo fmt --check                         # formatting
-cargo rustdoc --lib -- -W missing-docs    # every public item documented
+cargo rustdoc --lib -- -D warnings -D missing-docs # every public item documented
 cargo run --example round_trip_via_json   # try an example
 ```
 

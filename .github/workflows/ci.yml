@@ -28,6 +28,13 @@ on:
 env:
   CARGO_TERM_COLOR: always
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Select each job’s toolchain explicitly because rust-toolchain.toml pins local development.
   # The four checks from spec/01-family-policy/index.md §1.2.
@@ -51,6 +58,7 @@ jobs:
   checks:
     name: the four checks
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: free preinstalled runner bloat
         run: |
@@ -60,23 +68,26 @@ jobs:
             /usr/local/lib/node_modules 2>/dev/null || true
           docker image prune -af >/dev/null 2>&1 || true
           df -h /
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
           components: clippy, rustfmt
       # Phase 1: the three published crates. No criterion anywhere in this
       # phase's dependency graph.
-      - run: cargo +stable test -p er7 -p er7-redact -p serde-er7
-      - run: cargo +stable clippy -p er7 -p er7-redact -p serde-er7 --all-targets -- -D warnings
+      - run: cargo +stable test --locked -p er7 -p er7-redact -p serde-er7
+      - run: cargo +stable clippy --locked -p er7 -p er7-redact -p serde-er7 --all-targets -- -D warnings
       - run: cargo +stable fmt --check
-      - run: cargo +stable rustdoc -p er7 --lib -- -D missing-docs
-      - run: cargo +stable rustdoc -p serde-er7 --lib -- -D missing-docs
-      - run: cargo +stable rustdoc -p er7-redact --lib -- -D missing-docs
+      - run: cargo +stable rustdoc --locked -p er7 --lib -- -D warnings -D missing-docs
+      - run: cargo +stable rustdoc --locked -p serde-er7 --lib -- -D warnings -D missing-docs
+      - run: cargo +stable rustdoc --locked -p er7-redact --lib -- -D warnings -D missing-docs
       - name: clean phase 1's target/ before building criterion
         run: cargo clean
       # Phase 2: both benchmark crates share the criterion build.
-      - run: cargo +stable test -p er7-bench -p er7-redact-bench
-      - run: cargo +stable clippy -p er7-bench -p er7-redact-bench --all-targets -- -D warnings
+      - run: cargo +stable test --locked -p er7-bench -p er7-redact-bench
+      - run: cargo +stable clippy --locked -p er7-bench -p er7-redact-bench --all-targets -- -D warnings
 
   # The human-readable cargo-llvm-cov summary double-counts generic and
   # linked functions compiled into several test/example binaries. The gate
@@ -85,10 +96,16 @@ jobs:
   coverage:
     name: 100% published-source line coverage
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: stable
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
           components: llvm-tools-preview
       - name: install the pinned coverage driver
         run: cargo +stable install cargo-llvm-cov --version 0.9.1 --locked
@@ -102,9 +119,16 @@ jobs:
   packages:
     name: crates.io package artifacts
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: stable
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
       # One invocation, not three: the siblings require the workspace's own
       # er7 version, which crates.io does not have until it is published.
       # Packaging them together lets Cargo verify each sibling against the
@@ -116,7 +140,7 @@ jobs:
         run: cargo +stable install cargo-cyclonedx --version 0.5.10 --locked
       - name: generate and check CycloneDX SBOMs
         run: bin/generate-sboms
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: cyclonedx-sboms
           path: target/sbom/*.cdx.json
@@ -127,9 +151,14 @@ jobs:
   windows-cli:
     name: Windows CLI integration tests
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
       - run: cargo +stable test --locked -p er7 -p er7-redact --test main
 
   # The declared floor (rust-version in every publishable crate's own
@@ -145,6 +174,7 @@ jobs:
   msrv:
     name: msrv (from er7/Cargo.toml)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: free preinstalled runner bloat
         run: |
@@ -154,7 +184,9 @@ jobs:
             /usr/local/lib/node_modules 2>/dev/null || true
           docker image prune -af >/dev/null 2>&1 || true
           df -h /
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: read the pinned MSRV, and confirm all three crates agree
         id: msrv
         run: |
@@ -166,11 +198,11 @@ jobs:
             exit 1
           fi
           echo "version=$er7" >> "$GITHUB_OUTPUT"
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: ${{ steps.msrv.outputs.version }}
-      - run: cargo +${{ steps.msrv.outputs.version }} check --workspace --all-targets
-      - run: cargo +${{ steps.msrv.outputs.version }} test --workspace
+      - run: cargo +${{ steps.msrv.outputs.version }} check --locked --workspace --all-targets
+      - run: cargo +${{ steps.msrv.outputs.version }} test --locked --workspace
 
   # Every fuzz target under er7/fuzz/ — a build plus a brief smoke
   # run over each, not a fuzzing campaign: it proves the targets still
@@ -185,6 +217,7 @@ jobs:
   fuzz:
     name: fuzz targets (build + smoke run)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: free preinstalled runner bloat
         run: |
@@ -194,24 +227,27 @@ jobs:
             /usr/local/lib/node_modules 2>/dev/null || true
           docker image prune -af >/dev/null 2>&1 || true
           df -h /
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@nightly
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: nightly
           components: rustfmt, clippy
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cargo/bin/cargo-fuzz
             er7/fuzz/target
-          key: ${{ runner.os }}-cargo-fuzz-${{ hashFiles('er7/fuzz/Cargo.toml') }}
+          key: ${{ runner.os }}-cargo-fuzz-0.13.2-${{ hashFiles('er7/fuzz/Cargo.toml', 'er7/fuzz/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-fuzz-
-      - name: ensure cargo-fuzz is available
+            ${{ runner.os }}-cargo-fuzz-0.13.2-
+      - name: ensure pinned cargo-fuzz is available
         run: |
-          if ! cargo +nightly fuzz --version; then
-            cargo +nightly install cargo-fuzz --locked --force
+          if [ "$(cargo +nightly fuzz --version 2>/dev/null || true)" != "cargo-fuzz 0.13.2" ]; then
+            cargo +nightly install cargo-fuzz --version 0.13.2 --locked --force
           fi
       - run: cargo +nightly fmt --all -- --check
         working-directory: er7/fuzz
@@ -240,8 +276,11 @@ jobs:
   trademarks:
     name: trademarks
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - run: bin/check-trademarks
 
   # deny.toml governs advisories, licenses, bans, and sources — checked
@@ -254,10 +293,13 @@ jobs:
   deny:
     name: cargo deny
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: EmbarkStudios/cargo-deny-action@v2
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
         with:
           manifest-path: er7/fuzz/Cargo.toml
 
@@ -267,15 +309,18 @@ jobs:
   site:
     name: site type-check and build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: er7-rust.github.io
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 11
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 26
           cache: pnpm

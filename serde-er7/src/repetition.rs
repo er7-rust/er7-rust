@@ -13,7 +13,7 @@ use crate::Component;
 /// A repetition is nothing but its components in order
 /// ([`er7::Repetition::components`]), so — like [`Component`] one level
 /// down — it serializes as a plain array: `SMITH^JOHN` becomes
-/// `["SMITH", "JOHN"]`.
+/// `[["SMITH"], ["JOHN"]]`.
 ///
 /// Example:
 ///
@@ -89,7 +89,8 @@ impl<'de> Visitor<'de> for RepetitionVisitor {
     where
         A: SeqAccess<'de>,
     {
-        let mut components = Vec::with_capacity(seq.size_hint().unwrap_or(0));
+        let mut components =
+            Vec::with_capacity(crate::cautious_capacity::<er7::Component>(seq.size_hint()));
         while let Some(component) = seq.next_element::<Component>()? {
             components.push(component.0);
         }

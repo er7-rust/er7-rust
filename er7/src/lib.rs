@@ -159,6 +159,11 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Empty => write!(f, "input contains no HL7 segments"),
+            Error::MissingHeader(name) if name.is_empty() => write!(
+                f,
+                "message does not start with an MSH, FHS, or BHS header \
+                 that declares the delimiters"
+            ),
             Error::MissingHeader(name) => write!(
                 f,
                 "message starts with a {name} segment, not the MSH, FHS, or BHS header \
@@ -172,6 +177,41 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+/// A structural problem found in a [`Message`] tree by [`Message::validate`].
+///
+/// Separate from [`Error`] so the four parse/path variants (R23) stay
+/// unchanged for exhaustive matches. Returned when a constructed or
+/// deserialized [`Message`] violates an invariant that [`Message::to_er7`]
+/// relies on to emit well-formed ER7 — invalid separators, a missing or
+/// mismatched header, an invalid segment name, or an unescaped structural
+/// character inside a raw leaf.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidationError {
+    detail: String,
+}
+
+impl ValidationError {
+    pub(crate) fn new(detail: impl Into<String>) -> ValidationError {
+        ValidationError {
+            detail: detail.into(),
+        }
+    }
+
+    /// One-sentence description of the first structural violation found.
+    #[must_use]
+    pub fn detail(&self) -> &str {
+        &self.detail
+    }
+}
+
+impl fmt::Display for ValidationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.detail)
+    }
+}
+
+impl std::error::Error for ValidationError {}
+
 #[cfg(test)]
 mod tests {
     use super::Error;
@@ -179,6 +219,10 @@ mod tests {
     #[test]
     fn every_error_variant_has_a_standalone_sentence() {
         assert_eq!(Error::Empty.to_string(), "input contains no HL7 segments");
+        assert_eq!(
+            Error::MissingHeader(String::new()).to_string(),
+            "message does not start with an MSH, FHS, or BHS header that declares the delimiters"
+        );
         assert_eq!(
             Error::MissingHeader("PID".into()).to_string(),
             "message starts with a PID segment, not the MSH, FHS, or BHS header that declares the delimiters"

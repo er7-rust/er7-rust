@@ -35,9 +35,13 @@ const PRIME: u64 = 0x0000_0100_0000_01b3;
 /// - **Equality**, by construction. Anyone can see which messages concern
 ///   the same patient and count how many each generated — which, joined
 ///   with an outside data set, can re-identify the largest one.
-/// - **Everything, to anyone who can guess.** Record numbers come from
-///   small spaces. Given the key, an attacker computes the pseudonym of
-///   every candidate in seconds and inverts the mapping completely.
+/// - **Everything, to anyone who can guess — even without the key.** Record
+///   numbers come from small spaces. Given the key, an attacker computes the
+///   pseudonym of every candidate in seconds and inverts the mapping
+///   completely. Worse, each FNV-1a byte step is invertible modulo 2^64, so
+///   even **one** known `(value, pseudonym)` pair recovers the post-key hash
+///   state without knowing `key`, enabling offline inversion of every other
+///   value and length-extension (`pseudonym(key, value + suffix)`).
 ///
 /// So: use this inside your own trust boundary — test environments,
 /// reproductions, CI fixtures. For data leaving it, use

@@ -11,7 +11,7 @@ Commands and daily flow. Release mechanics are in
 cargo test                                # unit, integration, and doc tests
 cargo clippy --all-targets -- -D warnings # lints, including examples and tests
 cargo fmt --check                         # formatting
-cargo rustdoc --lib -- -W missing-docs    # every public item documented
+cargo rustdoc --lib -- -D warnings -D missing-docs # every public item documented
 ```
 
 All four are clean on `main`. Run all four before finishing any change; run
@@ -38,7 +38,7 @@ cargo test -- --exact escape::tests::tokenizes_losslessly   # One test
 ```sh
 cargo doc --no-deps --open         # Build and open rustdoc for this crate
 cargo doc --no-deps                # Build without opening
-cargo rustdoc --lib -- -W missing-docs   # Warn on any undocumented public item
+cargo rustdoc --lib -- -D warnings -D missing-docs # Deny any undocumented public item or rustdoc warning
 cargo test --doc                   # Run the examples inside the doc comments
 ```
 

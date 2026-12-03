@@ -56,7 +56,8 @@ generate_package er7
 generate_package er7-redact
 generate_package serde-er7
 
-fuzz_generated=er7/fuzz/er7-fuzz.cdx.json
+fuzz_generated="$workspace/er7/fuzz/er7-fuzz.cdx.json"
+trap 'rm -f "$fuzz_generated"' EXIT HUP INT TERM
 cargo cyclonedx \
   --manifest-path er7/fuzz/Cargo.toml \
   --format json \

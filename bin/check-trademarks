@@ -26,6 +26,9 @@ FHIR_STANDARD = f"HL7{R} FHIR{R} standard"
 
 SKIP_DIRS = {"target", "node_modules", ".git", "build", ".svelte-kit"}
 
+WORKSPACE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(WORKSPACE_ROOT)
+
 problems = []
 
 

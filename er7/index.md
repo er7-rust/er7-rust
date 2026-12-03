@@ -220,7 +220,7 @@ at <https://er7-rust.github.io/>.
 cargo test                                # unit, integration, and doc tests
 cargo clippy --all-targets -- -D warnings # lint-clean
 cargo fmt --check                         # formatting
-cargo rustdoc --lib -- -W missing-docs    # every public item documented
+cargo rustdoc --lib -- -D warnings -D missing-docs # every public item documented
 cargo run -- samples/oru_r01.er7          # try the CLI
 cargo run --example parse_a_message       # try an example
 ```

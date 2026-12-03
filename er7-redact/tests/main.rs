@@ -517,9 +517,7 @@ fn cli_masks_an_unrecognised_payload() {
     // D21: what a payload that is not ER7 gets is the policy's to say,
     // and only refusing it fails the run (spec §2.8, §10.4).
     //
-    // The junk comes first because `er7::split_messages` cuts at headers:
-    // anything after a message belongs to it, so the first payload is the
-    // only one that can be unrecognised (spec §2.8).
+    // Leading text before the first MSH forms its own payload (spec §2.8).
     let batch = format!("{{\"patient\": \"EVERYWOMAN\"}}\r{ADT}");
 
     // The built-in default refuses, which is what it did before 0.2.
@@ -684,6 +682,88 @@ fn cli_shows_the_policy_without_reading_input() {
          unrecognised  refuse\n\
          known-values  on\n"
     );
+}
+
+#[test]
+fn cli_errors_keep_the_input_message_number() {
+    let batch = "FHS|^~\\&|FILE\rMSH|^~\\&|A\rMSH|^~\\&|B\rMSH";
+    for args in [&[][..], &["--message", "3"][..]] {
+        let (ok, stdout, stderr) = cli(args, batch);
+        assert!(!ok);
+        assert_eq!(stdout, "");
+        assert!(
+            stderr.starts_with("er7-redact: error: message 3:"),
+            "{stderr}"
+        );
+    }
+
+    let batch = "MSH|^~\\&|A\rMSH\"^~\\&\"B\rZXX\"VALUE";
+    let (ok, stdout, stderr) = cli(&["--message", "2", "-r", "ZXX-1 null"], batch);
+    assert!(!ok);
+    assert_eq!(stdout, "");
+    assert!(
+        stderr.starts_with("er7-redact: error: message 2: a null cannot be written"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn cli_rejects_conflicting_posture_flags_and_scrubs_missing_header_phi() {
+    // H-2: conflicting posture flags fail closed rather than silently accepting.
+    for args in [
+        &["--accept-all", "--reject-all"][..],
+        &["--reject-all", "--accept-all"][..],
+        &["--accept-all", "--all-but-the-header"][..],
+    ] {
+        let (ok, stdout, stderr) = cli(args, ADT);
+        assert!(!ok, "{args:?} unexpectedly succeeded: {stdout}");
+        assert_eq!(stdout, "");
+        assert!(stderr.contains("choose one"), "{stderr}");
+    }
+
+    // H-3: a refused non-ER7 payload never echoes a non-standard leading token
+    // (which could carry PHI) to stderr.
+    let (ok, stdout, stderr) = cli(&[], "EVERYWOMAN19610615|not-hl7");
+    assert!(!ok);
+    assert_eq!(stdout, "");
+    assert!(!stderr.contains("EVERYWOMAN"), "{stderr}");
+    assert!(
+        stderr.contains("message does not start with an MSH, FHS, or BHS header"),
+        "{stderr}"
+    );
+
+    // M-11: --uncovered inspects the input tree without running redaction
+    // actions, so a quote delimiter with a `null` rule does not abort inspection.
+    let (ok, stdout, stderr) = cli(
+        &["-r", "ZXX-1 null", "--uncovered"],
+        "MSH\"^~\\&\"LAB\rZXX\"secret\"other",
+    );
+    assert!(ok, "{stderr}");
+    assert_eq!(stdout, "MSH[1]-3[1].1.1\nZXX[1]-2[1].1.1\n");
+
+    // `--` allows a filename starting with `-`, and still rejects a second input.
+    let dir = cli_support::TestDirectory::new();
+    let dash_file = dir.path().join("-msg.er7");
+    std::fs::write(&dash_file, "MSH|^~\\&|LAB\rPID|1||9||SMITH").unwrap();
+    let path = dash_file.to_string_lossy().into_owned();
+    let (ok, stdout, stderr) = cli(&["-r", "PID-5 clear", "--", &path], "");
+    assert!(ok, "{stderr}");
+    assert!(!stdout.contains("SMITH"), "{stdout}");
+    let (ok, _, stderr) = cli(&["--", &path, &path], "");
+    assert!(!ok);
+    assert!(stderr.contains("more than one input file"), "{stderr}");
+}
+
+#[test]
+fn cli_unrecognised_payload_comments_keep_the_input_message_number() {
+    for mode in ["--report", "--uncovered"] {
+        let (ok, stdout, stderr) = cli(
+            &["--reject-all", "--message", "2", mode],
+            "MSH|^~\\&|A\rMSH",
+        );
+        assert!(ok, "{stderr}");
+        assert_eq!(stdout, "# message 2: unrecognised payload, mask *\n");
+    }
 }
 
 #[test]

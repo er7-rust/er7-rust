@@ -33,6 +33,10 @@ Surrounding whitespace is ignored.
 A path that stops above the leaf returns that subtree **as written**, with
 its structural delimiters intact. Only the leaf text is decoded.
 
+Header delimiter fields keep their literal text at every depth.
+`MSH-2[1].1.1` returns the encoding characters. A parsed header has
+only one repetition in that field, so `MSH-2[2]` returns no value.
+
 ## Occurrence indices
 
 There are two, and they mean different things.

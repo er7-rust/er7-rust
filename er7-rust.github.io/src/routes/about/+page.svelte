@@ -179,10 +179,12 @@
       data fetching; every page is a file.
     </p>
     <p>
-      Its source is at
+      Its editable source lives under <code>er7-rust.github.io/</code> in the
+      <a href="https://github.com/er7-rust/er7-rust">github.com/er7-rust/er7-rust</a> monorepo
+      (published to the read-only
       <a href="https://github.com/er7-rust/er7-rust.github.io"
         >github.com/er7-rust/er7-rust.github.io</a
-      >. Corrections to these pages are as welcome as corrections to the crate.
+      > mirror). Corrections to these pages are as welcome as corrections to the crate.
     </p>
   </div>
 </section>

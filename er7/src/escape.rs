@@ -88,8 +88,7 @@ impl Escape<'_> {
     /// Write this token back exactly as it appeared in the source string,
     /// escape characters and selector letter included.
     ///
-    /// This is what [`unescape`] uses to leave sequences it does not decode
-    /// untouched, and it makes `escapes(s, seps)` a lossless tokenizer:
+    /// This makes `escapes(s, seps)` a lossless tokenizer:
     /// concatenating every token's `write_er7` reproduces `s` (R12).
     ///
     /// Example:
@@ -282,8 +281,8 @@ pub fn decode_hex(body: &str) -> Option<String> {
 /// dropping them would lose information and guessing at them would invent
 /// it (R13, spec §6.2).
 ///
-/// Returns `Cow::Borrowed` when the text holds no escape character at all,
-/// which is the overwhelmingly common case.
+/// Returns `Cow::Borrowed` when no sequence decodes, including plain text
+/// and text containing only sequences preserved literally.
 ///
 /// Example:
 ///
@@ -307,26 +306,41 @@ pub fn decode_hex(body: &str) -> Option<String> {
 /// stream both are built on.
 #[must_use]
 pub fn unescape<'a>(text: &'a str, separators: &Separators) -> Cow<'a, str> {
-    if !text.contains(separators.escape) {
-        return Cow::Borrowed(text);
+    let mut tokens = escapes(text, separators);
+    let mut out = None;
+    let mut literal_start = 0;
+    loop {
+        let token_start = text.len() - tokens.rest.len();
+        let Some(token) = tokens.next() else { break };
+        let mut utf8 = [0; 4];
+        let decoded_hex;
+        let replacement: &str = match token {
+            Escape::Field => separators.field.encode_utf8(&mut utf8),
+            Escape::Component => separators.component.encode_utf8(&mut utf8),
+            Escape::Subcomponent => separators.subcomponent.encode_utf8(&mut utf8),
+            Escape::Repetition => separators.repetition.encode_utf8(&mut utf8),
+            Escape::EscapeCharacter => separators.escape.encode_utf8(&mut utf8),
+            Escape::Hex(body) => {
+                let Some(value) = decode_hex(body) else {
+                    continue;
+                };
+                decoded_hex = value;
+                &decoded_hex
+            }
+            _ => continue,
+        };
+        let buffer = out.get_or_insert_with(|| String::with_capacity(text.len()));
+        buffer.push_str(&text[literal_start..token_start]);
+        buffer.push_str(replacement);
+        literal_start = text.len() - tokens.rest.len();
     }
-    let mut out = String::with_capacity(text.len());
-    for token in escapes(text, separators) {
-        match token {
-            Escape::Text(run) | Escape::Unterminated(run) => out.push_str(run),
-            Escape::Field => out.push(separators.field),
-            Escape::Component => out.push(separators.component),
-            Escape::Subcomponent => out.push(separators.subcomponent),
-            Escape::Repetition => out.push(separators.repetition),
-            Escape::EscapeCharacter => out.push(separators.escape),
-            Escape::Hex(body) => match decode_hex(body) {
-                Some(decoded) => out.push_str(&decoded),
-                None => token.write_er7(&mut out, separators),
-            },
-            _ => token.write_er7(&mut out, separators),
+    match out {
+        Some(mut buffer) => {
+            buffer.push_str(&text[literal_start..]);
+            Cow::Owned(buffer)
         }
+        None => Cow::Borrowed(text),
     }
-    Cow::Owned(out)
 }
 
 /// Encode text so that it can be placed in a subcomponent without changing
@@ -427,7 +441,7 @@ mod tests {
 
     #[test]
     fn tokenizes_losslessly() {
-        let source = r"a\F\b\.sp 2\c\Q\d\E";
+        let source = r"a\F\b\.sp 2\c\Q\d\H\highlight\N\\Zlocal\end\E";
         let mut rebuilt = String::new();
         for token in escapes(source, &seps()) {
             token.write_er7(&mut rebuilt, &seps());
@@ -499,6 +513,24 @@ mod tests {
     fn borrows_when_there_is_nothing_to_do() {
         assert!(matches!(unescape("plain text", &seps()), Cow::Borrowed(_)));
         assert!(matches!(escape("plain text", &seps()), Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn borrows_literal_sequences_and_preserves_them_between_replacements() {
+        let separators = Separators {
+            escape: '§',
+            ..seps()
+        };
+        let literal = "名§H§§.br§§Zlocal§§XGG§§Q§";
+        for text in [literal, "名§unterminated", "§§", ""] {
+            assert!(matches!(unescape(text, &separators), Cow::Borrowed(s) if s == text));
+        }
+
+        let mixed = format!("{literal}§F§{literal}§XC3A9§§T§尾§unfinished");
+        assert_eq!(
+            unescape(&mixed, &separators),
+            format!("{literal}|{literal}é&尾§unfinished")
+        );
     }
 
     #[test]
@@ -575,5 +607,6 @@ mod tests {
         assert_eq!(decode_hex(""), None);
         assert_eq!(decode_hex("A"), None);
         assert_eq!(decode_hex("GG"), None);
+        assert_eq!(decode_hex("4G"), None);
     }
 }

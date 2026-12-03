@@ -91,9 +91,12 @@ message's contents.
    never infer it from the decoded value, since a null's decoded value is
    also `""`.
 3. **Edit through `Subcomponent::set`, not by assigning `raw` directly.**
-   `set` encodes delimiters on the way in; a raw `&` or `^` written
-   straight into `raw` silently splits the value the next time the
-   message is parsed, shifting every value after it.
+   `set` encodes delimiters on the way in — and starting in `er7 0.4`, it
+   also encodes literal `""` as `\X2222\` so text never becomes an explicit
+   null. To write an explicit HL7 null intentionally, assign
+   `subcomponent.raw = er7::NULL.to_string()` (when `"` is not a delimiter).
+   A raw `&` or `^` written straight into `raw` silently splits the value the
+   next time the message is parsed, shifting every value after it.
 4. **Nothing below the header can fail.** Unknown segments, ragged field
    counts, an odd number of components — all data, not errors. The only
    things `parse` rejects are a missing or unusable header. If you find
@@ -129,7 +132,7 @@ re-query the whole message by path:
 
 ```rust
 for obx in message.segments_named("OBX") {
-    let observation_id = obx.first_value(2, 1, &message.separators); // Option<String>
+    let observation_id = obx.first_value(3, 1, &message.separators); // Option<String>, e.g. "2093-3"
 }
 ```
 

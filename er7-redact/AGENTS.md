@@ -115,7 +115,7 @@ cargo run -- --show-policy                  # The built-in policy, as a file
 cargo run --example redact_a_message        # Run an example
 cargo clippy --all-targets -- -D warnings   # Lint
 cargo fmt --check                           # Format
-cargo rustdoc --lib -- -W missing-docs      # Confirm every public item is documented
+cargo rustdoc --lib -- -D warnings -D missing-docs # Confirm every public item is documented
 ```
 
 The last four are the **four checks**; all four are clean on `main` and

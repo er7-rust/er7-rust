@@ -18,7 +18,7 @@ cargo run --example redact_a_message        # run an example
 
 cargo clippy --all-targets -- -D warnings   # lint
 cargo fmt --check                           # format
-cargo rustdoc --lib -- -W missing-docs      # confirm every public item is documented
+cargo rustdoc --lib -- -D warnings -D missing-docs # confirm every public item is documented
 ```
 
 The last four are the **four checks**; all four are clean on `main` and

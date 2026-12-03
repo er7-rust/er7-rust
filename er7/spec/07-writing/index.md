@@ -52,7 +52,9 @@ that compare or concatenate the result, and the transport — MLLP, or a file
 output; the CLI's `--normalize` does
 ([§12](../12-command-line-interface/index.md)).
 
-`Display for Message` is `to_er7()`.
+`Display for Message` writes the same bytes as `to_er7()` directly to the
+formatter. It uses no intermediate message-sized buffer and propagates
+write errors from the destination.
 
 ### The guarantee [R16]
 

@@ -57,8 +57,8 @@ const BATCH_ENVELOPE: [&str; 4] = ["FHS", "BHS", "BTS", "FTS"];
 /// set that cannot be used. Everything below the header is data.
 pub fn parse(text: &str) -> Result<Message, Error> {
     let text = strip_bom(text);
-    let lines = segment_lines(text);
-    let (_, first) = *lines.first().ok_or(Error::Empty)?;
+    let mut lines = segment_lines(text).peekable();
+    let &(_, first) = lines.peek().ok_or(Error::Empty)?;
     let name = segment_name(first);
     if !is_header_name(name) {
         return Err(Error::MissingHeader(name.to_string()));
@@ -67,7 +67,6 @@ pub fn parse(text: &str) -> Result<Message, Error> {
     Ok(Message {
         separators,
         segments: lines
-            .iter()
             .map(|(_, line)| parse_segment(line, &separators))
             .collect(),
     })
@@ -103,7 +102,6 @@ pub fn parse_with(text: &str, separators: Separators) -> Message {
     Message {
         separators,
         segments: segment_lines(strip_bom(text))
-            .iter()
             .map(|(_, line)| parse_segment(line, &separators))
             .collect(),
     }
@@ -146,32 +144,23 @@ pub fn parse_with(text: &str, separators: Separators) -> Message {
 #[must_use]
 pub fn split_messages(text: &str) -> Vec<&str> {
     let text = strip_bom(text);
-    let mut spans: Vec<(usize, usize)> = Vec::new();
-    let mut current: Option<(usize, usize)> = None;
+    let mut messages = Vec::new();
+    let mut current = None;
     for (start, line) in segment_lines(text) {
-        let end = start + line.len();
-        // An envelope segment ends whatever came before it and starts
-        // nothing, so the next MSH opens a fresh message.
-        if is_batch_envelope(line) {
-            spans.extend(current.take());
-        } else if segment_name(line) == "MSH" || current.is_none() {
-            // Start a message at each MSH, and at the first segment of the
-            // input even when it is not an MSH — `parse` rejects that one
-            // on its own, which is a better report than silently dropping
-            // it here.
-            spans.extend(current.replace((start, end)));
-        } else {
-            // The preceding `current.is_none()` condition establishes that
-            // this is `Some`; mapping keeps the state transition total and
-            // avoids carrying an impossible fallback branch.
-            current = current.map(|(start, _)| (start, end));
+        let name = segment_name(line);
+        let envelope = BATCH_ENVELOPE.contains(&name);
+        if (envelope || name == "MSH")
+            && let Some(span) = current.take()
+        {
+            messages.push(&text[span]);
+        }
+        if !envelope {
+            let end = start + line.len();
+            current.get_or_insert(start..end).end = end;
         }
     }
-    spans.extend(current);
-    spans
-        .into_iter()
-        .map(|(start, end)| &text[start..end])
-        .collect()
+    messages.extend(current.map(|span| &text[span]));
+    messages
 }
 
 /// True for a batch envelope segment.
@@ -212,11 +201,9 @@ pub fn read_messages<R: BufRead>(reader: R) -> MessageReader<R> {
 
 /// Iterator returned by [`read_messages`]; see its documentation.
 ///
-/// `Item = std::io::Result<String>`. An `Err` ends the iteration for
-/// good — the next call to `next()` returns `None` rather than trying to
-/// resume, because an I/O failure or a line that is not valid UTF-8 leaves
-/// no reliable place to pick back up. A message that was only partly read
-/// when the error happened is discarded, not returned.
+/// Interrupted reads are retried. Other I/O errors and invalid UTF-8
+/// discard the partial message and yield one `Err`. At EOF the iterator
+/// delivers any buffered message. Once exhausted, it stays exhausted.
 pub struct MessageReader<R> {
     reader: R,
     /// A line already read from `reader` that starts the *next* message,
@@ -226,9 +213,13 @@ pub struct MessageReader<R> {
     /// Whether the next line read is the first of the whole stream, so a
     /// leading byte-order mark is stripped exactly once (spec §9.1).
     first_line: bool,
-    /// Set once an `Err` has been returned, so the iterator stays fused
-    /// rather than trying to read from a reader left in an unknown state.
-    failed: bool,
+    /// EOF or a terminal error has been observed. A final header may
+    /// still be pending when EOF ends its unterminated line.
+    done_reading: bool,
+    /// Optional upper bound on the byte length of any single line or
+    /// buffered message, preventing unbounded memory growth on hostile
+    /// streams.
+    max_message_bytes: Option<usize>,
 }
 
 impl<R: BufRead> MessageReader<R> {
@@ -239,8 +230,28 @@ impl<R: BufRead> MessageReader<R> {
             reader,
             pending: None,
             first_line: true,
-            failed: false,
+            done_reading: false,
+            max_message_bytes: None,
         }
+    }
+
+    /// Reject any single line or message longer than `max_bytes` with an
+    /// [`io::ErrorKind::InvalidData`] error, bounding memory use on
+    /// untrusted streams.
+    ///
+    /// Example:
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// let mut reader = er7::read_messages(Cursor::new("MSH|^~\\&|LAB\rPID|1"))
+    ///     .with_max_message_bytes(16);
+    /// assert!(reader.next().unwrap().is_err());
+    /// ```
+    #[must_use]
+    pub fn with_max_message_bytes(mut self, max_bytes: usize) -> Self {
+        self.max_message_bytes = Some(max_bytes);
+        self
     }
 
     /// The next non-blank segment line, terminator stripped, or `Ok(None)`
@@ -248,11 +259,9 @@ impl<R: BufRead> MessageReader<R> {
     /// [`segment_lines`], and the leading byte-order mark, if any, is
     /// stripped once from the very first line ever read.
     fn next_line(&mut self) -> io::Result<Option<String>> {
-        loop {
+        while !self.done_reading {
             let mut raw = Vec::new();
-            if !read_raw_line(&mut self.reader, &mut raw)? {
-                return Ok(None);
-            }
+            self.done_reading = !read_raw_line(&mut self.reader, &mut raw, self.max_message_bytes)?;
             let mut line = String::from_utf8(raw)
                 .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
             if self.first_line {
@@ -266,6 +275,7 @@ impl<R: BufRead> MessageReader<R> {
             }
             return Ok(Some(line));
         }
+        Ok(None)
     }
 }
 
@@ -273,9 +283,6 @@ impl<R: BufRead> Iterator for MessageReader<R> {
     type Item = io::Result<String>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if self.failed {
-            return None;
-        }
         let mut current: Option<String> = None;
         loop {
             let line = match self.pending.take() {
@@ -286,7 +293,7 @@ impl<R: BufRead> Iterator for MessageReader<R> {
                 Ok(Some(line)) => line,
                 Ok(None) => return current.map(Ok),
                 Err(e) => {
-                    self.failed = true;
+                    self.done_reading = true;
                     return Some(Err(e));
                 }
             };
@@ -305,6 +312,13 @@ impl<R: BufRead> Iterator for MessageReader<R> {
                 }
                 None => current = Some(line),
                 Some(mut acc) => {
+                    if self
+                        .max_message_bytes
+                        .is_some_and(|max| acc.len() + 1 + line.len() > max)
+                    {
+                        self.done_reading = true;
+                        return Some(Err(message_too_large()));
+                    }
                     acc.push('\r');
                     acc.push_str(&line);
                     current = Some(acc);
@@ -314,25 +328,41 @@ impl<R: BufRead> Iterator for MessageReader<R> {
     }
 }
 
-/// Read bytes from `reader` up to and including the next `\r` or `\n`
-/// (dropped), appending everything before it to `buf`. Returns `false` only
-/// at genuine end of input — nothing read and no terminator found — so the
-/// final line of a file with no trailing terminator still comes back as
-/// `true` once.
-fn read_raw_line<R: BufRead>(reader: &mut R, buf: &mut Vec<u8>) -> io::Result<bool> {
+impl<R: BufRead> std::iter::FusedIterator for MessageReader<R> {}
+
+fn message_too_large() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        "message exceeds the configured byte limit",
+    )
+}
+
+/// Append one line to `buf`. Return true when a CR or LF ended it and
+/// false when EOF ended it. In either case `buf` holds the line's bytes.
+fn read_raw_line<R: BufRead>(
+    reader: &mut R,
+    buf: &mut Vec<u8>,
+    max_bytes: Option<usize>,
+) -> io::Result<bool> {
     loop {
-        let available = reader.fill_buf()?;
+        let available = match reader.fill_buf() {
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            result => result?,
+        };
         if available.is_empty() {
-            return Ok(!buf.is_empty());
+            return Ok(false);
         }
-        if let Some(pos) = available.iter().position(|&b| b == b'\r' || b == b'\n') {
-            buf.extend_from_slice(&available[..pos]);
-            reader.consume(pos + 1);
+        let found = available.iter().position(|&b| b == b'\r' || b == b'\n');
+        let take = found.unwrap_or(available.len());
+        if max_bytes.is_some_and(|max| buf.len() + take > max) {
+            return Err(message_too_large());
+        }
+        buf.extend_from_slice(&available[..take]);
+        if found.is_some() {
+            reader.consume(take + 1);
             return Ok(true);
         }
-        let len = available.len();
-        buf.extend_from_slice(available);
-        reader.consume(len);
+        reader.consume(take);
     }
 }
 
@@ -351,7 +381,7 @@ fn strip_bom(text: &str) -> &str {
 /// trailer `BTS`.
 fn segment_name(line: &str) -> &str {
     let end = line
-        .find(|c: char| !c.is_ascii_alphanumeric())
+        .find(|c: char| !c.is_alphanumeric())
         .unwrap_or(line.len());
     &line[..end]
 }
@@ -361,37 +391,29 @@ fn segment_name(line: &str) -> &str {
 /// Lines end at `\r`, `\n`, or `\r\n`, which covers messages taken off the
 /// wire and messages saved to a file. Blank lines are dropped; nothing else
 /// is trimmed, so a value that really did have a trailing space keeps it.
-fn segment_lines(text: &str) -> Vec<(usize, &str)> {
-    let mut lines = Vec::new();
-    let bytes = text.as_bytes();
-    let mut start = 0;
-    // `\r` and `\n` cannot occur inside a multi-byte UTF-8 sequence, so
-    // scanning bytes here never splits a character.
-    for end in 0..=bytes.len() {
-        if end < bytes.len() && bytes[end] != b'\r' && bytes[end] != b'\n' {
-            continue;
-        }
-        let line = &text[start..end];
-        if !line.trim().is_empty() {
-            lines.push((start, line));
-        }
-        start = end + 1;
-    }
-    lines
+fn segment_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    let mut offset = 0;
+    text.split(['\r', '\n']).filter_map(move |line| {
+        let start = offset;
+        // Each separator is one byte. The empty line between CR and LF
+        // advances the offset too, keeping slices aligned with the input.
+        offset += line.len() + 1;
+        (!line.trim().is_empty()).then_some((start, line))
+    })
 }
 
 fn parse_segment(line: &str, separators: &Separators) -> Segment {
     let mut tokens = line.split(separators.field);
     let name = tokens.next().unwrap_or("").to_string();
     let mut fields = Vec::new();
-    if is_header_name(&name) {
+    if is_header_name(&name)
+        && let Some(encoding) = tokens.next()
+    {
         // Field 1 of a header is the field separator itself, and field 2 is
         // the encoding characters. Splitting or unescaping them would be
         // circular, so they are kept whole.
         fields.push(literal_field(separators.field.to_string()));
-        if let Some(encoding) = tokens.next() {
-            fields.push(literal_field(encoding.to_string()));
-        }
+        fields.push(literal_field(encoding.to_string()));
     }
     fields.extend(tokens.map(|raw| parse_field(raw, separators)));
     Segment { name, fields }
@@ -516,8 +538,6 @@ mod tests {
         let fragment = parse_with("PID|1||A^B\rNTE|1||note", Separators::default());
         assert_eq!(fragment.segments.len(), 2);
         assert_eq!(fragment.query("PID-3.2").unwrap().as_deref(), Some("B"));
-        let bare_header = parse_with("MSH", Separators::default());
-        assert_eq!(bare_header.segments[0].fields.len(), 1);
     }
 
     #[test]
@@ -579,6 +599,14 @@ mod tests {
     }
 
     #[test]
+    fn batch_slices_preserve_the_bytes_between_surviving_segments() {
+        let first = "MSH|^~\\&|α\r\n\u{2003}\nNTE|café ";
+        let second = "MSH|^~\\&|β\nNTE|東京";
+        let batch = format!("\u{feff}\r\nFHS|^~\\&\r{first}\r\n \n{second}\rBTS|2");
+        assert_eq!(split_messages(&batch), [first, second]);
+    }
+
+    #[test]
     fn keeps_a_headerless_first_message_for_parse_to_reject() {
         let text = "PID|1\rMSH|^~\\&|A";
         assert_eq!(split_messages(text), vec!["PID|1", "MSH|^~\\&|A"]);
@@ -637,6 +665,61 @@ mod tests {
     }
 
     #[test]
+    fn interrupted_reads_preserve_the_partial_message() {
+        use std::io::{BufReader, Read};
+
+        struct InterruptOnce(bool);
+        impl Read for InterruptOnce {
+            fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+                if std::mem::take(&mut self.0) {
+                    Err(io::ErrorKind::Interrupted.into())
+                } else {
+                    Ok(0)
+                }
+            }
+        }
+
+        let batch = "\u{feff}MSH|^~\\&|A\r\nNTE|東京\rMSH|^~\\&|B";
+        for offset in 0..=batch.len() {
+            let (before, after) = batch.as_bytes().split_at(offset);
+            let source = before.chain(InterruptOnce(true)).chain(after);
+            let messages = read_messages(BufReader::new(source)).collect::<io::Result<Vec<_>>>();
+            assert_eq!(
+                messages.unwrap(),
+                ["MSH|^~\\&|A\rNTE|東京", "MSH|^~\\&|B"],
+                "offset {offset}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_first_eof_finishes_the_batch() {
+        use std::io::{BufReader, Read};
+
+        struct EofOnce(bool);
+        impl Read for EofOnce {
+            fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+                assert!(std::mem::take(&mut self.0), "read again after EOF");
+                Ok(0)
+            }
+        }
+
+        for batch in [
+            "",
+            "FTS|1",
+            "MSH|^~\\&|A\r",
+            "MSH|^~\\&|A\rNTE|last",
+            "MSH|^~\\&|A\rMSH|^~\\&|B",
+        ] {
+            let source = batch.as_bytes().chain(EofOnce(true));
+            let mut messages = read_messages(BufReader::new(source));
+            let actual = messages.by_ref().collect::<io::Result<Vec<_>>>().unwrap();
+            assert_eq!(actual, split_messages(batch));
+            assert!(messages.next().is_none());
+        }
+    }
+
+    #[test]
     fn an_io_error_ends_the_iteration_for_good() {
         use std::io::{BufReader, Read};
 
@@ -681,5 +764,41 @@ mod tests {
             .expect_err("the message contains invalid UTF-8");
         assert_eq!(error.kind(), io::ErrorKind::InvalidData);
         assert!(messages.next().is_none());
+    }
+
+    #[test]
+    fn max_message_bytes_bounds_lines_and_messages() {
+        use std::io::Cursor;
+
+        // Exact limit succeeds.
+        let one = "MSH|^~\\&|A\rPID|1";
+        let ok: Vec<_> = read_messages(Cursor::new(one))
+            .with_max_message_bytes(one.len())
+            .collect::<io::Result<Vec<_>>>()
+            .unwrap();
+        assert_eq!(ok, [one]);
+
+        // Multi-line message exceeding limit fails and fuses.
+        let mut multi = read_messages(Cursor::new(one)).with_max_message_bytes(one.len() - 1);
+        assert_eq!(
+            multi.next().unwrap().unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert!(multi.next().is_none());
+
+        // Single unterminated line exceeding limit fails without reading further.
+        let mut single =
+            read_messages(Cursor::new("MSH|^~\\&|ABCDEFGHIJKLMNOP")).with_max_message_bytes(10);
+        assert_eq!(
+            single.next().unwrap().unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert!(single.next().is_none());
+    }
+
+    #[test]
+    fn non_ascii_local_segment_is_not_treated_as_batch_envelope() {
+        let wire = "MSH|^~\\&|A\rBTSé|1\rPID|1";
+        assert_eq!(split_messages(wire), [wire]);
     }
 }

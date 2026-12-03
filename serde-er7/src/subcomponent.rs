@@ -74,9 +74,10 @@ impl Serialize for Subcomponent {
     }
 }
 
-/// Reads any string into a [`Subcomponent`]. There is no way for a string
-/// to be malformed here — every byte sequence is valid `raw` text — so this
-/// visitor never returns an error.
+/// Reads any string verbatim into [`er7::Subcomponent::raw`] without escaping.
+/// Callers rendering a tree deserialized from untrusted input back to ER7 must
+/// verify that non-header leaves contain no unescaped delimiters or `\r`/`\n`
+/// characters (or write text through [`er7::Subcomponent::set`]).
 struct SubcomponentVisitor;
 
 impl Visitor<'_> for SubcomponentVisitor {
@@ -92,15 +93,22 @@ impl Visitor<'_> for SubcomponentVisitor {
     {
         Ok(Subcomponent(er7::Subcomponent::new(value)))
     }
+
+    fn visit_string<E>(self, value: String) -> Result<Subcomponent, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Subcomponent(er7::Subcomponent::new(value)))
+    }
 }
 
 impl<'de> Deserialize<'de> for Subcomponent {
-    /// Read a string into `raw`, via [`Deserializer::deserialize_str`].
+    /// Read a string into `raw`, taking ownership of its buffer when available.
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_str(SubcomponentVisitor)
+        deserializer.deserialize_string(SubcomponentVisitor)
     }
 }
 
@@ -112,6 +120,18 @@ mod tests {
     fn serializes_as_a_bare_string() {
         let leaf = Subcomponent(er7::Subcomponent::new("SMITH"));
         assert_eq!(serde_json::to_string(&leaf).unwrap(), r#""SMITH""#);
+    }
+
+    #[test]
+    fn reuses_owned_leaf_text_when_deserializing_a_component() {
+        let raw = String::from(r"Smith \T\ Jones");
+        let address = raw.as_ptr();
+        let input = serde_json::Value::Array(vec![serde_json::Value::String(raw)]);
+        let component: crate::Component = serde_json::from_value(input).unwrap();
+
+        let leaf = &component.subcomponents[0];
+        assert_eq!(leaf.raw, r"Smith \T\ Jones");
+        assert_eq!(leaf.raw.as_ptr(), address);
     }
 
     #[test]

@@ -98,22 +98,22 @@ impl<'de> Visitor<'de> for SegmentVisitor {
         let mut name: Option<String> = None;
         let mut fields: Option<Vec<Field>> = None;
 
-        while let Some(key) = map.next_key::<String>()? {
-            match key.as_str() {
-                "name" => {
+        while let Some(key) = map.next_key_seed(crate::FieldKeySeed {
+            fields: FIELDS,
+            strict: self.strict,
+        })? {
+            match key {
+                Some(0) => {
                     if name.is_some() {
                         return Err(de::Error::duplicate_field("name"));
                     }
                     name = Some(map.next_value()?);
                 }
-                "fields" => {
+                Some(1) => {
                     if fields.is_some() {
                         return Err(de::Error::duplicate_field("fields"));
                     }
                     fields = Some(map.next_value()?);
-                }
-                _ if self.strict => {
-                    return Err(de::Error::unknown_field(&key, FIELDS));
                 }
                 _ => {
                     let _ = map.next_value::<de::IgnoredAny>()?;
@@ -137,6 +137,9 @@ impl<'de> Visitor<'de> for SegmentVisitor {
         let Some(fields) = seq.next_element()? else {
             return Err(de::Error::invalid_length(1, &self));
         };
+        if seq.next_element::<de::IgnoredAny>()?.is_some() {
+            return Err(de::Error::invalid_length(FIELDS.len() + 1, &self));
+        }
         Ok(build(name, fields))
     }
 }

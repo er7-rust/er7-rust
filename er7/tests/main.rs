@@ -28,6 +28,31 @@ fn every_sample_round_trips_byte_for_byte() {
 }
 
 #[test]
+fn preserves_absent_and_empty_header_fields() {
+    for first in [r"MSH|^~\&|LAB", "MSH§*!?@§LAB"] {
+        let separators = parse(first).separators;
+        for name in ["MSH", "FHS", "BHS"] {
+            let empty = format!("{name}{}", separators.field);
+            let body = format!("{name}\r{empty}");
+            let wire = format!("{first}\r{body}");
+            assert_eq!(parse(&wire).to_er7(), wire);
+
+            let fragment = er7::parse_with(&body, separators);
+            assert_eq!(fragment.to_er7(), body);
+            assert_eq!(fragment.segments[0].field(1), None);
+            let header = &fragment.segments[1];
+            assert_eq!(header.fields.len(), 2);
+            assert_eq!(
+                header.field(1).unwrap().to_er7(&separators),
+                separators.field.to_string()
+            );
+            assert!(header.field(2).unwrap().is_empty());
+            assert!(matches!(er7::parse(name), Err(er7::Error::BadHeader(_))));
+        }
+    }
+}
+
+#[test]
 fn reads_values_by_path() {
     let message = parse(ORU);
     assert_eq!(
@@ -283,13 +308,32 @@ fn cli_outlines_multiple_sparse_messages() {
     assert!(stdout.contains("PID-1[1]"), "{stdout}");
     assert!(stdout.contains("PID-1[3]"), "{stdout}");
     assert!(!stdout.contains("PID-1[2]"), "{stdout}");
-    assert!(stdout.contains("PID-2.1"), "{stdout}");
-    assert!(stdout.contains("PID-2.3"), "{stdout}");
-    assert!(!stdout.contains("PID-2.2"), "{stdout}");
+    assert!(stdout.contains("PID-2.1.1"), "{stdout}");
+    assert!(stdout.contains("PID-2.1.3"), "{stdout}");
+    assert!(!stdout.contains("PID-2.1.2"), "{stdout}");
 
     let (ok, stdout, stderr) = cli(&["--raw"], "MSH|^~\\&|LAB\rPID|Smith \\T\\ Jones");
     assert!(ok, "{stderr}");
     assert!(stdout.contains(r"Smith \T\ Jones"), "{stdout}");
+}
+
+#[test]
+fn cli_outline_labels_query_the_displayed_values() {
+    let input = "MSH|^~\\&|LAB\rZXX|A&&B~C&D\rNTE|note\rZXX\rZXX|E^F&G";
+    let (ok, outline, stderr) = cli(&[], input);
+    assert!(ok, "{stderr}");
+    let mut args = Vec::new();
+    let mut values = Vec::new();
+    for row in outline.lines() {
+        let (path, value) = row.split_once(' ').unwrap();
+        args.extend(["--query", path]);
+        values.push(value.trim_start());
+    }
+    assert!(args.contains(&"ZXX[3]-1.2.2"), "{outline}");
+    assert!(args.contains(&"NTE-1"), "{outline}");
+    let (ok, queried, stderr) = cli(&args, input);
+    assert!(ok, "{stderr}");
+    assert_eq!(queried.lines().collect::<Vec<_>>(), values);
 }
 
 #[test]
@@ -316,6 +360,17 @@ fn cli_outline_is_exact() {
              MSH-1     |\nMSH-2     ^~\\&\nMSH-3     LAB2\nZZZ-1     1\n"
         )
     );
+}
+
+#[test]
+fn cli_errors_keep_the_input_message_number() {
+    let batch = "FHS|^~\\&|FILE\rMSH|^~\\&|A\rMSH|^~\\&|B\rMSH";
+    for args in [&[][..], &["--message", "3"][..]] {
+        let (ok, stdout, stderr) = cli(args, batch);
+        assert!(!ok);
+        assert_eq!(stdout, "");
+        assert!(stderr.starts_with("er7: error: message 3:"), "{stderr}");
+    }
 }
 
 #[test]
@@ -462,4 +517,29 @@ fn every_spec_section_is_indexed_and_present() {
             "{slug} has no `{heading}` heading of its own"
         );
     }
+}
+
+#[test]
+fn cli_supports_double_dash_raw_tabs_and_empty_msh_2_outline() {
+    let dir = cli_support::TestDirectory::new();
+    let dash_file = dir.path().join("-input.er7");
+    std::fs::write(&dash_file, "MSH|^~\\&|LAB\rNTE|1||a\tb").unwrap();
+    let path = dash_file.to_string_lossy().into_owned();
+
+    // `--` lets a filename starting with `-` be passed positionally, and
+    // `--raw -q` preserves literal tabs.
+    let (ok, stdout, stderr) = cli(&["--raw", "-q", "NTE-3", "--", &path], "");
+    assert!(ok, "{stderr}");
+    assert_eq!(stdout, "a\tb\n");
+
+    // A second positional after `--` is still rejected.
+    let (ok, _, stderr) = cli(&["--", &path, &path], "");
+    assert!(!ok);
+    assert!(stderr.contains("more than one input file"), "{stderr}");
+
+    // Empty MSH-2 is omitted from the outline rather than printed blank.
+    let (ok, outline, stderr) = cli(&[], "MSH|\rPID|1");
+    assert!(ok, "{stderr}");
+    assert!(outline.contains("MSH-1"), "{outline}");
+    assert!(!outline.contains("MSH-2"), "{outline}");
 }

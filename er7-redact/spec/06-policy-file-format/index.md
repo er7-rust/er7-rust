@@ -117,10 +117,14 @@ it on, never off, for the same reason a posture can only get stricter
 for `unrecognised pass` — rejecting a leaf by leaving it alone is not
 rejecting it. Each is normalised on the way in, so that a policy written
 back out says what it does ([§6.5](#65-writing-a-policy-back-out)).
+By contrast, `unrecognised null` is an error: `null` is an HL7® field
+action and cannot stand in for a non-ER7 payload, so rejecting it at load
+time avoids passing an unrecognised payload through unchanged (D15).
 
 Concatenating files is **not** the same as writing one: appending a policy
-can only make the defaults stricter, never looser (D20,
-[§2.6](../02-redaction-model/index.md)).
+can only make the posture stricter and turn `known-values` on, never looser,
+while an appended policy's `unrecognised` disposition replaces the earlier one
+(D20, [§2.6](../02-redaction-model/index.md)).
 
 ### The `*` line, removed
 
@@ -160,7 +164,10 @@ prevent — so it is caught at load time instead
 
 `Policy` implements `Display`, and its output re-parses to an equal
 policy — **unless a rule holds a caller-supplied action**
-([§3.8](../03-actions/index.md)), in which case it writes `<custom>` in
+([§3.8](../03-actions/index.md)) or a Rust-constructed `Mask`/`Replace`
+argument contains `#`, leading/trailing whitespace, or line breaks (which the
+line-oriented comment/trimming grammar in §6.1 cannot preserve verbatim). For a
+custom action, `Display` writes `<custom>` in
 that rule's place and re-parsing fails: `<custom>` is not a keyword
 [§6.2](#62-action-grammar) recognises, on purpose, because there was never
 any text describing what the closure does. `--show-policy`
@@ -194,3 +201,9 @@ turns the built-in policy into a file to edit:
 ```sh
 er7-redact --show-policy > de-identify.policy
 ```
+
+---
+
+HL7®, and FHIR® are the registered trademarks of Health Level Seven
+International and their use of these trademarks does not constitute an
+endorsement by HL7.

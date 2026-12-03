@@ -1,6 +1,7 @@
 //! [`Strict`]: an opt-in wrapper that rejects unknown fields on
 //! deserialize.
 
+use std::fmt;
 use std::ops::{Deref, DerefMut};
 
 use serde::{Serialize, Serializer};
@@ -54,7 +55,7 @@ use crate::{Message, Segment, Separators};
 /// # Ok(())
 /// # }
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Strict<T>(pub T);
 
 impl<T> From<T> for Strict<T> {
@@ -74,6 +75,13 @@ impl<T> Deref for Strict<T> {
 impl<T> DerefMut for Strict<T> {
     fn deref_mut(&mut self) -> &mut T {
         &mut self.0
+    }
+}
+
+impl<T: fmt::Display> fmt::Display for Strict<T> {
+    /// Delegates to `T`'s `Display` implementation.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, f)
     }
 }
 
@@ -134,5 +142,10 @@ mod tests {
         let plain = serde_json::to_string(&message).unwrap();
         let wrapped = serde_json::to_string(&Strict(message)).unwrap();
         assert_eq!(plain, wrapped);
+
+        let seps: Strict<Separators> = Strict::default();
+        let copy = seps;
+        assert_eq!(format!("{seps}"), r"|^~\&");
+        assert_eq!(format!("{copy}"), r"|^~\&");
     }
 }

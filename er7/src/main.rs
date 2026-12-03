@@ -16,6 +16,7 @@
 //! `tests/main.rs`.
 #![forbid(unsafe_code)]
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::process::ExitCode;
@@ -54,7 +55,7 @@ enum Action {
     /// Label every value with its path.
     Outline,
     /// Print the values found at each of these paths.
-    Query(Vec<String>),
+    Query(Vec<er7::Path>),
     /// Write the messages back out as canonical ER7.
     Normalize,
 }
@@ -62,14 +63,6 @@ enum Action {
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
-        Err(Exit::Help) => {
-            println!("{USAGE}");
-            ExitCode::SUCCESS
-        }
-        Err(Exit::Version) => {
-            println!("er7 {}", env!("CARGO_PKG_VERSION"));
-            ExitCode::SUCCESS
-        }
         Err(Exit::Failed(message)) => {
             eprintln!("er7: error: {message}");
             ExitCode::FAILURE
@@ -78,8 +71,6 @@ fn main() -> ExitCode {
 }
 
 enum Exit {
-    Help,
-    Version,
     Failed(String),
 }
 
@@ -87,7 +78,29 @@ fn fail<T>(message: impl Into<String>) -> Result<T, Exit> {
     Err(Exit::Failed(message.into()))
 }
 
-fn run() -> Result<(), Exit> {
+struct Cli {
+    action: Action,
+    raw: bool,
+    which: Option<usize>,
+    terminator: Terminator,
+    input: Option<String>,
+    output: Option<String>,
+}
+
+fn set_input(input: &mut Option<String>, path: String) -> Result<(), Exit> {
+    if input.is_some() {
+        return fail("more than one input file given");
+    }
+    *input = Some(path);
+    Ok(())
+}
+
+enum Parsed {
+    Print(String),
+    Run(Cli),
+}
+
+fn parse_args() -> Result<Parsed, Exit> {
     let mut queries: Vec<String> = Vec::new();
     let mut normalize = false;
     let mut raw = false;
@@ -97,14 +110,25 @@ fn run() -> Result<(), Exit> {
     let mut output: Option<String> = None;
 
     let mut args = std::env::args().skip(1);
+    let mut after_options = false;
     while let Some(arg) = args.next() {
+        if after_options {
+            set_input(&mut input, arg)?;
+            continue;
+        }
         let mut value = |name: &str| match args.next() {
             Some(value) => Ok(value),
             None => fail(format!("missing value for {name}")),
         };
         match arg.as_str() {
-            "-h" | "--help" => return Err(Exit::Help),
-            "-V" | "--version" => return Err(Exit::Version),
+            "--" => after_options = true,
+            "-h" | "--help" => return Ok(Parsed::Print(format!("{USAGE}\n"))),
+            "-V" | "--version" => {
+                return Ok(Parsed::Print(format!(
+                    "er7 {}\n",
+                    env!("CARGO_PKG_VERSION")
+                )));
+            }
             "-n" | "--normalize" => normalize = true,
             "-r" | "--raw" => raw = true,
             "-q" | "--query" => queries.push(value("--query")?),
@@ -128,15 +152,9 @@ fn run() -> Result<(), Exit> {
             // Guarded like any other input argument: without the check, a
             // second input given as "-" would silently replace the first
             // and read standard input instead of the named file.
-            "-" => {
-                if input.is_some() {
-                    return fail("more than one input file given");
-                }
-                input = Some("-".to_string());
-            }
+            "-" => set_input(&mut input, "-".to_string())?,
             _ if arg.starts_with('-') => return fail(format!("unknown option: {arg}")),
-            _ if input.is_some() => return fail("more than one input file given"),
-            _ => input = Some(arg),
+            _ => set_input(&mut input, arg)?,
         }
     }
 
@@ -148,45 +166,67 @@ fn run() -> Result<(), Exit> {
     } else if queries.is_empty() {
         Action::Outline
     } else {
-        Action::Query(queries)
+        let mut parsed = Vec::with_capacity(queries.len());
+        for path in &queries {
+            match path.parse::<er7::Path>() {
+                Ok(path) => parsed.push(path),
+                Err(e) => return fail(e.to_string()),
+            }
+        }
+        Action::Query(parsed)
     };
 
-    let text = read_input(input.as_deref())?;
-    let mut sources = er7::split_messages(&text);
+    Ok(Parsed::Run(Cli {
+        action,
+        raw,
+        which,
+        terminator,
+        input,
+        output,
+    }))
+}
+
+fn run() -> Result<(), Exit> {
+    let cli = match parse_args()? {
+        Parsed::Print(text) => return write_to(std::io::stdout(), &text),
+        Parsed::Run(cli) => cli,
+    };
+
+    let text = read_input(cli.input.as_deref())?;
+    let sources = er7::split_messages(&text);
     if sources.is_empty() {
         return fail("input contains no HL7 segments");
     }
-    if let Some(n) = which {
-        match sources.get(n - 1) {
-            Some(&source) => sources = vec![source],
-            None => {
-                return fail(format!(
-                    "--message {n}, but the input holds {}",
-                    sources.len()
-                ));
-            }
+    let selected = match cli.which {
+        Some(n) if n > sources.len() => {
+            return fail(format!(
+                "--message {n}, but the input holds {}",
+                sources.len()
+            ));
         }
-    }
+        Some(n) => n - 1..n,
+        None => 0..sources.len(),
+    };
 
-    let mut messages = Vec::with_capacity(sources.len());
-    for (index, source) in sources.iter().enumerate() {
-        match er7::parse(source) {
+    let mut messages = Vec::with_capacity(selected.len());
+    for index in selected {
+        match er7::parse(sources[index]) {
             Ok(message) => messages.push(message),
             Err(e) => return fail(format!("message {}: {e}", index + 1)),
         }
     }
 
     let options = RenderOptions {
-        terminator,
+        terminator: cli.terminator,
         trailing_terminator: true,
     };
-    let rendered = match action {
+    let rendered = match cli.action {
         Action::Normalize => messages.iter().map(|m| m.to_er7_with(options)).collect(),
-        Action::Query(paths) => query(&messages, &paths, raw)?,
-        Action::Outline => outline(&messages, raw),
+        Action::Query(paths) => query(&messages, &paths, cli.raw),
+        Action::Outline => outline(&messages, cli.raw),
     };
 
-    write_output(output.as_deref(), &rendered)
+    write_output(cli.output.as_deref(), &rendered)
 }
 
 fn read_input(path: Option<&str>) -> Result<String, Exit> {
@@ -226,26 +266,26 @@ fn write_to(mut writer: impl Write, text: &str) -> Result<(), Exit> {
 
 /// Print every value found at each path, one per line, across every
 /// message. A path that matches nothing contributes nothing.
-fn query(messages: &[Message], paths: &[String], raw: bool) -> Result<String, Exit> {
+fn query(messages: &[Message], paths: &[er7::Path], raw: bool) -> String {
     let mut out = String::new();
     for path in paths {
-        let path = match path.parse::<er7::Path>() {
-            Ok(path) => path,
-            Err(e) => return fail(e.to_string()),
-        };
         for message in messages {
             let values = if raw {
-                message.query_path_raw(&path)
+                message.query_path_raw(path)
             } else {
-                message.query_path(&path)
+                message.query_path(path)
             };
             for value in values {
-                out.push_str(&for_display(&value));
+                if raw {
+                    out.push_str(&value);
+                } else {
+                    out.push_str(&for_display(&value));
+                }
                 out.push('\n');
             }
         }
     }
-    Ok(out)
+    out
 }
 
 /// Lay out every value in every message next to the HL7 path that names it.
@@ -261,7 +301,7 @@ fn outline(messages: &[Message], raw: bool) -> String {
         let rows = rows(message, raw);
         let width = rows
             .iter()
-            .map(|(label, _)| label.len())
+            .map(|(label, _)| label.chars().count())
             .max()
             .unwrap_or(0)
             .clamp(8, 28);
@@ -288,26 +328,26 @@ fn describe(message: &Message) -> String {
     if parts.is_empty() {
         return String::new();
     }
-    format!(": {}", parts.join(" "))
+    format!(": {}", for_display(&parts.join(" ")))
 }
 
 /// One (path, value) row per value the message carries.
 fn rows(message: &Message, raw: bool) -> Vec<(String, String)> {
+    // A repeated name needs an index even on its first occurrence.
+    let mut counts = HashMap::new();
+    for segment in &message.segments {
+        let (total, _) = counts
+            .entry(segment.name.as_str())
+            .or_insert((0usize, 0usize));
+        *total += 1;
+    }
     let mut rows = Vec::new();
-    for (index, segment) in message.segments.iter().enumerate() {
-        // Label a repeated segment with its occurrence, so that the paths
-        // in the outline can be pasted straight back into --query.
-        let total = message
-            .segments
-            .iter()
-            .filter(|s| s.name == segment.name)
-            .count();
-        let occurrence = message.segments[..index]
-            .iter()
-            .filter(|s| s.name == segment.name)
-            .count()
-            + 1;
-        let prefix = if total > 1 {
+    for segment in &message.segments {
+        let (total, occurrence) = counts
+            .get_mut(segment.name.as_str())
+            .expect("segment counted above");
+        let prefix = if *total > 1 {
+            *occurrence += 1;
             format!("{}[{occurrence}]", segment.name)
         } else {
             segment.name.clone()
@@ -317,7 +357,10 @@ fn rows(message: &Message, raw: bool) -> Vec<(String, String)> {
             let label = format!("{prefix}-{number}");
             // A header's first two fields are the delimiters themselves.
             if segment.is_header() && number <= 2 {
-                rows.push((label, for_display(&field.to_er7(&message.separators))));
+                let text = field.to_er7(&message.separators);
+                if !text.is_empty() {
+                    rows.push((label, for_display(&text)));
+                }
                 continue;
             }
             if field.is_empty() && !field.is_null() {
@@ -348,7 +391,7 @@ fn push_repetition(
     raw: bool,
 ) {
     match repetition.components.as_slice() {
-        [only] => push_component(rows, label, only, message, raw),
+        [only] if only.subcomponents.len() <= 1 => push_component(rows, label, only, message, raw),
         many => {
             for (index, component) in many.iter().enumerate() {
                 if component.is_empty() && !component.is_null() {
@@ -398,15 +441,25 @@ fn leaf(subcomponent: &Subcomponent, message: &Message, raw: bool) -> String {
 }
 
 /// Make a value safe to print on one line: a decoded `\X0D\` really is a
-/// carriage return, and printing it would break the layout.
+/// carriage return and `\X1B\` is a terminal escape, so escape all control
+/// characters before printing.
 fn for_display(value: &str) -> String {
-    if !value.contains(['\r', '\n', '\t']) {
+    if !value.chars().any(char::is_control) {
         return value.to_string();
     }
-    value
-        .replace('\r', "\\r")
-        .replace('\n', "\\n")
-        .replace('\t', "\\t")
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        match c {
+            '\r' => out.push_str("\\r"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => {
+                let _ = write!(out, "{}", c.escape_default());
+            }
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -447,5 +500,16 @@ mod tests {
     fn describe_handles_a_message_code_without_a_trigger() {
         let message = er7::parse("MSH|^~\\&|||||||ADT").unwrap();
         assert_eq!(describe(&message), ": ADT");
+    }
+
+    #[test]
+    fn describe_and_for_display_escape_control_and_ansi_characters() {
+        let message =
+            er7::parse("MSH|^~\\&|||||||ADT^A08|MSG1\\X0A\\PID-5.1 FAKE\\X1B\\[2K|P|2.5").unwrap();
+        let heading = describe(&message);
+        assert!(!heading.contains('\n'), "{heading:?}");
+        assert!(!heading.contains('\x1b'), "{heading:?}");
+        assert!(heading.contains("\\nPID-5.1 FAKE\\u{1b}[2K"), "{heading:?}");
+        assert_eq!(for_display("a\rb\nc\td\x1b"), "a\\rb\\nc\\td\\u{1b}");
     }
 }

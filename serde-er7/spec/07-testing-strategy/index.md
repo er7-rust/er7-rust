@@ -18,9 +18,9 @@ enforces it. A rule with no test is a bug in this table.
 | S7 | `round_trips_every_variant`, `rejects_an_unknown_variant` | `src/terminator.rs` |
 | S8 | `ignores_unknown_fields`, `treats_a_missing_truncation_key_as_none` | `src/segment.rs`, `src/separators.rs` |
 | S9 | `rejects_a_missing_name`, `rejects_a_missing_required_field`, `error_messages_still_name_the_missing_field` | `src/segment.rs`, `src/separators.rs`, `tests/main.rs` |
-| S10 | `round_trips_through_json`, `pretty_json_keeps_the_tree_shape`, and every shape test above | `tests/main.rs`, `src/message.rs` |
+| S10 | `round_trips_every_sample_from_the_er7_crate`, `pretty_json_keeps_the_tree_shape`, and every shape test above | `tests/main.rs`, `src/message.rs` |
 | S11 | `every_wrapper_converts_and_mutates_through`, `deref_reaches_query`, `deref_reaches_the_inner_api` | `tests/main.rs`, `src/message.rs`, `src/subcomponent.rs` |
-| S12 | *by `cargo rustdoc --lib -- -W missing-docs`*, which is one of the four checks (§7.4) | — |
+| S12 | *by `cargo rustdoc --lib -- -D missing-docs`*, which is one of the four checks (§7.4) | — |
 | S13 | `strict_rejects_an_unknown_top_level_field`, `strict_rejects_an_unknown_field_inside_a_nested_segment`, `strict_rejects_an_unknown_field_inside_separators`, `strict_still_requires_every_field_the_plain_type_does`, `plain_deserialize_is_unaffected_by_strict_existing`, `strict_rejects_an_unknown_field` | `src/message.rs`, `src/segment.rs`, `src/separators.rs` |
 | S14 | `round_trips_through_bincode`, `map_and_positional_codecs_compose_in_one_round_trip`, `strict_reads_positional_sequences_too`, `short_sequences_are_invalid_length_errors` | `tests/main.rs` |
 
@@ -70,8 +70,8 @@ the build rather than a habit.
 
 ## 7.4 Rule S12: doc coverage is enforced, not aspirational
 
-`src/lib.rs` carries `#![warn(missing_docs)]`, and `cargo rustdoc --lib --
--W missing-docs` is one of the four required checks (see
+`src/lib.rs` carries `#![deny(missing_docs)]`, and `cargo rustdoc --lib --
+-D missing-docs` is one of the four required checks (see
 [the index](../index.md#required-checks)). This applies to struct fields
 and enum-like match arms as much as to the types and functions themselves.
 

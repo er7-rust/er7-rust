@@ -99,6 +99,19 @@
 //! converter directly is that the format is the caller's choice, not this
 //! crate's.
 //!
+//! # Trust boundary when deserializing to ER7
+//!
+//! [`Separators`] validates its delimiter set on deserialize via
+//! [`er7::Separators::validate`]. Beyond that, deserializing constructs
+//! [`er7`] tree nodes directly without re-parsing ER7 text or escaping
+//! [`er7::Subcomponent::raw`] or [`er7::Segment::name`]. Before rendering a
+//! message deserialized from an untrusted source with [`er7::Message::to_er7`],
+//! call [`er7::Message::validate`] (reachable directly on [`Message`] via
+//! `Deref`) to verify segment names, header consistency (`MSH-1`/`MSH-2`
+//! matching `separators`), and that non-header leaves contain no unescaped
+//! delimiters or `\r`/`\n` characters (or write text through
+//! [`er7::Subcomponent::set`]).
+//!
 //! # Documentation
 //!
 //! `spec/index.md` in the repository is this crate's specification —
@@ -134,3 +147,80 @@ pub use terminator::Terminator;
 // `hl7-2-from-er7-into-xml` and `hl7-2-from-er7-into-json` extend for
 // the crates they build on top of.
 pub use er7;
+
+/// Cap preallocation from an untrusted `SeqAccess::size_hint()` to 4 KiB,
+/// matching Serde's own `Vec` deserializer so a crafted binary length prefix
+/// cannot panic or abort with OOM (spec §5.5).
+pub(crate) fn cautious_capacity<T>(hint: Option<usize>) -> usize {
+    const MAX_PREALLOC_BYTES: usize = 4096;
+    let element = std::mem::size_of::<T>().max(1);
+    hint.unwrap_or(0).min(MAX_PREALLOC_BYTES / element)
+}
+
+/// Zero-allocation map key identifier for struct deserialization (`Message`,
+/// `Segment`, `Separators`). Maps known field names to their index in
+/// `fields`, avoiding per-key `String` allocations on valid keys and unknown
+/// keys in tolerant mode.
+pub(crate) struct FieldKeySeed {
+    pub(crate) fields: &'static [&'static str],
+    pub(crate) strict: bool,
+}
+
+impl<'de> serde::de::DeserializeSeed<'de> for FieldKeySeed {
+    type Value = Option<usize>;
+
+    fn deserialize<D>(self, deserializer: D) -> Result<Option<usize>, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct KeyVisitor {
+            fields: &'static [&'static str],
+            strict: bool,
+        }
+
+        impl serde::de::Visitor<'_> for KeyVisitor {
+            type Value = Option<usize>;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a field name")
+            }
+
+            fn visit_str<E>(self, value: &str) -> Result<Option<usize>, E>
+            where
+                E: serde::de::Error,
+            {
+                if let Some(index) = self.fields.iter().position(|&name| name == value) {
+                    return Ok(Some(index));
+                }
+                if self.strict {
+                    return Err(serde::de::Error::unknown_field(value, self.fields));
+                }
+                Ok(None)
+            }
+        }
+
+        deserializer.deserialize_identifier(KeyVisitor {
+            fields: self.fields,
+            strict: self.strict,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FieldKeySeed;
+    use serde::de::DeserializeSeed;
+    use serde::de::value::{Error, U32Deserializer};
+
+    #[test]
+    fn field_key_seed_reports_expected_shape_on_non_string_key() {
+        let seed = FieldKeySeed {
+            fields: &["name"],
+            strict: false,
+        };
+        let err = seed
+            .deserialize(U32Deserializer::<Error>::new(1))
+            .unwrap_err();
+        assert!(err.to_string().contains("a field name"), "{err}");
+    }
+}

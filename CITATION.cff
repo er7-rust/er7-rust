@@ -54,4 +54,4 @@ license:
 # independently on crates.io (see CHANGELOG.md). The version below names
 # all three as of the release date.
 version: 'er7 0.4.0, serde-er7 0.5.0, er7-redact 0.6.0'
-date-released: '2026-11-17'
+date-released: '2026-11-27'

@@ -16,9 +16,11 @@ convention `er7` itself follows (its `AGENTS.md`).
   ([§1.4](../01-purpose-and-scope/index.md)) rules out — which is exactly
   the "dictionary" layer `er7` itself declines to own. If ever built, it
   belongs in a new, separately-named crate, not bolted onto this one.
-- **Borrowing (zero-clone) wrapper types** alongside the current owning
-  ones — see [§6.4](../06-ergonomics/index.md). Deferred until a real
-  workload shows the clone cost mattering.
+- **Public borrowing wrapper types** alongside the current owning ones —
+  see [§6.4](../06-ergonomics/index.md). Serialization already borrows
+  internally without cloning (`src/borrow.rs`), so a second public
+  lifetime-parameterized wrapper family is deferred unless a real
+  workload shows the outer `er7::Message` wrapper move itself mattering.
 - **`serde_yaml` as an additional dev-dependency**, to demonstrate more
   formats in examples. Deferred as a nice-to-have. `bincode` is already a
   dev-dependency: the earlier claim that JSON alone shows every shape was

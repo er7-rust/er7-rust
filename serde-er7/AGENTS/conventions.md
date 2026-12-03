@@ -86,7 +86,7 @@ Every public item carries a rustdoc comment, in this shape:
    type.
 
 `src/lib.rs` carries `#![warn(missing_docs)]`, and
-`cargo rustdoc --lib -- -W missing-docs` must be clean — including doc
+`cargo rustdoc --lib -- -D warnings -D missing-docs` must be clean — including doc
 comments on struct fields, not only on the types.
 
 ## Doctests specifically

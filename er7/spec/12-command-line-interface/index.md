@@ -17,8 +17,9 @@ er7 [OPTIONS] [FILE]
 ```
 
 `FILE` holds one or more messages, or a batch file. `-` or no argument
-reads standard input. At most one input may be named: a second one, `-`
-included, is an error rather than a silent replacement of the first.
+reads standard input; `--` ends option parsing so a filename beginning with
+`-` can be passed positionally. At most one input may be named: a second
+one, `-` included, is an error rather than a silent replacement of the first.
 Input is split per [§9](../09-batch-input/index.md), and
 **every message is parsed before anything is written**, so a malformed
 message late in a batch fails the run rather than producing half an output.
@@ -69,9 +70,9 @@ Rules:
 
 - **Every label is a valid `--query` argument.** This is the point of the
   format: a path read off the outline can be pasted straight back in.
-- A level with **only one child is not indexed**, so a name sent as a
-  single component reads `NTE-3`, not `NTE-3.1`. Indices appear exactly
-  where they disambiguate.
+- A single value in a field takes the field label, such as `NTE-3`.
+  A subcomponent index always follows a component index. For example,
+  `ZXX|A&&B` labels the two values `ZXX-1.1.1` and `ZXX-1.1.3`.
 - Repeated **segments** are labelled `OBX[2]-…`; repeated **fields** are
   labelled `PID-13[2]`.
 - Positions with **no value are left out** entirely.
@@ -79,14 +80,17 @@ Rules:
   exactly what distinguishes it from a field left out
   ([§8.2.1](../08-paths-and-queries/index.md)).
 - Carriage returns, line feeds, and tabs inside a decoded value are shown
-  as `\r`, `\n`, and `\t`, so one value stays on one line.
-- Labels are padded to a common width, clamped between 8 and 28 characters,
-  then two spaces before the value.
+  as `\r`, `\n`, and `\t`, and any other C0/C1 control characters (such as
+  ANSI `ESC`) are escaped as `\xNN` / `\u{...}` so one value stays on one
+  line without injecting terminal escapes. Under `--query --raw`, literal
+  tabs in the raw value are preserved verbatim.
+- Labels are padded to a common character width, clamped between 8 and 28
+  characters, then two spaces before the value.
 
 When the input holds more than one message, each outline is preceded by a
 `# message N` heading naming the message code, trigger event, control ID,
-and version where the message supplies them, and a blank line separates
-messages.
+and version where the message supplies them (with control characters escaped),
+and a blank line separates messages.
 
 ## 12.4 Exit codes and diagnostics
 
@@ -102,7 +106,8 @@ on every platform.
 
 Diagnostics go to standard error, prefixed `er7: error: `, one line. A
 message that failed to parse is identified by its 1-based position in the
-input: `er7: error: message 3: input contains no HL7 segments`.
+input: `er7: error: message 3: input contains no HL7 segments`. Selecting
+`--message 3` preserves that number in the diagnostic.
 
 **A query that matches nothing prints nothing and still exits 0.** The
 message simply did not carry that value, which is not a failure — R20 at

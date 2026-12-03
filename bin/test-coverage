@@ -8,17 +8,18 @@
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-tmp_report=$(mktemp "${TMPDIR:-/tmp}/er7-coverage.XXXXXX")
-trap 'rm -f "$tmp_report"' EXIT HUP INT TERM
-report=$tmp_report
 
 # `bin/test-coverage --check FILE.lcov` skips the build and only checks an
 # existing LCOV report; bin/test-coverage-selftest uses it.
 if [ "${1:-}" = "--check" ]; then
     report=${2:?usage: bin/test-coverage --check FILE.lcov}
 else
+    tmp_report=$(mktemp "${TMPDIR:-/tmp}/er7-coverage.XXXXXX")
+    trap 'rm -f "$tmp_report"' EXIT HUP INT TERM
+    report=$tmp_report
     cd "$root"
     cargo llvm-cov \
+        --locked \
         --workspace \
         --exclude er7-bench \
         --exclude er7-redact-bench \

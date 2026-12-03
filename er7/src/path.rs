@@ -183,9 +183,14 @@ fn take_index(rest: &mut &str, text: &str) -> Result<usize, Error> {
         .find(|c: char| !c.is_ascii_digit())
         .unwrap_or(rest.len());
     let digits = &rest[..end];
-    let index: usize = digits
-        .parse()
-        .map_err(|_| Error::BadPath(format!("{text:?}: expected a number")))?;
+    let index: usize = digits.parse().map_err(|e: std::num::ParseIntError| {
+        let detail = if *e.kind() == std::num::IntErrorKind::PosOverflow {
+            "index is too large"
+        } else {
+            "expected a number"
+        };
+        Error::BadPath(format!("{text:?}: {detail}"))
+    })?;
     if index == 0 {
         return Err(Error::BadPath(format!(
             "{text:?}: indices are 1-based, so 0 is not a position"
@@ -238,15 +243,15 @@ impl fmt::Display for Path {
         }
         if let Some(field) = self.field {
             write!(f, "-{field}")?;
-        }
-        if let Some(repetition) = self.repetition {
-            write!(f, "[{repetition}]")?;
-        }
-        if let Some(component) = self.component {
-            write!(f, ".{component}")?;
-        }
-        if let Some(subcomponent) = self.subcomponent {
-            write!(f, ".{subcomponent}")?;
+            if let Some(repetition) = self.repetition {
+                write!(f, "[{repetition}]")?;
+            }
+            if let Some(component) = self.component {
+                write!(f, ".{component}")?;
+                if let Some(subcomponent) = self.subcomponent {
+                    write!(f, ".{subcomponent}")?;
+                }
+            }
         }
         Ok(())
     }
@@ -301,11 +306,53 @@ mod tests {
             "PID[2x]-5",
             "PID-5x",
             "PID/5",
+            "PID-999999999999999999999999999999",
         ] {
             assert!(
                 Path::parse(text).is_err(),
                 "expected {text:?} to be rejected"
             );
+        }
+        assert!(
+            Path::parse("PID-999999999999999999999999999999")
+                .unwrap_err()
+                .to_string()
+                .contains("too large")
+        );
+        // Structs with orphaned deeper indices display only up to the last
+        // contiguous level, matching `Message::query_path`.
+        let orphaned = Path {
+            segment: "PID".into(),
+            segment_occurrence: None,
+            field: None,
+            repetition: Some(1),
+            component: Some(2),
+            subcomponent: Some(3),
+        };
+        assert_eq!(orphaned.to_string(), "PID");
+
+        // Malformed repetition, component, and subcomponent indices fail.
+        for bad in ["PID-1[bad]", "PID-1.bad", "PID-1.1.bad"] {
+            assert!(Path::parse(bad).is_err(), "expected {bad:?} to fail");
+        }
+    }
+
+    #[test]
+    fn display_propagates_formatter_errors() {
+        struct FailAfter(usize);
+        impl fmt::Write for FailAfter {
+            fn write_str(&mut self, _s: &str) -> fmt::Result {
+                if self.0 == 0 {
+                    return Err(fmt::Error);
+                }
+                self.0 -= 1;
+                Ok(())
+            }
+        }
+        let full = Path::parse("OBX[2]-5[3].4.2").unwrap();
+        for limit in 0..20 {
+            let mut writer = FailAfter(limit);
+            let _ = fmt::Write::write_fmt(&mut writer, format_args!("{full}"));
         }
     }
 }

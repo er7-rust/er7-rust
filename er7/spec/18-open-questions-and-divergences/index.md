@@ -131,6 +131,28 @@ relying on the documentation.
 display genuinely want a decoded field. Revisit if a user reports the
 misuse. No task is open, because there is no evidence of the problem yet.
 
+## 18.7 Resolving paths into header delimiter fields
+
+In 0.4.0, a query for `MSH-2[2]` returned the entire field even though
+the parsed header contains only one repetition. R8 governs how to read
+the delimiter text. R20 governs which positions exist. Both apply at
+every query depth as specified in [§8.2](../08-paths-and-queries/index.md).
+
+## 18.8 Component indices in outline labels
+
+In 0.4.0, the outline for `ZXX|A&B` labelled `B` as `ZXX-1.2`.
+Querying that path asks for a second component. The label for this
+subcomponent includes its parent index, `ZXX-1.1.2`, as specified in
+[§12.3](../12-command-line-interface/index.md).
+
+## 18.9 Bare header segments in fragments and message bodies
+
+In 0.4.0, parsing and writing a bare `BHS` in a message body produced
+`BHS|`. The parser had supplied a field separator from the outer header.
+R8 records delimiter fields present on the wire, and R16 preserves their
+absence. A bare header therefore has zero fields when delimiters are
+already known. See [§4.4.2](../04-parsing/index.md).
+
 ---
 
 HL7®, and FHIR® are the registered trademarks of Health Level Seven

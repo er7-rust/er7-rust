@@ -45,7 +45,9 @@ A path does contain one piece of input: the segment ID. `Change::path`
 keeps it as sent, so that it names the segment the caller holds. The CLI
 replaces an ID that is not the standard three-character shape before
 writing a report ([§10.3](../10-command-line-interface/index.md), D26), and
-`shareable_path` does the same for a caller.
+`shareable_path` does the same for a caller. For multiple paths from one
+message, `shareable_paths` yields the same strings in the caller's order.
+It indexes nonstandard IDs once, when the first such path is requested.
 
 ## 8.3 Paths are fully qualified
 

@@ -53,11 +53,14 @@ reassuringly random:
   the same patient, count how many messages each patient generated, and
   rank them — which, joined with an outside data set of the same
   population, can re-identify the largest one.
-- **Everything, to anyone who can guess.** Medical record numbers come
-  from small spaces. Given the key and the format, an attacker computes
-  the pseudonym of every candidate in seconds and inverts the mapping
-  completely. The key is the whole defence, and it is a `u64` in a config
-  file, not a managed secret.
+- **Everything, to anyone who can guess — even without the key.** Medical
+  record numbers come from small spaces. Given the key and the format, an
+  attacker computes the pseudonym of every candidate in seconds and inverts
+  the mapping completely. Because each FNV-1a byte step is bijective modulo
+  2^64, knowing even **one** `(value, pseudonym)` pair recovers the post-key
+  hash state in nanoseconds without knowing `key`, allowing offline inversion
+  of every other value and length-extension (`pseudonym(key, value + suffix)`).
+  Keeping the `u64` key secret does not make this a cryptographic primitive.
 
 Therefore:
 

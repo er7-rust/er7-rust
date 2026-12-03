@@ -118,7 +118,7 @@ cargo test --locked --workspace
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo fmt --check
 for c in er7 er7-redact serde-er7; do
-    cargo rustdoc --locked -p "$c" --lib -- -D missing-docs
+    cargo rustdoc --locked -p "$c" --lib -- -D warnings -D missing-docs
 done
 make ci-minimum-supported-rust-version         # the MSRV floor, read from the manifest
 bin/check-trademarks                           # or: make check-trademarks

@@ -154,7 +154,9 @@ change, whoever or whatever wrote it, passes the same gates
 cargo test --workspace                            # unit, integration, and doc tests
 cargo clippy --workspace --all-targets -- -D warnings   # pedantic lints, denied
 cargo fmt --check                                 # formatting
-cargo rustdoc -p er7 --lib -- -W missing-docs     # every public item documented
+for c in er7 er7-redact serde-er7; do             # every public item documented
+    cargo rustdoc -p "$c" --lib -- -D warnings -D missing-docs
+done
 cargo +1.98 check --workspace --all-targets       # the MSRV floor
 ```
 

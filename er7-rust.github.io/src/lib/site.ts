@@ -17,8 +17,20 @@ export const links = {
   email: 'mailto:joel@joelparkerhenderson.com'
 } as const;
 
-/** The crate version this site documents. */
-export const version = '0.4.0';
+/**
+ * The released version of each crate this site documents. Update all three
+ * when a release ships; every page that shows a version reads from here.
+ * Examples must compile against exactly these versions (they are checked
+ * with a consumer crate that depends on them, not on the workspace).
+ */
+export const versions = {
+  er7: '0.4.0',
+  'er7-redact': '0.6.0',
+  'serde-er7': '0.5.0'
+} as const;
+
+/** The `er7` version, kept for pages that predate per-crate versions. */
+export const version = versions.er7;
 
 /**
  * The header ThemePicker's catalog, attribute-based

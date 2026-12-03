@@ -83,7 +83,7 @@ Where this workspace differs, stated as trade-offs rather than wins:
 
 The license row decides some evaluations outright. A permissive option
 matters if you are linking into a closed-source product; a copyleft option
-matters if your organisation prefers one. Offering five is how this project
+matters if your organisation prefers one. Offering seven is how this project
 avoids having that conversation with anyone.
 
 ## The other Rust crates

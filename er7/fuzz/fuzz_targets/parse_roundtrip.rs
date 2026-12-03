@@ -1,14 +1,13 @@
 //! Reading a message and writing it back must be stable and total.
 //!
-//! Two properties, checked on every input the fuzzer reaches:
+//! Properties checked on each UTF-8 input:
 //!
 //! 1. **Total.** `parse` either returns a message or an error; it never
 //!    panics, overflows the stack, or hangs, whatever bytes arrive. A
 //!    receiver does not get to choose what a sender sends.
-//! 2. **Idempotent.** Rendering a parsed message and parsing that again
-//!    yields the same text (R12, spec §5.2). The first render may normalize
-//!    — a lone `\n` terminator becomes `\r` — so the fixed point is checked
-//!    from the *second* pass on, not against the original input.
+//! 2. **Lossless.** The first render preserves every nonblank segment
+//!    after removing a leading byte-order mark (R4, R16).
+//! 3. **Idempotent.** Parsing and rendering that output reproduces it.
 #![forbid(unsafe_code)]
 #![no_main]
 
@@ -22,6 +21,14 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let once = message.to_er7();
+    let original = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let segments = original
+        .split(['\r', '\n'])
+        .filter(|line| !line.trim().is_empty());
+    assert!(
+        once.split('\r').eq(segments),
+        "first render changed segment text"
+    );
     let Ok(reparsed) = er7::parse(&once) else {
         panic!("rendered message no longer parses: {once:?}");
     };

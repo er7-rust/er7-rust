@@ -18,7 +18,8 @@ individual messages.
 The returned slices **borrow from the input** and keep its original segment
 terminators, so each one can be handed straight to
 [`parse`](../04-parsing/index.md) with no copy and no change of meaning.
-This is why the return type is `Vec<&str>` rather than `Vec<String>`.
+The splitter tracks the current message's byte range as it scans. Its
+only allocation is the result vector, which grows with the message count.
 
 **[R21]** The rules:
 
@@ -109,11 +110,18 @@ whatever it is ([§9.3](#93-why-a-headerless-first-line-still-starts-a-message))
 start of the stream. Blank lines are dropped, exactly as in
 [§4.1](../04-parsing/index.md).
 
-An `Err` item ends the iteration for good: the next call to `next()`
-returns `None` rather than trying to resume, because an I/O failure or a
-line that is not valid UTF-8 leaves no reliable place to pick back up. A
-message that was only partly read when the error happened is discarded,
-not returned.
+An interrupted read (`ErrorKind::Interrupted`) retries with all bytes of
+the current line and message preserved. Any other I/O error or invalid UTF-8
+discards the partial message and yields one `Err` item.
+
+For untrusted streams, `MessageReader::with_max_message_bytes(max_bytes)`
+caps the byte length of any single line or assembled message; exceeding the
+limit discards the partial message, ends the iterator, and yields an
+`ErrorKind::InvalidData` error before unbounded memory is allocated.
+
+The first EOF ends reads from the source. The iterator yields any remaining
+message, including one whose last line has no terminator. After EOF has
+been drained or an error returned, every subsequent `next()` returns `None`.
 
 ### 9.5.1 Why the returned text is owned, not borrowed
 

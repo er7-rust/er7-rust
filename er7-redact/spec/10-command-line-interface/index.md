@@ -79,11 +79,13 @@ cannot turn it off. A run with only `--rule` arguments keeps the sweep
 on.
 
 `--accept-all` is the exception, and the only one. It is not a starting
-policy: it sets the posture of whatever policy the run assembled, after
-every file and rule has been read, and so it wins. That is deliberate —
-without it there would be no way at all to run a policy file's rules
-without its `reject` line, and a flag that can never change the outcome is
-worse than one that can.
+policy: it sets the posture of whatever policy the run assembled from
+`--policy` files and `--rule` arguments, and so it wins over a `reject`
+line inside a file. Combining `--accept-all` with `--reject-all` or
+`--all-but-the-header` (or combining `--reject-all` with
+`--all-but-the-header`) is an error rather than letting flag order silently
+switch posture. `--` ends option parsing so a filename beginning with `-`
+can be passed positionally.
 
 ```sh
 er7-redact --accept-all -p strict.policy message.er7   # rules yes, reject no
@@ -128,7 +130,7 @@ PID[1]-5[1].2.1  replace REDACTED
 PID[1]-7[1].1.1  first 4
 ```
 
-When the input holds more than one message, each message's rows are
+When the run reports more than one message, each message's rows are
 preceded by a `# message N` heading and a blank line separates them. Paths
 are padded to a common width, clamped between 8 and 28 characters, then
 two spaces before the action — the same layout as the `er7` CLI's outline,
@@ -143,6 +145,10 @@ row and cannot be mistaken for one:
 # message 2: unrecognised payload, mask *
 # message 3: unrecognised payload, passed through
 ```
+
+Message numbers in errors and report comments refer to the original input.
+For example, with `--message 3`, an unrecognised payload comment in
+`--report` or `--uncovered` starts with `# message 3`.
 
 **`--report` does not write the redacted message.** It is a dry run: it
 says what would change, and changes nothing on disk. To get both, run the
@@ -177,8 +183,9 @@ sender text that `er7` keeps as data (its R6). A crafted or broken message
 can therefore carry patient detail in that position. Both `--report` and
 `--uncovered` write such an ID as `<segment-label-N>`, where `N` numbers the
 distinct non-standard IDs of that message in order of first appearance in
-the message. The library function `er7_redact::shareable_path` does the
-rewriting, and error paths go through it too ([§9.2](../09-error-handling/index.md)):
+the message. Both CLI reports use `er7_redact::shareable_paths` to format
+all rows of a message with the same labels. Error paths use the single-path
+form `shareable_path` ([§9.2](../09-error-handling/index.md)):
 
 ```
 MSH[1]-3[1].1.1                    replace REDACTED
@@ -225,10 +232,13 @@ er7-redact: error: policy line 4: "PID-5 obfuscate": unknown action "obfuscate"
 
 **A payload that is not ER7 fails the run only when the policy refuses
 one** ([§2.8](../02-redaction-model/index.md)), which the two curated
-policies do, and so does every run that names none. A policy that passes
-such a payload through, or masks it whole, exits 0 and writes it — the run
-did what the policy said. This is the one place a CLI diagnostic depends on
-the policy rather than the input.
+policies do, and so does every run that names none. When `er7::parse`
+returns `Error::MissingHeader` with a non-standard leading token, the CLI
+replaces that token with `<unrecognised-header>` on standard error so a
+refused non-ER7 payload cannot leak patient text into diagnostics. A policy
+that passes such a payload through, or masks it whole, exits 0 and writes
+it — the run did what the policy said. This is the one place a CLI
+diagnostic depends on the policy rather than the input.
 
 **An action that writes nothing for a leaf with text fails the run**
 ([§9.2](../09-error-handling/index.md)). The policy language cannot express

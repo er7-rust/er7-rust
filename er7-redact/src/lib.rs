@@ -89,7 +89,7 @@
 //! | [`Policy`], [`Rule`], [`Action`] | what to redact, where, and how |
 //! | [`Posture`] | accept by default, or reject by default |
 //! | [`Unrecognised`] | what a payload that is not ER7 gets |
-//! | [`Policy::patient_identifiers`] | the curated default: `PID`, `NK1`, `PV1`, `GT1`, `IN1` |
+//! | [`Policy::patient_identifiers`] | the curated default: `PID`, `NK1`, `PV1`, `GT1`, `IN1`, `IN2`, `MRG` |
 //! | [`Policy::all_but_the_header`] | the other posture, curated: redact all but what you name |
 //! | [`Policy::accept_all`], [`Policy::reject_all`] | the two bare postures, with no rules at all |
 //! | [`Policy::parse`] | read a policy file |
@@ -135,15 +135,18 @@ pub mod redact;
 pub use crate::action::{Action, CustomAction};
 pub use crate::policy::{Policy, Posture, Rule, Unrecognised};
 pub use crate::pseudonym::pseudonym;
-pub use crate::redact::{Change, Redactor, Report, is_standard_segment_id, shareable_path};
+pub use crate::redact::{
+    Change, Redactor, Report, is_standard_segment_id, shareable_path, shareable_paths,
+};
 
 use std::fmt;
 
 /// What can go wrong.
 ///
-/// Four variants, arising from four situations: a policy that cannot be
-/// read, a path that is not a path (D15, spec §9), and an action that writes
-/// nothing, for an unrecognised payload or for a leaf (spec §9.1, §9.2). A
+/// Five variants, arising from five situations: a policy that cannot be
+/// read, a path that is not a path (D15, spec §9), an action that writes
+/// nothing for an unrecognised payload or for a leaf (spec §9.1, §9.2), and
+/// a `null` rule that cannot be written when `"` is a delimiter (D25). A
 /// rule that matches nothing does nothing, and a position that is not there
 /// is not created; neither is an error. But an action that writes nothing
 /// where text must be redacted fails closed, so [`Redactor::redact`] returns

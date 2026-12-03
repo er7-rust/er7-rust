@@ -80,7 +80,8 @@ Rules:
   carried a fifth field.
 - Fields 1 and 2 of a header are returned literally in either mode
   ([§4.4.2](../04-parsing/index.md)), so `MSH-1` gives `|` and `MSH-2`
-  gives `^~\&`.
+  gives `^~\&`. The same position checks apply at every depth.
+  `MSH-2[1].1.1` reads the single literal leaf and `MSH-2[2]` has no match.
 
 ### 8.2.1 Reading an explicit null through a query
 

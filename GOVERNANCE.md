@@ -93,7 +93,9 @@ The same path for everyone, maintainer included:
    cargo test --workspace
    cargo clippy --workspace --all-targets -- -D warnings
    cargo fmt --check
-   cargo rustdoc -p er7 --lib -- -W missing-docs
+   cargo rustdoc -p er7 --lib -- -D warnings -D missing-docs
+   cargo rustdoc -p er7-redact --lib -- -D warnings -D missing-docs
+   cargo rustdoc -p serde-er7 --lib -- -D warnings -D missing-docs
    cargo +1.98 check --workspace --all-targets
    bin/check-trademarks
    ```
@@ -117,9 +119,11 @@ Three places, and which one a decision goes to is itself a decision:
 | Policy shared by all three crates | The workspace [`spec/`](spec/index.md) |
 | What the project wants to learn | [`RFC.md`](RFC.md) |
 
-There is no separate `plan.md`, no `decisions/` directory, and no ADR
-folder. A roadmap item and the rule it will change sit next to each other
-on purpose.
+There is no `decisions/` directory and no ADR folder. Workspace-wide
+professionalization work is tracked in the root [`plan.md`](plan.md) and
+[`tasks.md`](tasks.md); per-crate roadmaps and open tasks stay inside each
+crate's own `spec/` so a roadmap item and the rule it will change sit next
+to each other on purpose.
 
 ## What gets declined, and why
 

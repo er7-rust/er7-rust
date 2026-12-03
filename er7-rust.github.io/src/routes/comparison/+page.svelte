@@ -212,7 +212,7 @@
         <tr>
           <td>License</td>
           <td>MPL 1.1 or GPL 2.0, for HAPI</td>
-          <td>Five, at your option</td>
+          <td>Seven, at your option</td>
         </tr>
       </tbody>
     </table>
@@ -221,7 +221,7 @@
     <p>
       The license row decides some evaluations outright. A permissive option matters if you are
       linking into a closed-source product; a copyleft option matters if your organisation prefers
-      one. Offering five is how this project avoids having that conversation with anyone.
+      one. Offering seven is how this project avoids having that conversation with anyone.
     </p>
   </div>
 </section>

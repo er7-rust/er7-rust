@@ -30,8 +30,8 @@ things make that true, and both are easy to break by accident:
   form to decode back to, so a wire format built on decoded values could
   not be turned back into the original ER7.
 - **Absent, empty, and the explicit null stay three different things**
-  (`er7`'s R10). An absent field is `[]`, an empty one carries an empty
-  string, and the null is the text `""`. Collapsing any pair of them
+  (`er7`'s R10). An absent field is not present in `segment.fields`, an empty
+  field (`||`) is `[]`, and the null is the text `""`. Collapsing any pair of them
   through JSON corrupts a patient record just as surely as collapsing them
   in ER7 would: an absent value means "leave the stored value alone", the
   null means "clear it".

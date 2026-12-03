@@ -24,7 +24,7 @@ Run all four before finishing any change; all four must be clean:
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
-cargo rustdoc --lib -- -W missing-docs
+cargo rustdoc --lib -- -D warnings -D missing-docs
 ```
 
 ## Adding a test for a new edge case

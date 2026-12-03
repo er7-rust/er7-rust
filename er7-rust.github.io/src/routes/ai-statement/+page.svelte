@@ -47,7 +47,8 @@
       maintainer, with no AI involvement &mdash; deciding that a crate should release
       <em>at all</em> stays his alone, unconditionally. As of 2026-09-02, once he has scoped and
       named a release, an agent may judge whether it is ready against this project&rsquo;s own
-      stated criteria and dispatch the protected manual publish workflow for it; that is
+      stated criteria, and since 2026-11-20 dispatch the protected manual publish workflow for it;
+      that is
       <strong>ai-assisted</strong>, not <strong>autonomous</strong> &mdash; the document&rsquo;s
       term for AI-generated without meaningful human oversight. Nothing is autonomous: no commit is
       automated, no agent publishes as a standing job or on its own initiative, and nothing lands on

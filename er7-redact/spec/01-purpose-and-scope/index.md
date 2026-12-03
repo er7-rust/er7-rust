@@ -56,7 +56,7 @@ A message this crate has redacted is **a message with less in it**, which
 is progress, and is not the same thing as a safe one. See
 [§5.5](../05-built-in-policies/index.md) for how to think about the gap.
 
-## 1.4 Rule index (D1–D24)
+## 1.4 Rule index (D1–D26)
 
 Every behavioural rule the crate guarantees, with a stable ID. Prose,
 tests, code comments, and commit messages cite these. **IDs are never
@@ -79,7 +79,7 @@ test that enforces it.
 | D12 | A pseudonym is stable for a given key and value, and is not a cryptographic guarantee. | [§7](../07-pseudonyms/index.md) |
 | D13 | A report never contains the text that was redacted. | [§8.2](../08-report/index.md) |
 | D14 | The built-in policies are a starting point, not a compliance certification. | [§1.3](index.md), [§5](../05-built-in-policies/index.md) |
-| D15 | Errors arise from exactly two situations: a policy that cannot be read, and a path that is not a path. | [§9](../09-error-handling/index.md) |
+| D15 | Errors arise from five situations: a policy that cannot be read, an invalid path, an action writing nothing for an unrecognised payload or a leaf, or an unrepresentable `null`. | [§9](../09-error-handling/index.md) |
 | D16 | Exactly one runtime dependency: `er7`. | [§12](../12-dependencies-and-build/index.md) |
 | D17 | A message no rule touches is written back byte for byte. | [§4.5](../04-what-redaction-preserves/index.md) |
 | D18 | The policy file format is one rule per line, and it is part of the public API. | [§6](../06-policy-file-format/index.md) |

@@ -38,7 +38,7 @@ future addition:
 
 A field that fails either test does not belong here. MSH-18 (character
 set), for instance, is stable but not universal, and acting on it would
-require transcoding the crate does not do ([§11 limitations](#103-what-is-deliberately-absent)).
+require transcoding the crate does not do ([§10.3](#103-what-is-deliberately-absent)).
 
 ## 10.3 What is deliberately absent
 

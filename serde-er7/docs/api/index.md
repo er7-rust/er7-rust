@@ -39,8 +39,8 @@ All eight types above additionally provide, uniformly:
   (`.query(...)`, `.to_er7()`, `.is_null()`, ...) directly on the wrapper.
 - `From<er7::X> for X` and `From<X> for er7::X` — `.into()` either
   direction.
-- `Debug`, `Clone`, `PartialEq`, `Eq` (and `Copy`/`Default` where the
-  wrapped `er7` type itself supports them).
+- `Debug`, `Clone`, `PartialEq`, `Eq` (and `Copy`/`Default`/`Display` where
+  the wrapped `er7` type itself supports them).
 - Field `.0` is `pub`, so a wrapper can also be constructed or destructured
   directly: `Message(er7_message)`, `let Message(inner) = wrapped;`.
 
@@ -53,7 +53,7 @@ the conventions above look the way they do.
 
 | Item | What |
 | ---- | ---- |
-| `Strict<T>` | Wraps `T` (one of `Message`, `Segment`, `Separators`). `Deserialize` rejects an unrecognized key instead of ignoring it — for `Strict<Message>`, at every level: top-level keys, a nested segment's keys, and the separators object's keys. `T::deserialize` alone stays tolerant, unconditionally; this is a separate, opt-in type, not a flag on the existing one. `Deref`/`DerefMut`/`From` both ways and a delegating `Serialize`, same as every other wrapper. |
+| `Strict<T>` | Wraps `T` (one of `Message`, `Segment`, `Separators`). `Deserialize` rejects an unrecognized key instead of ignoring it — for `Strict<Message>`, at every level: top-level keys, a nested segment's keys, and the separators object's keys. `T::deserialize` alone stays tolerant, unconditionally; this is a separate, opt-in type, not a flag on the existing one. `Copy`/`Default`/`Display` (when `T` supports them), `Deref`/`DerefMut`/`From` both ways, and a delegating `Serialize`, same as every other wrapper. |
 
 Reach for it when validating a hand-written JSON fixture (like the one in
 [§2](../usage/index.md#2-back-the-other-way-json-to-er7) of the usage

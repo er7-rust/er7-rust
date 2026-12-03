@@ -26,7 +26,7 @@ call you'd make against plain `er7`. See
 ## Why are `Field`/`Repetition`/`Component` arrays instead of objects?
 
 Each of those types holds exactly one thing — a list of the level below —
-so `{"repetitions": [...]}}` would add a key that carries no information at
+so `{"repetitions": [...]}` would add a key that carries no information at
 every node of that shape in a real message, of which there can be many.
 `Message` and `Segment` are objects because each carries two different
 kinds of information that an array position alone would not distinguish.

@@ -19,4 +19,13 @@ url: 'https://er7-rust.github.io/'
 abstract: >-
   The public documentation site for the er7 Rust crate, which parses,
   queries, edits, and writes HL7 v2 messages in the ER7 pipe-hat encoding.
-license: See license file
+# CFF's license field takes SPDX identifiers; the seven below are this
+# site's OR-choice, stated in full in LICENSE.md and the root LICENSES/.
+license:
+  - MIT
+  - Apache-2.0
+  - BSD-3-Clause
+  - GPL-2.0-only
+  - GPL-3.0-only
+  - OGL-UK-3.0
+  - CC-BY-SA-4.0

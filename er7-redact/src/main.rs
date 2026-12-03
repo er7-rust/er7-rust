@@ -20,7 +20,9 @@ use std::io::{Read, Write};
 use std::process::ExitCode;
 
 use er7::{Message, Path, RenderOptions, Terminator};
-use er7_redact::{Policy, Posture, Redactor, Report, Rule, Unrecognised, shareable_path};
+use er7_redact::{
+    Policy, Posture, Redactor, Report, Rule, Unrecognised, is_standard_segment_id, shareable_paths,
+};
 
 const USAGE: &str = "\
 Redact patient detail from HL7® v2 messages in the ER7 pipe-hat encoding.
@@ -66,14 +68,6 @@ endorsement by HL7.";
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
-        Err(Exit::Help) => {
-            println!("{USAGE}");
-            ExitCode::SUCCESS
-        }
-        Err(Exit::Version) => {
-            println!("er7-redact {}", env!("CARGO_PKG_VERSION"));
-            ExitCode::SUCCESS
-        }
         Err(Exit::Failed(message)) => {
             eprintln!("er7-redact: error: {message}");
             ExitCode::FAILURE
@@ -82,8 +76,6 @@ fn main() -> ExitCode {
 }
 
 enum Exit {
-    Help,
-    Version,
     Failed(String),
 }
 
@@ -91,7 +83,43 @@ fn fail<T>(message: impl Into<String>) -> Result<T, Exit> {
     Err(Exit::Failed(message.into()))
 }
 
-fn run() -> Result<(), Exit> {
+struct Cli {
+    policies: Vec<String>,
+    rules: Vec<String>,
+    start: Option<Start>,
+    accept_all: bool,
+    key: u64,
+    mode: OutputMode,
+    show_policy: bool,
+    which: Option<usize>,
+    terminator: Terminator,
+    input: Option<String>,
+    output: Option<String>,
+}
+
+fn parse_terminator(text: &str) -> Result<Terminator, Exit> {
+    match text {
+        "cr" => Ok(Terminator::Cr),
+        "lf" => Ok(Terminator::Lf),
+        "crlf" => Ok(Terminator::CrLf),
+        _ => fail(format!("--terminator wants cr, lf, or crlf, not {text:?}")),
+    }
+}
+
+fn set_input(input: &mut Option<String>, path: String) -> Result<(), Exit> {
+    if input.is_some() {
+        return fail("more than one input file given");
+    }
+    *input = Some(path);
+    Ok(())
+}
+
+enum Parsed {
+    Print(String),
+    Run(Cli),
+}
+
+fn parse_args() -> Result<Parsed, Exit> {
     let mut policies: Vec<String> = Vec::new();
     let mut rules: Vec<String> = Vec::new();
     let mut start: Option<Start> = None;
@@ -106,14 +134,25 @@ fn run() -> Result<(), Exit> {
     let mut output: Option<String> = None;
 
     let mut args = std::env::args().skip(1);
+    let mut after_options = false;
     while let Some(arg) = args.next() {
+        if after_options {
+            set_input(&mut input, arg)?;
+            continue;
+        }
         let mut value = |name: &str| match args.next() {
             Some(value) => Ok(value),
             None => fail(format!("missing value for {name}")),
         };
         match arg.as_str() {
-            "-h" | "--help" => return Err(Exit::Help),
-            "-V" | "--version" => return Err(Exit::Version),
+            "--" => after_options = true,
+            "-h" | "--help" => return Ok(Parsed::Print(format!("{USAGE}\n"))),
+            "-V" | "--version" => {
+                return Ok(Parsed::Print(format!(
+                    "er7-redact {}\n",
+                    env!("CARGO_PKG_VERSION")
+                )));
+            }
             // Removed in 0.2, and refused by name rather than as an
             // unknown option: `-a` meant *reject* everything, so a script
             // that kept running under a renamed flag could silently have
@@ -125,11 +164,11 @@ fn run() -> Result<(), Exit> {
                 );
             }
             "--accept-all" => {
+                set_start(&mut start, Start::Neutral)?;
                 accept_all = true;
-                start = Some(Start::Neutral);
             }
-            "--reject-all" => start = Some(Start::RejectAll),
-            "--all-but-the-header" => start = Some(Start::AllButTheHeader),
+            "--reject-all" => set_start(&mut start, Start::RejectAll)?,
+            "--all-but-the-header" => set_start(&mut start, Start::AllButTheHeader)?,
             "--report" => report_only = true,
             "--uncovered" => uncovered_only = true,
             "--show-policy" => show_policy = true,
@@ -150,72 +189,102 @@ fn run() -> Result<(), Exit> {
                     _ => return fail(format!("--message wants a number from 1, not {text:?}")),
                 }
             }
-            "-t" | "--terminator" => {
-                let text = value("--terminator")?;
-                terminator = match text.as_str() {
-                    "cr" => Terminator::Cr,
-                    "lf" => Terminator::Lf,
-                    "crlf" => Terminator::CrLf,
-                    _ => return fail(format!("--terminator wants cr, lf, or crlf, not {text:?}")),
-                }
-            }
+            "-t" | "--terminator" => terminator = parse_terminator(&value("--terminator")?)?,
             // Guarded like any other input: without the check, a second
             // "-" would silently replace the first input with stdin.
-            "-" if input.is_some() => return fail("more than one input file given"),
-            "-" => input = Some("-".to_string()),
+            "-" => set_input(&mut input, "-".to_string())?,
             _ if arg.starts_with('-') => return fail(format!("unknown option: {arg}")),
-            _ if input.is_some() => return fail("more than one input file given"),
-            _ => input = Some(arg),
+            _ => set_input(&mut input, arg)?,
         }
     }
 
-    let policy = policy(start, accept_all, &policies, &rules)?;
-    if show_policy {
-        // Deliberately before any input is read, so this works with no
-        // FILE argument and never blocks on standard input (spec §10.3).
-        return write_output(output.as_deref(), &policy.to_string());
-    }
-
-    let text = read_input(input.as_deref())?;
-    let sources = split_input(&text, which)?;
-
-    let redactor = Redactor::new(policy).with_key(key);
-    let payloads = redact_payloads(&redactor, &sources, uncovered_only)?;
-
-    let options = RenderOptions {
-        terminator,
-        trailing_terminator: true,
-    };
     // --uncovered wins if both are given, the same tolerant precedence
     // the starting-posture flags already use: whichever is checked first.
-    let rendered = if uncovered_only {
-        uncovered_report(&payloads, redactor.policy())
+    let mode = if uncovered_only {
+        OutputMode::Uncovered
     } else if report_only {
-        report(&payloads, redactor.policy())
+        OutputMode::Report
     } else {
-        payloads
-            .iter()
-            .map(|payload| payload.to_er7_with(options))
-            .collect()
+        OutputMode::Redact
     };
-    write_output(output.as_deref(), &rendered)
+
+    Ok(Parsed::Run(Cli {
+        policies,
+        rules,
+        start,
+        accept_all,
+        key,
+        mode,
+        show_policy,
+        which,
+        terminator,
+        input,
+        output,
+    }))
+}
+
+fn run() -> Result<(), Exit> {
+    let cli = match parse_args()? {
+        Parsed::Print(text) => return write_to(std::io::stdout(), &text),
+        Parsed::Run(cli) => cli,
+    };
+
+    let policy = policy(cli.start, cli.accept_all, &cli.policies, &cli.rules)?;
+    if cli.show_policy {
+        // Deliberately before any input is read, so this works with no
+        // FILE argument and never blocks on standard input (spec §10.3).
+        return write_output(cli.output.as_deref(), &policy.to_string());
+    }
+
+    let text = read_input(cli.input.as_deref())?;
+    let sources = split_input(&text, cli.which)?;
+
+    let redactor = Redactor::new(policy).with_key(cli.key);
+    let payloads = redact_payloads(&redactor, sources, cli.mode)?;
+
+    let options = RenderOptions {
+        terminator: cli.terminator,
+        trailing_terminator: true,
+    };
+    let rendered = match cli.mode {
+        OutputMode::Uncovered => uncovered_report(&payloads, redactor.policy()),
+        OutputMode::Report => report(&payloads, redactor.policy()),
+        OutputMode::Redact => payloads
+            .iter()
+            .map(|(_, payload)| payload.to_er7_with(options))
+            .collect(),
+    };
+    write_output(cli.output.as_deref(), &rendered)
+}
+
+#[derive(Clone, Copy)]
+enum OutputMode {
+    Redact,
+    Report,
+    Uncovered,
 }
 
 /// Cut the input into payloads, and keep the one `--message` asked for
 /// (spec §10.1).
-fn split_input(text: &str, which: Option<usize>) -> Result<Vec<&str>, Exit> {
+fn split_input(
+    text: &str,
+    which: Option<usize>,
+) -> Result<impl ExactSizeIterator<Item = (usize, &str)>, Exit> {
     let sources = er7::split_messages(text);
     if sources.is_empty() {
         return fail("input contains no HL7 segments");
     }
-    let Some(n) = which else { return Ok(sources) };
-    match sources.get(n - 1) {
-        Some(&source) => Ok(vec![source]),
-        None => fail(format!(
-            "--message {n}, but the input holds {}",
-            sources.len()
-        )),
-    }
+    let selected = match which {
+        Some(n) if n > sources.len() => {
+            return fail(format!(
+                "--message {n}, but the input holds {}",
+                sources.len()
+            ));
+        }
+        Some(n) => n - 1..n,
+        None => 0..sources.len(),
+    };
+    Ok(selected.map(move |index| (index + 1, sources[index])))
 }
 
 /// Redact every payload of the input (spec §10.1).
@@ -223,45 +292,75 @@ fn split_input(text: &str, which: Option<usize>) -> Result<Vec<&str>, Exit> {
 /// All of them are parsed before any is written, so one the policy refuses
 /// fails the run rather than producing a half-redacted output, however
 /// late in a batch it is.
-fn redact_payloads(
+fn redact_payloads<'a>(
     redactor: &Redactor,
-    sources: &[&str],
-    want_uncovered: bool,
-) -> Result<Vec<Payload>, Exit> {
+    sources: impl ExactSizeIterator<Item = (usize, &'a str)>,
+    mode: OutputMode,
+) -> Result<Vec<(usize, Payload)>, Exit> {
     let mut payloads = Vec::with_capacity(sources.len());
-    for (index, source) in sources.iter().enumerate() {
-        match er7::parse(source) {
-            Ok(mut message) => {
-                // Computed before redact() mutates the message, so a
-                // rejecting posture blanking a position first can never
-                // make it look covered (spec §2.9): --uncovered would
-                // otherwise report fewer gaps than a caller who checked
-                // before running the redaction that answered them.
-                // Only --uncovered prints the list, so only it pays for it.
-                let uncovered = if want_uncovered {
-                    redactor.uncovered(&message)
-                } else {
-                    Vec::new()
-                };
-                // Fail closed: an action that wrote nothing for a leaf
-                // aborts the run before anything is written (spec §9.2).
-                let report = match redactor.redact(&mut message) {
-                    Ok(report) => report,
-                    Err(e) => return fail(format!("message {}: {e}", index + 1)),
-                };
-                payloads.push(Payload::Message(Box::new(message), report, uncovered));
-            }
+    for (number, source) in sources {
+        let payload = match er7::parse(source) {
+            Ok(mut message) => match mode {
+                // --uncovered inspects the input tree without mutating it or
+                // running actions (D22, spec §2.9).
+                OutputMode::Uncovered => {
+                    let uncovered = redactor.uncovered(&message);
+                    Payload::Message(Box::new(message), Report::default(), uncovered)
+                }
+                // --report keeps the original message so shareable_paths
+                // numbers non-standard segment IDs as they arrived, even when
+                // a rejecting posture rewrites segment.name (D26).
+                OutputMode::Report | OutputMode::Redact => {
+                    let original = matches!(mode, OutputMode::Report).then(|| message.clone());
+                    // Fail closed: an action that wrote nothing for a leaf
+                    // aborts the run before anything is written (spec §9.2).
+                    let report = match redactor.redact(&mut message) {
+                        Ok(report) => report,
+                        Err(e) => return fail(format!("message {number}: {e}")),
+                    };
+                    Payload::Message(Box::new(original.unwrap_or(message)), report, Vec::new())
+                }
+            },
             // D21: what a payload that is not ER7 gets is the policy's to
             // say, and only refusing it fails the run (spec §2.8).
             Err(e) => match redactor.unrecognised(source) {
-                Ok(Some(text)) => payloads.push(Payload::Unrecognised(text)),
-                Ok(None) => return fail(format!("message {}: {e}", index + 1)),
+                Ok(Some(text)) => Payload::Unrecognised(text),
+                Ok(None) => {
+                    return fail(format!("message {number}: {}", shareable_parse_error(&e)));
+                }
                 // Fail closed: nothing of the payload is written.
-                Err(policy) => return fail(format!("message {}: {policy}", index + 1)),
+                Err(policy) => return fail(format!("message {number}: {policy}")),
             },
-        }
+        };
+        payloads.push((number, payload));
     }
     Ok(payloads)
+}
+
+/// Reject conflicting starting-posture flags instead of letting one
+/// silently override another (fail closed).
+fn set_start(slot: &mut Option<Start>, next: Start) -> Result<(), Exit> {
+    if let Some(previous) = *slot
+        && previous != next
+    {
+        return fail(
+            "--accept-all, --reject-all, and --all-but-the-header choose different postures; \
+             choose one",
+        );
+    }
+    *slot = Some(next);
+    Ok(())
+}
+
+/// Never copy a non-standard leading token from an unrecognised payload into
+/// stderr diagnostics (D26).
+fn shareable_parse_error(error: &er7::Error) -> String {
+    match error {
+        er7::Error::MissingHeader(name) if !is_standard_segment_id(name) => {
+            er7::Error::MissingHeader(String::new()).to_string()
+        }
+        other => other.to_string(),
+    }
 }
 
 /// Which built-in policy the run starts from (spec §10.2).
@@ -408,14 +507,14 @@ fn write_to(mut writer: impl Write, text: &str) -> Result<(), Exit> {
 }
 
 /// Lay every change out next to the path that names it (spec §10.3).
-fn report(payloads: &[Payload], policy: &Policy) -> String {
+fn report(payloads: &[(usize, Payload)], policy: &Policy) -> String {
     let mut out = String::new();
-    for (index, payload) in payloads.iter().enumerate() {
+    for (index, (number, payload)) in payloads.iter().enumerate() {
         if index > 0 {
             out.push('\n');
         }
         if payloads.len() > 1 {
-            let _ = writeln!(out, "# message {}", index + 1);
+            let _ = writeln!(out, "# message {number}");
         }
         let (message, report) = match payload {
             Payload::Message(message, report, _) => (message, report),
@@ -431,15 +530,12 @@ fn report(payloads: &[Payload], policy: &Policy) -> String {
                     // assemble payloads directly.
                     Unrecognised::Refuse => "refused".to_string(),
                 };
-                let _ = writeln!(out, "# message {}: unrecognised payload, {what}", index + 1);
+                let _ = writeln!(out, "# message {number}: unrecognised payload, {what}");
                 continue;
             }
         };
-        let paths: Vec<String> = report
-            .changes
-            .iter()
-            .map(|change| shareable_path(&change.path, message))
-            .collect();
+        let paths: Vec<_> =
+            shareable_paths(report.changes.iter().map(|c| &c.path), message).collect();
         let width = paths
             .iter()
             .map(String::len)
@@ -454,14 +550,14 @@ fn report(payloads: &[Payload], policy: &Policy) -> String {
 }
 
 /// List every position no rule names, one per line (spec §10.3, §2.9).
-fn uncovered_report(payloads: &[Payload], policy: &Policy) -> String {
+fn uncovered_report(payloads: &[(usize, Payload)], policy: &Policy) -> String {
     let mut out = String::new();
-    for (index, payload) in payloads.iter().enumerate() {
+    for (index, (number, payload)) in payloads.iter().enumerate() {
         if index > 0 {
             out.push('\n');
         }
         if payloads.len() > 1 {
-            let _ = writeln!(out, "# message {}", index + 1);
+            let _ = writeln!(out, "# message {number}");
         }
         let (message, gaps) = match payload {
             Payload::Message(message, _, gaps) => (message, gaps),
@@ -473,12 +569,12 @@ fn uncovered_report(payloads: &[Payload], policy: &Policy) -> String {
                     Unrecognised::Apply(action) => action.to_string(),
                     Unrecognised::Refuse => "refused".to_string(),
                 };
-                let _ = writeln!(out, "# message {}: unrecognised payload, {what}", index + 1);
+                let _ = writeln!(out, "# message {number}: unrecognised payload, {what}");
                 continue;
             }
         };
-        for path in gaps {
-            let _ = writeln!(out, "{}", shareable_path(path, message));
+        for path in shareable_paths(gaps, message) {
+            let _ = writeln!(out, "{path}");
         }
     }
     out
@@ -529,7 +625,11 @@ mod tests {
             )
             .unwrap();
         let redactor = Redactor::new(policy);
-        let result = redact_payloads(&redactor, &[first, second], false);
+        let result = redact_payloads(
+            &redactor,
+            [(1, first), (2, second)].into_iter(),
+            OutputMode::Redact,
+        );
         assert!(matches!(
             result,
             Err(Exit::Failed(message))
@@ -547,11 +647,15 @@ mod tests {
         let mut policy = Policy::accept_all();
         policy.unrecognised = Unrecognised::Apply(Action::custom(|_, _| None));
         let redactor = Redactor::new(policy);
-        let result = redact_payloads(&redactor, &["SECRET-PAYLOAD"], true);
+        let result = redact_payloads(
+            &redactor,
+            [(3, "SECRET-PAYLOAD")].into_iter(),
+            OutputMode::Uncovered,
+        );
         assert!(matches!(
             result,
             Err(Exit::Failed(message))
-                if message == "message 1: the unrecognised-payload action \"<custom>\" \
+                if message == "message 3: the unrecognised-payload action \"<custom>\" \
                    writes nothing, so the payload cannot be redacted"
                     && !message.contains("SECRET")
         ));
@@ -575,7 +679,7 @@ mod tests {
 
     #[test]
     fn reports_describe_refused_payloads_totally() {
-        let payloads = [Payload::Unrecognised("payload".into())];
+        let payloads = [(1, Payload::Unrecognised("payload".into()))];
         let policy = Policy::accept_all().on_unrecognised(Unrecognised::Refuse);
         assert!(report(&payloads, &policy).contains("refused"));
         assert!(uncovered_report(&payloads, &policy).contains("refused"));

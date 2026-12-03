@@ -151,29 +151,39 @@ impl Separators {
     /// when MSH-2 carries more than five characters, or when the set it
     /// declares fails [`Separators::validate`].
     pub fn from_header(line: &str) -> Result<Separators, Error> {
-        let mut chars = line.chars().skip(3);
+        let line = line.strip_prefix('\u{feff}').unwrap_or(line);
+        let line = line.split(['\r', '\n']).next().unwrap_or("");
+        let rest = line
+            .strip_prefix("MSH")
+            .or_else(|| line.strip_prefix("FHS"))
+            .or_else(|| line.strip_prefix("BHS"))
+            .ok_or_else(|| {
+                Error::BadHeader("header line must start with MSH, FHS, or BHS".into())
+            })?;
+        let mut chars = rest.chars();
         let field = chars
             .next()
             .ok_or_else(|| Error::BadHeader("no field separator after the segment name".into()))?;
-        let encoding: Vec<char> = chars.take_while(|&c| c != field).collect();
-        if encoding.len() > 5 {
-            return Err(Error::BadHeader(format!(
-                "MSH-2 carries {} encoding characters; at most 5 are defined",
-                encoding.len()
-            )));
-        }
+        let mut encoding = chars.take_while(|&c| c != field);
         let default = Separators::default();
         // RCA-IN-3: absent only. A delimiter missing from a short MSH-2 takes
         // the HL7 standard one (v2 ch. 2); a present one is used as given
         // and then checked by `validate`.
         let separators = Separators {
             field,
-            component: encoding.first().copied().unwrap_or(default.component),
-            repetition: encoding.get(1).copied().unwrap_or(default.repetition),
-            escape: encoding.get(2).copied().unwrap_or(default.escape),
-            subcomponent: encoding.get(3).copied().unwrap_or(default.subcomponent),
-            truncation: encoding.get(4).copied(),
+            component: encoding.next().unwrap_or(default.component),
+            repetition: encoding.next().unwrap_or(default.repetition),
+            escape: encoding.next().unwrap_or(default.escape),
+            subcomponent: encoding.next().unwrap_or(default.subcomponent),
+            truncation: encoding.next(),
         };
+        let extra = encoding.count();
+        if extra != 0 {
+            return Err(Error::BadHeader(format!(
+                "MSH-2 carries {} encoding characters; at most 5 are defined",
+                5 + extra
+            )));
+        }
         separators.validate()?;
         Ok(separators)
     }
@@ -229,9 +239,8 @@ impl Separators {
                 )));
             }
         }
-        let roles = self.roles();
-        for (i, (role, c)) in roles.iter().enumerate() {
-            if let Some((other, _)) = roles[..i].iter().find(|(_, d)| d == c) {
+        for (i, (role, c)) in self.roles().enumerate() {
+            if let Some((other, _)) = self.roles().take(i).find(|&(_, d)| d == c) {
                 return Err(Error::BadHeader(format!(
                     "{other} and {role} separators are both {c:?}"
                 )));
@@ -259,7 +268,7 @@ impl Separators {
     /// ```
     #[must_use]
     pub fn is_delimiter(&self, c: char) -> bool {
-        self.roles().iter().any(|&(_, d)| d == c)
+        self.roles().any(|(_, d)| d == c)
     }
 
     /// The encoding-characters string this set writes as MSH-2, e.g.
@@ -290,18 +299,16 @@ impl Separators {
 
     /// Every delimiter with the name of the role it plays, in MSH-1/MSH-2
     /// order. Used by the checks above and by error messages.
-    fn roles(&self) -> Vec<(&'static str, char)> {
-        let mut roles = vec![
+    fn roles(&self) -> impl Iterator<Item = (&'static str, char)> {
+        [
             ("field", self.field),
             ("component", self.component),
             ("repetition", self.repetition),
             ("escape", self.escape),
             ("subcomponent", self.subcomponent),
-        ];
-        if let Some(truncation) = self.truncation {
-            roles.push(("truncation", truncation));
-        }
-        roles
+        ]
+        .into_iter()
+        .chain(self.truncation.map(|c| ("truncation", c)))
     }
 }
 
@@ -351,6 +358,7 @@ mod tests {
     fn reads_the_truncation_character() {
         let seps = Separators::from_header(r"MSH|^~\&#|LAB").unwrap();
         assert_eq!(seps.truncation, Some('#'));
+        assert!(seps.is_delimiter('#'));
         assert_eq!(seps.encoding_characters(), r"^~\&#");
     }
 
@@ -365,13 +373,35 @@ mod tests {
     fn rejects_unusable_delimiters() {
         // No field separator at all.
         assert!(Separators::from_header("MSH").is_err());
+        // Non-header segment names are rejected even when they look delimited.
+        assert!(Separators::from_header("PID|^~\\&|1").is_err());
+        // A leading BOM and trailing segments are handled safely.
+        assert_eq!(
+            Separators::from_header("\u{feff}MSH|^~\\&\rPID|1").unwrap(),
+            Separators::default()
+        );
+        assert_eq!(
+            Separators::from_header("FHS|^~\\&|FILE").unwrap(),
+            Separators::default()
+        );
+        assert_eq!(
+            Separators::from_header("BHS|^~\\&|BATCH").unwrap(),
+            Separators::default()
+        );
         // An alphanumeric field separator means this is not really a header.
         assert!(Separators::from_header("MSHX^~\\&").is_err());
         // The same character cannot mean two things.
         assert!(Separators::from_header(r"MSH|^^\&|LAB").is_err());
         assert!(Separators::from_header("MSH|^~&&|LAB").is_err());
         // RCA-TEST-8: more than five encoding characters is rejected, not truncated.
-        assert!(Separators::from_header(r"MSH|^~\&#X|LAB").is_err());
+        for header in [r"MSH|^~\&#※☆", r"MSH|^~\&#※☆|LAB"] {
+            assert_eq!(
+                crate::parse(header).unwrap_err(),
+                Error::BadHeader(
+                    "MSH-2 carries 7 encoding characters; at most 5 are defined".into()
+                )
+            );
+        }
         // A delimiter that ends a segment would make the message unreadable.
         assert!(
             Separators {

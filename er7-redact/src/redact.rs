@@ -72,30 +72,54 @@ pub fn is_standard_segment_id(id: &str) -> bool {
 /// ```
 #[must_use]
 pub fn shareable_path(path: &Path, message: &Message) -> String {
-    shareable(path.clone(), &nonstandard_ids(message))
+    path_formatter(message)(path)
 }
 
-/// The distinct non-standard segment IDs of `message`, in order of first
-/// appearance.
-fn nonstandard_ids(message: &Message) -> Vec<String> {
-    let mut ids: Vec<String> = Vec::new();
+/// Format paths from one message using the labels defined by [`shareable_path`].
+/// Paths are yielded in input order. The iterator scans the message for
+/// labels at most once, when it first encounters a non-standard segment ID.
+///
+/// ```
+/// # fn main() -> Result<(), er7::Error> {
+/// let message = er7::parse("MSH|^~\\&|LAB\rZLOCAL|x\rZOTHER|y")?;
+/// let paths = [er7::Path::parse("ZOTHER-1")?, er7::Path::parse("ZLOCAL-1")?];
+/// let labels: Vec<_> = er7_redact::shareable_paths(&paths, &message).collect();
+/// assert_eq!(labels, ["<segment-label-2>-1", "<segment-label-1>-1"]);
+/// # Ok(())
+/// # }
+/// ```
+pub fn shareable_paths<'a>(
+    paths: impl IntoIterator<Item = &'a Path>,
+    message: &Message,
+) -> impl Iterator<Item = String> {
+    paths.into_iter().map(path_formatter(message))
+}
+
+/// Assign ordinals in message order, including IDs absent from the report.
+fn nonstandard_ids(message: &Message) -> HashMap<&str, usize> {
+    let mut ids = HashMap::new();
     for segment in &message.segments {
-        if !is_standard_segment_id(&segment.name) && !ids.contains(&segment.name) {
-            ids.push(segment.name.clone());
+        if !is_standard_segment_id(&segment.name) {
+            let next = ids.len() + 1;
+            ids.entry(segment.name.as_str()).or_insert(next);
         }
     }
     ids
 }
 
-/// `path` with a non-standard segment ID replaced by its label in `ids`.
-fn shareable(mut path: Path, ids: &[String]) -> String {
-    if !is_standard_segment_id(&path.segment) {
-        path.segment = match ids.iter().position(|id| id == &path.segment) {
-            Some(index) => format!("<segment-label-{}>", index + 1),
+fn path_formatter(message: &Message) -> impl FnMut(&Path) -> String {
+    let mut ids = None;
+    move |path| {
+        if is_standard_segment_id(&path.segment) {
+            return path.to_string();
+        }
+        let ids = ids.get_or_insert_with(|| nonstandard_ids(message));
+        let segment = match ids.get(path.segment.as_str()) {
+            Some(number) => format!("<segment-label-{number}>"),
             None => "<segment-label>".to_string(),
         };
+        Path { segment, ..*path }.to_string()
     }
-    path.to_string()
 }
 
 /// One leaf's coordinates: the segment's index in the message, then the
@@ -177,6 +201,11 @@ impl Report {
 
 impl fmt::Display for Report {
     /// One change per line. See [`Change`] for the row format.
+    ///
+    /// Note that `Change::path` preserves segment IDs as sent, including
+    /// non-standard ones. Before pasting a report into a ticket or log, use
+    /// [`shareable_paths`] so non-standard segment IDs are replaced with
+    /// numbered placeholders (D26).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for change in &self.changes {
             writeln!(f, "{change}")?;
@@ -210,10 +239,21 @@ impl fmt::Display for Report {
 /// # Ok(())
 /// # }
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Redactor {
     policy: Policy,
     key: u64,
+}
+
+impl fmt::Debug for Redactor {
+    /// Prints the policy while redacting `key` so debug logs never disclose
+    /// a caller's pseudonym or custom-action key.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Redactor")
+            .field("policy", &self.policy)
+            .field("key", &"<redacted>")
+            .finish()
+    }
 }
 
 impl Redactor {
@@ -304,8 +344,8 @@ impl Redactor {
             // An action that writes nothing cannot stand in for the
             // payload, and keeping the payload would leak it: fail
             // closed (RCA-IN-2, RCA-IN-6). `Policy::on_unrecognised`
-            // normalises `Keep` and `Null` to `Pass`, so this is
-            // reachable only through the public field or a custom action.
+            // normalises `Keep` to `Pass`, while `Null` and custom actions
+            // returning `None` fail closed here.
             Unrecognised::Apply(action) => match action.apply(payload, self.key) {
                 Some(text) => Ok(Some(text)),
                 None => Err(Error::NoReplacement {
@@ -350,15 +390,21 @@ impl Redactor {
         let counts = segment_occurrences(message);
         let names: Vec<String> = message.segments.iter().map(|s| s.name.clone()).collect();
 
+        // A policy built through its public fields can still spell the
+        // accepting posture as Reject(Keep), which the builder normalises.
+        let fallback = match &self.policy.posture {
+            Posture::Accept | Posture::Reject(Action::Keep) => None,
+            Posture::Reject(action) => Some(action),
+        };
         let mut pass = Pass {
             key: self.key,
             separators: message.separators,
             named: HashSet::new(),
+            named_segments: HashSet::new(),
             report: Report::default(),
             known: KnownValues::default(),
-            labels: nonstandard_ids(message),
             original,
-            collect: self.policy.search_known_values,
+            collect: fallback.is_none() && self.policy.search_known_values,
         };
 
         for rule in &self.policy.rules {
@@ -366,6 +412,7 @@ impl Redactor {
                 if !matches_segment(&rule.path, &names[index], counts[index]) {
                     continue;
                 }
+                pass.named_segments.insert(index);
                 let at = At {
                     name: &names[index],
                     index,
@@ -375,7 +422,7 @@ impl Redactor {
             }
         }
 
-        if let Posture::Reject(action) = &self.policy.posture {
+        if let Some(action) = fallback {
             for index in 0..message.segments.len() {
                 let at = At {
                     name: &names[index],
@@ -384,14 +431,8 @@ impl Redactor {
                 };
                 pass.reject_the_rest(&mut message.segments[index], at, action)?;
             }
-        }
-
-        // D23, spec §2.10: a value found at a named position, redacted
-        // wherever else it appears. After the rules and the posture, so
-        // it only ever adds rows to a report those two have already
-        // finished writing, and reports the same way, so no reader has
-        // to treat a swept row differently from a named one.
-        if self.policy.search_known_values {
+        } else if pass.collect {
+            // D23: only an accepting posture leaves unnamed text to sweep.
             for index in 0..message.segments.len() {
                 let at = At {
                     name: &names[index],
@@ -456,7 +497,12 @@ impl Redactor {
     #[must_use]
     pub fn uncovered(&self, message: &Message) -> Vec<Path> {
         let mut gaps = Vec::new();
-        for (segment, occurrence) in message.segments.iter().zip(segment_occurrences(message)) {
+        for (index, (segment, occurrence)) in message
+            .segments
+            .iter()
+            .zip(segment_occurrences(message))
+            .enumerate()
+        {
             let rules: Vec<&Path> = self
                 .policy
                 .rules
@@ -464,8 +510,9 @@ impl Redactor {
                 .map(|rule| &rule.path)
                 .filter(|path| matches_segment(path, &segment.name, occurrence))
                 .collect();
+            let header = segment.is_header();
             for (field, node) in segment.fields.iter().enumerate() {
-                if segment.is_header() && field < 2 {
+                if is_delimiter_field(header, index, field + 1) {
                     continue;
                 }
                 for (rep, node) in node.repetitions.iter().enumerate() {
@@ -501,6 +548,15 @@ impl Redactor {
 
 fn matches_segment(path: &Path, name: &str, occurrence: usize) -> bool {
     path.segment == name && path.segment_occurrence.is_none_or(|n| n == occurrence)
+}
+
+/// True for delimiter positions that are structure rather than data (D5):
+/// field 1 of any header segment (the field separator `er7` writes without a
+/// leading delimiter) and field 2 of the first segment (the message's declared
+/// encoding characters). Field 2 of a later header segment is unvalidated
+/// sender text and remains redactable.
+fn is_delimiter_field(header: bool, segment_index: usize, field: usize) -> bool {
+    header && (field == 1 || (segment_index == 0 && field == 2))
 }
 
 /// One-based occurrence of each segment within those of the same name.
@@ -543,14 +599,15 @@ struct Pass<'m> {
     /// what `Keep` is for, and it is why an accept naming a whole segment
     /// is not narrowed by the posture (spec §2.4, §2.6).
     named: HashSet<Position>,
+    /// Segment indices matched by at least one rule, so a rejecting posture
+    /// or known-value sweep leaves a policy-named non-standard segment ID
+    /// intact while still redacting unnamed non-standard segment names.
+    named_segments: HashSet<usize>,
     report: Report,
     /// Every value a rule found at a named position, lowercase, paired
     /// with that rule's own action — first occurrence wins on a repeat.
     /// A `Keep` rule contributes none (D23, spec §2.10).
     known: KnownValues,
-    /// The message's non-standard segment IDs, so that an error names a
-    /// position without copying one (D26).
-    labels: Vec<String>,
     /// The message as it arrived. Known values are collected from here,
     /// not from the copy being redacted, so a later rule never learns an
     /// earlier rule's replacement (D23, spec §2.10).
@@ -574,10 +631,8 @@ impl Pass<'_> {
             None => (1..=segment.fields.len()).collect(),
         };
         for number in numbers {
-            // D5: the header's first two fields are the delimiters
-            // themselves. Redacting them would leave a message that either
-            // does not parse or parses into different values.
-            if header && number <= 2 {
+            // D5: the header's delimiter fields are structure, not data.
+            if is_delimiter_field(header, at.index, number) {
                 continue;
             }
             // D2: a position the message does not carry is not created.
@@ -654,9 +709,9 @@ impl Pass<'_> {
                 };
                 let position = (at.index, field, index, number, subcomponent);
                 self.named.insert(position);
-                let place = (field, Some(index), Some(number), Some(subcomponent));
-                self.learn_original(at.index, place, action);
                 if self.leaf(leaf, action, (at, field, index, number, subcomponent))? {
+                    let place = (field, Some(index), Some(number), Some(subcomponent));
+                    self.learn_original(at.index, place, action);
                     self.record(at, field, index, number, subcomponent, action);
                 }
             }
@@ -665,18 +720,23 @@ impl Pass<'_> {
     }
 
     /// Apply a rejecting posture's action to every leaf of one segment
-    /// that no rule named (D9, spec §2.6).
+    /// that no rule named (D9, spec §2.6), and to any unnamed non-standard
+    /// segment name (such as a raw newline splitting a clinical note or a
+    /// stray mid-batch line).
     fn reject_the_rest(
         &mut self,
         segment: &mut Segment,
         at: At,
         action: &Action,
     ) -> Result<(), Error> {
+        if !is_standard_segment_id(&segment.name) && !self.named_segments.contains(&at.index) {
+            self.redact_segment_name(segment, at, action)?;
+        }
         let header = segment.is_header();
         for (field_index, node) in segment.fields.iter_mut().enumerate() {
             let field = field_index + 1;
             // D5 again: the posture reaches no further than a rule does.
-            if header && field <= 2 {
+            if is_delimiter_field(header, at.index, field) {
                 continue;
             }
             for (repetition_index, node) in node.repetitions.iter_mut().enumerate() {
@@ -700,6 +760,51 @@ impl Pass<'_> {
         Ok(())
     }
 
+    /// Apply `action` to an unnamed non-standard `segment.name`, escaping any
+    /// replacement so it cannot inject delimiters or line endings.
+    fn redact_segment_name(
+        &mut self,
+        segment: &mut Segment,
+        at: At,
+        action: &Action,
+    ) -> Result<(), Error> {
+        if segment.name.is_empty() || segment.name == NULL {
+            return Ok(());
+        }
+        let path = Path {
+            segment: at.name.to_string(),
+            segment_occurrence: Some(at.occurrence),
+            field: None,
+            repetition: None,
+            component: None,
+            subcomponent: None,
+        };
+        if action == &Action::Null {
+            if self.separators.is_delimiter('"') {
+                return Err(Error::NullUnrepresentable {
+                    path: shareable_path(&path, self.original),
+                });
+            }
+            segment.name = NULL.to_string();
+        } else {
+            let Some(replacement) = action.apply(&segment.name, self.key) else {
+                return Err(Error::NoOutput {
+                    action: action.to_string(),
+                    path: shareable_path(&path, self.original),
+                });
+            };
+            if replacement == segment.name {
+                return Ok(());
+            }
+            segment.name = er7::escape::escape(&replacement, &self.separators).into_owned();
+        }
+        self.report.changes.push(Change {
+            path,
+            action: action.clone(),
+        });
+        Ok(())
+    }
+
     /// Apply an action to one leaf. Returns whether anything changed.
     ///
     /// A leaf is where the two skips live: an empty leaf has nothing to
@@ -718,23 +823,20 @@ impl Pass<'_> {
         action: &Action,
         (at, field, repetition, component, subcomponent): (At, usize, usize, usize, usize),
     ) -> Result<bool, Error> {
+        if leaf.is_empty() || leaf.is_null() || action == &Action::Keep {
+            return Ok(false);
+        }
         if action == &Action::Null {
-            if leaf.is_null() {
-                return Ok(false);
-            }
             self.null_is_writable(at, field, repetition, component, subcomponent)?;
             leaf.raw = NULL.to_string();
             return Ok(true);
-        }
-        if leaf.is_empty() || leaf.is_null() || action == &Action::Keep {
-            return Ok(false);
         }
         let value = leaf.value(&self.separators).into_owned();
         let Some(replacement) = action.apply(&value, self.key) else {
             return Err(Error::NoOutput {
                 action: action.to_string(),
-                path: shareable(
-                    Path {
+                path: shareable_path(
+                    &Path {
                         segment: at.name.to_string(),
                         segment_occurrence: Some(at.occurrence),
                         field: Some(field),
@@ -742,7 +844,7 @@ impl Pass<'_> {
                         component: Some(component),
                         subcomponent: Some(subcomponent),
                     },
-                    &self.labels,
+                    self.original,
                 ),
             });
         };
@@ -757,8 +859,8 @@ impl Pass<'_> {
         Ok(true)
     }
 
-    /// Collect one leaf's decoded value as a known value, before its own
-    /// rule's action changes it (D23, spec §2.10).
+    /// Collect one original leaf's decoded value for a rule that changed
+    /// the named position (D23, spec §2.10).
     ///
     /// `Keep` contributes nothing — a `keep`'d position is a declaration
     /// that the value there is not identifying, and the sweep does not
@@ -767,23 +869,22 @@ impl Pass<'_> {
     /// already known keeps the action that was collected first, matching
     /// the order [`Change`] rows already follow.
     fn learn(&mut self, leaf: &Subcomponent, action: &Action) {
-        if !self.collect || action == &Action::Keep || leaf.is_empty() || leaf.is_null() {
+        if leaf.is_empty() || leaf.is_null() {
             return;
         }
-        let decoded = leaf.value(&self.separators);
-        // A value its own action leaves as it is stays at the named
-        // position, so hunting it elsewhere would be inconsistent. It is
-        // also what keeps a replay idempotent: a second pass over redacted
-        // output would otherwise learn the first pass's output (`ABCD`
-        // after `first 4`) and truncate unrelated text (D10, spec §3.6).
-        if action.apply(&decoded, self.key).as_deref() == Some(&*decoded) {
-            return;
-        }
-        let value = decoded.to_lowercase();
+        let value = leaf.value(&self.separators).to_lowercase();
         if value.chars().count() < MIN_KNOWN_VALUE_LENGTH {
             return;
         }
-        self.known.insert(value, action);
+        // `First(n)` and `Last(n)` are positional slices for fixed-format
+        // fields; running them whole-leaf on an arbitrary free-text note can
+        // preserve prefix/suffix PHI (e.g. "MARY called about DOB 19610615"
+        // truncated to "MARY"). Use `REDACTED` for swept hits instead.
+        let sweep_action = match action {
+            Action::First(_) | Action::Last(_) => Action::redacted(),
+            other => other.clone(),
+        };
+        self.known.insert(value, &sweep_action);
     }
 
     /// [`Pass::learn`] over the node at one position of the **original**
@@ -806,6 +907,9 @@ impl Pass<'_> {
         ),
         action: &Action,
     ) -> Option<()> {
+        if !self.collect {
+            return None;
+        }
         let original = self.original;
         let field = original.segments.get(segment)?.field(field)?;
         let Some(repetition) = repetition else {
@@ -860,11 +964,19 @@ impl Pass<'_> {
         if self.known.is_empty() {
             return Ok(());
         }
+        if !is_standard_segment_id(&segment.name)
+            && !self.named_segments.contains(&at.index)
+            && !segment.name.is_empty()
+            && segment.name != NULL
+            && let Some(action) = self.known.find(&segment.name.to_lowercase()).cloned()
+        {
+            self.redact_segment_name(segment, at, &action)?;
+        }
         let header = segment.is_header();
         for (field_index, node) in segment.fields.iter_mut().enumerate() {
             let field = field_index + 1;
             // D5 again: the sweep reaches no further than a rule does.
-            if header && field <= 2 {
+            if is_delimiter_field(header, at.index, field) {
                 continue;
             }
             for (repetition_index, node) in node.repetitions.iter_mut().enumerate() {
@@ -912,8 +1024,8 @@ impl Pass<'_> {
             return Ok(());
         }
         Err(Error::NullUnrepresentable {
-            path: shareable(
-                Path {
+            path: shareable_path(
+                &Path {
                     segment: at.name.to_string(),
                     segment_occurrence: Some(at.occurrence),
                     field: Some(field),
@@ -921,7 +1033,7 @@ impl Pass<'_> {
                     component: Some(component),
                     subcomponent: Some(subcomponent),
                 },
-                &self.labels,
+                self.original,
             ),
         })
     }
@@ -981,12 +1093,6 @@ fn null_field() -> Field {
 /// would otherwise match constantly across ordinary clinical text.
 const MIN_KNOWN_VALUE_LENGTH: usize = 3;
 
-/// True when `needle` — already lowercase — appears in `haystack` — also
-/// already lowercase — as a whole word: bounded by a non-alphanumeric
-/// character, or the edge of the text, on both sides (D23, spec §2.10).
-///
-/// A surname `wood` matches standalone `wood` but not the `wood` inside
-/// `woodward`, whichever side of the match the extra letters are on.
 /// The values the sweep looks for, in the order they were collected, with
 /// two indexes that keep the sweep linear in the size of the message
 /// rather than quadratic (D23, spec §2.10).
@@ -1003,9 +1109,11 @@ struct KnownValues {
     values: Vec<(String, Action)>,
     /// The values already collected, so a repeat is found in O(1).
     seen: HashSet<String>,
-    /// Indexes into `values`, by each value's first alphanumeric run.
-    by_first_word: HashMap<String, Vec<usize>>,
-    /// Indexes into `values` whose first character is not alphanumeric.
+    /// `(index, prefix_len)` into `values`, keyed by each value's first
+    /// alphanumeric run (`prefix_len` is the byte length of any leading
+    /// non-alphanumeric prefix such as `(` in `(919)379-1212`).
+    by_first_word: HashMap<String, Vec<(usize, usize)>>,
+    /// Indexes into `values` that contain no alphanumeric characters at all.
     unindexed: Vec<usize>,
 }
 
@@ -1021,11 +1129,17 @@ impl KnownValues {
             return;
         }
         let index = self.values.len();
-        let first: String = value.chars().take_while(|c| c.is_alphanumeric()).collect();
-        if first.is_empty() {
-            self.unindexed.push(index);
+        if let Some((prefix_len, _)) = value.char_indices().find(|&(_, c)| c.is_alphanumeric()) {
+            let run_end = value[prefix_len..]
+                .find(|c: char| !c.is_alphanumeric())
+                .map_or(value.len(), |n| prefix_len + n);
+            let key = value[prefix_len..run_end].to_string();
+            self.by_first_word
+                .entry(key)
+                .or_default()
+                .push((index, prefix_len));
         } else {
-            self.by_first_word.entry(first).or_default().push(index);
+            self.unindexed.push(index);
         }
         self.values.push((value, action.clone()));
     }
@@ -1034,37 +1148,72 @@ impl KnownValues {
     /// contains as a whole word.
     fn find(&self, leaf: &str) -> Option<&Action> {
         let mut best: Option<usize> = None;
-        let mut consider = |index: usize| {
-            if best.is_none_or(|b| index < b) && contains_whole_word(leaf, &self.values[index].0) {
-                best = Some(index);
-            }
-        };
-        for word in leaf
-            .split(|c: char| !c.is_alphanumeric())
-            .filter(|w| !w.is_empty())
-        {
-            for &index in self.by_first_word.get(word).into_iter().flatten() {
-                consider(index);
+        for (run_start, word) in alphanumeric_runs(leaf) {
+            for &(index, prefix_len) in self.by_first_word.get(word).into_iter().flatten() {
+                if best.is_some_and(|b| index >= b) {
+                    continue;
+                }
+                let Some(start) = run_start.checked_sub(prefix_len) else {
+                    continue;
+                };
+                if matches_whole_word_at(leaf, start, &self.values[index].0) {
+                    best = Some(index);
+                }
             }
         }
         for &index in &self.unindexed {
-            consider(index);
+            if best.is_none_or(|b| index < b) && contains_whole_word(leaf, &self.values[index].0) {
+                best = Some(index);
+            }
         }
         best.map(|index| &self.values[index].1)
     }
 }
 
+/// Every maximal alphanumeric run in `text`, paired with its byte offset.
+fn alphanumeric_runs(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    let mut rest = text;
+    let mut offset = 0;
+    std::iter::from_fn(move || {
+        let skip = rest.find(char::is_alphanumeric)?;
+        offset += skip;
+        rest = &rest[skip..];
+        let len = rest
+            .find(|c: char| !c.is_alphanumeric())
+            .unwrap_or(rest.len());
+        let start = offset;
+        let run = &rest[..len];
+        offset += len;
+        rest = &rest[len..];
+        Some((start, run))
+    })
+}
+
+/// True when `needle` occurs at byte offset `start` in `haystack` with
+/// non-alphanumeric (or string-edge) boundaries on both sides.
+fn matches_whole_word_at(haystack: &str, start: usize, needle: &str) -> bool {
+    let Some(before) = haystack.get(..start) else {
+        return false;
+    };
+    before
+        .chars()
+        .next_back()
+        .is_none_or(|c| !c.is_alphanumeric())
+        && haystack[start..]
+            .strip_prefix(needle)
+            .is_some_and(|rest| rest.chars().next().is_none_or(|c| !c.is_alphanumeric()))
+}
+
+/// Both inputs are lowercase. Try each eligible start so an earlier
+/// partial-word occurrence cannot hide an overlapping whole word (D23).
 fn contains_whole_word(haystack: &str, needle: &str) -> bool {
-    for (start, _) in haystack.match_indices(needle) {
-        let end = start + needle.len();
-        let before = haystack[..start].chars().next_back();
-        let after = haystack[end..].chars().next();
-        if before.is_none_or(|c| !c.is_alphanumeric()) && after.is_none_or(|c| !c.is_alphanumeric())
-        {
-            return true;
-        }
-    }
-    false
+    let boundaries = haystack
+        .char_indices()
+        .filter(|&(_, c)| !c.is_alphanumeric())
+        .map(|(i, c)| i + c.len_utf8());
+    std::iter::once(0)
+        .chain(boundaries)
+        .any(|start| matches_whole_word_at(haystack, start, needle))
 }
 
 #[cfg(test)]
@@ -1084,6 +1233,14 @@ mod tests {
 
     fn redact(policy: Policy, message: &mut Message) -> Report {
         Redactor::new(policy).redact(message).expect("redacts")
+    }
+
+    fn report_rows(report: &Report) -> Vec<String> {
+        report
+            .changes
+            .iter()
+            .map(|c| format!("{} {}", c.path, c.action))
+            .collect()
     }
 
     fn policy(rules: &[&str]) -> Policy {
@@ -1439,17 +1596,31 @@ mod tests {
 
     #[test]
     fn uncovered_never_calls_custom_actions() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let flag = std::sync::Arc::new(AtomicBool::new(false));
+        let probe = std::sync::Arc::clone(&flag);
         let message = er7::parse("MSH|^~\\&\rZTX|例文").unwrap();
         let policy = Policy::accept_all()
             .with(
                 "ZTX-1",
-                Action::custom(|_, _| panic!("action ran during inspection")),
+                Action::custom(move |_, _| {
+                    probe.store(true, Ordering::Relaxed);
+                    Some("X".into())
+                }),
             )
             .unwrap();
         assert_eq!(
-            Redactor::new(policy).uncovered(&message),
+            Redactor::new(policy.clone()).uncovered(&message),
             Vec::<Path>::new()
         );
+        assert!(
+            !flag.load(Ordering::Relaxed),
+            "action ran during inspection"
+        );
+        // Confirm the probe itself fires when the action actually runs.
+        assert_eq!(policy.rules[0].action.apply("x", 0).as_deref(), Some("X"));
+        assert!(flag.load(Ordering::Relaxed));
     }
 
     #[test]
@@ -1516,6 +1687,55 @@ mod tests {
     }
 
     #[test]
+    fn the_sweep_checks_overlapping_occurrences_at_word_boundaries() {
+        for token in ["AB", "é", "東京", "!"] {
+            let short = format!("{token}-{token}");
+            let long = format!("{short}-{token}");
+            // The first occurrence of short has a letter on its left.
+            // The second is bounded on both sides, except in field 4.
+            let input = format!("MSH|^~\\&\rZXX|{short}|{long}|X{long}|X{long}Y|{long}");
+            let mut message = er7::parse(&input).unwrap();
+            let report = redact(policy(&["ZXX-1 clear", "ZXX-2 replace LONG"]), &mut message);
+            // Both values match field 5. The first rule wins.
+            assert_eq!(message.to_er7(), format!("MSH|^~\\&\rZXX||LONG||X{long}Y|"));
+            assert_eq!(
+                report_rows(&report),
+                [
+                    "ZXX[1]-1[1].1.1 clear",
+                    "ZXX[1]-2[1].1.1 replace LONG",
+                    "ZXX[1]-3[1].1.1 clear",
+                    "ZXX[1]-5[1].1.1 clear",
+                ]
+            );
+        }
+    }
+
+    #[test]
+    fn the_sweep_leaves_the_rejecting_postures_output_alone() {
+        let mut message = er7::parse("MSH|^~\\&\rZXX|REDACTED|OTHER|REDACTED").unwrap();
+        let policy = Policy::reject_all().with("ZXX-1", Action::Clear).unwrap();
+        let report = redact(policy, &mut message);
+        assert_eq!(message.to_er7(), "MSH|^~\\&\rZXX||REDACTED|REDACTED");
+        assert_eq!(
+            report_rows(&report),
+            ["ZXX[1]-1[1].1.1 clear", "ZXX[1]-2[1].1.1 replace REDACTED",]
+        );
+    }
+
+    #[test]
+    fn a_directly_assigned_reject_keep_posture_still_sweeps() {
+        let mut policy = policy(&["ZXX-1 clear"]);
+        policy.posture = Posture::Reject(Action::Keep);
+        let mut message = er7::parse("MSH|^~\\&\rZXX|TOKEN|TOKEN again").unwrap();
+        let report = redact(policy, &mut message);
+        assert_eq!(message.to_er7(), "MSH|^~\\&\rZXX||");
+        assert_eq!(
+            report_rows(&report),
+            ["ZXX[1]-1[1].1.1 clear", "ZXX[1]-2[1].1.1 clear",]
+        );
+    }
+
+    #[test]
     fn known_values_below_the_minimum_length_are_ignored() {
         // A value shorter than three characters is never collected, so it
         // cannot blank an ordinary word that merely contains it.
@@ -1551,14 +1771,19 @@ mod tests {
         // shortcut in `Pass::segment`, before the subcomponent loop ever
         // runs — the sweep must still have learned "SMITH" from it.
         let mut message = er7::parse(
-            "MSH|^~\\&|LAB\rPID|1||9||SMITH^JOHN\rNTE|1||spoke with SMITH about the results",
+            "MSH|^~\\&|LAB\rPID|1||9||\"\"^^SMITH^JOHN\rNTE|1||spoke with SMITH about the results",
         )
         .unwrap();
         let report = redact(policy(&["PID-5 null"]), &mut message);
 
-        assert!(!message.to_er7().contains("SMITH"), "{}", message.to_er7());
-        let paths: Vec<String> = report.changes.iter().map(|c| c.path.to_string()).collect();
-        assert!(paths.iter().any(|p| p.starts_with("NTE[1]-3")), "{paths:?}");
+        assert_eq!(
+            message.to_er7(),
+            "MSH|^~\\&|LAB\rPID|1||9||\"\"\rNTE|1||\"\""
+        );
+        assert_eq!(
+            report_rows(&report),
+            ["PID[1]-5[1].1.1 null", "NTE[1]-3[1].1.1 null"]
+        );
     }
 
     #[test]
@@ -1607,12 +1832,41 @@ mod tests {
     }
 
     #[test]
+    fn a_custom_action_runs_once_for_each_named_or_swept_leaf_it_handles() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let next = AtomicUsize::new(1);
+        let action = Action::custom(move |value, _| {
+            let n = next.fetch_add(1, Ordering::Relaxed);
+            Some(if value == "STAYS" {
+                value.to_owned()
+            } else {
+                format!("TOKEN{n}")
+            })
+        });
+        let mut message = er7::parse("MSH|^~\\&|A\rZXX|SEED~STAYS|note SEED|note STAYS").unwrap();
+        let report = redact(
+            Policy::accept_all().with("ZXX-1", action).unwrap(),
+            &mut message,
+        );
+        assert_eq!(
+            message.to_er7(),
+            "MSH|^~\\&|A\rZXX|TOKEN1~STAYS|TOKEN3|note STAYS"
+        );
+        assert_eq!(
+            report_rows(&report),
+            ["ZXX[1]-1[1].1.1 <custom>", "ZXX[1]-2[1].1.1 <custom>"]
+        );
+    }
+
+    #[test]
     fn a_custom_action_reports_instead_of_panicking() {
         // D24, spec §6.5: writing a policy holding a Custom rule to a file
         // does not panic — it writes the fixed placeholder.
         let policy = Policy::accept_all()
             .with("PID-5", Action::custom(|v, _k| Some(v.to_string())))
             .unwrap();
+        assert_eq!(policy.rules[0].action.apply("x", 0).as_deref(), Some("x"));
         let text = policy.to_string();
         assert!(text.contains("<custom>"), "{text}");
 
@@ -1666,17 +1920,32 @@ mod tests {
 
     #[test]
     fn leaf_action_that_writes_nothing_is_an_error_not_the_original_text() {
+        use std::sync::atomic::{AtomicBool, Ordering};
         // RCA-TEST-8. A custom action returning `None` used to leave the
         // leaf, and so possible PHI, in the message. It must fail closed,
         // name the position, and leave the message exactly as passed in.
         let mut message = er7::parse(SECRET).unwrap();
         let before = message.clone();
+        // A later call could succeed. The first failure must reach the caller.
+        let called = AtomicBool::new(false);
         let policy = Policy::accept_all()
             .with("NK1-2", Action::Clear)
             .unwrap()
-            .with("PID-5", Action::custom(|_, _| None))
+            .with(
+                "PID-5",
+                Action::custom(move |_, _| {
+                    if called.swap(true, Ordering::Relaxed) {
+                        Some("X".into())
+                    } else {
+                        None
+                    }
+                }),
+            )
             .unwrap();
-        let error = Redactor::new(policy).redact(&mut message).unwrap_err();
+        let error = Redactor::new(policy.clone())
+            .redact(&mut message)
+            .unwrap_err();
+        assert_eq!(policy.rules[1].action.apply("x", 0).as_deref(), Some("X"));
         assert_eq!(
             error,
             Error::NoOutput {
@@ -1790,13 +2059,8 @@ mod tests {
             .unwrap();
         let report = Redactor::new(policy).redact(&mut message).unwrap();
         assert_eq!(message.to_er7(), "MSH|^~\\&|A\rZXX||TOKEN|TOKEN");
-        let rows: Vec<String> = report
-            .changes
-            .iter()
-            .map(|change| format!("{} {}", change.path, change.action))
-            .collect();
         assert_eq!(
-            rows,
+            report_rows(&report),
             [
                 "ZXX[1]-1[1].1.1 replace TOKEN",
                 "ZXX[1]-1[1].1.1 clear",
@@ -2117,5 +2381,239 @@ mod tests {
         );
         assert!(report.is_empty());
         assert_eq!(message.to_er7(), text);
+    }
+
+    #[test]
+    fn reject_posture_and_sweep_redact_unnamed_nonstandard_segment_names() {
+        // C-2: a raw newline inside a note or stray mid-batch JSON lands in
+        // `segment.name`; a rejecting posture must redact it rather than
+        // letting plaintext PHI survive.
+        let text = "MSH|^~\\&|LAB\r\
+                    PID|1||9||SMITH^JOHN\r\
+                    John Smith SSN 444-33-2222\r\
+                    |leading-pipe\r\
+                    \"\"|null-name\r\
+                    ZLOCAL|kept-name";
+        let mut message = er7::parse(text).unwrap();
+        let policy = Policy::reject_all().with("ZLOCAL-1", Action::Keep).unwrap();
+        let report = Redactor::new(policy).redact(&mut message).unwrap();
+        let out = message.to_er7();
+        assert!(!out.contains("John Smith"), "{out}");
+        assert!(!out.contains("444-33-2222"), "{out}");
+        assert!(out.contains("\rREDACTED\r"), "{out}");
+        assert!(out.contains("\r|REDACTED\r"), "{out}");
+        assert!(out.contains("\r\"\"|REDACTED\r"), "{out}");
+        assert!(out.contains("\rZLOCAL|kept-name"), "{out}");
+        assert!(
+            shareable_paths(
+                report.changes.iter().map(|c| &c.path),
+                &er7::parse(text).unwrap()
+            )
+            .any(|p| p == "<segment-label-1>[1]"),
+            "{report:?}"
+        );
+
+        // Under an accepting default with known-value sweep, a spilled line
+        // mentioning a redacted name is also swept.
+        let mut spilled = er7::parse(
+            "MSH|^~\\&|LAB\rPID|1||9||SMITH^JOHN\rNTE|1||Called patient.\rJohn Smith confirmed",
+        )
+        .unwrap();
+        redact(Policy::patient_identifiers(), &mut spilled);
+        assert!(!spilled.to_er7().contains("Smith"), "{}", spilled.to_er7());
+
+        // Null, identity, NullUnrepresentable, and NoOutput on non-standard segment names.
+        let mut nulled = er7::parse("MSH|^~\\&|LAB\rZPHI|x").unwrap();
+        redact(
+            Policy::accept_all().posture(Posture::Reject(Action::Null)),
+            &mut nulled,
+        );
+        assert_eq!(nulled.to_er7(), "MSH|^~\\&|\"\"\r\"\"|\"\"");
+
+        let mut same = er7::parse("MSH|^~\\&|LAB\rZPHI|x").unwrap();
+        redact(
+            Policy::accept_all().posture(Posture::Reject(Action::Replace("ZPHI".into()))),
+            &mut same,
+        );
+        assert_eq!(same.to_er7(), "MSH|^~\\&|ZPHI\rZPHI|ZPHI");
+
+        let mut quoted = er7::parse("MSH\"^~\\&\"\rZPHI\"x").unwrap();
+        let err = Redactor::new(Policy::accept_all().posture(Posture::Reject(Action::Null)))
+            .redact(&mut quoted)
+            .unwrap_err();
+        assert_eq!(
+            err,
+            Error::NullUnrepresentable {
+                path: "<segment-label-1>[1]".into()
+            }
+        );
+
+        let mut failing = er7::parse("MSH|^~\\&\rZPHI|x").unwrap();
+        let err = Redactor::new(
+            Policy::accept_all().posture(Posture::Reject(Action::custom(|_, _| None))),
+        )
+        .redact(&mut failing)
+        .unwrap_err();
+        assert!(matches!(err, Error::NoOutput { ref path, .. } if path == "<segment-label-1>[1]"));
+    }
+
+    #[test]
+    fn sweep_does_not_leak_prefix_phi_when_first_or_last_matches_a_note() {
+        // H-1: under default Policy::patient_identifiers(), PID-7 `first 4`
+        // precedes NK1-2 `replace REDACTED`. Running `first 4` on NTE-3 would
+        // leave "MARY" verbatim.
+        let mut message = er7::parse(
+            "MSH|^~\\&|LAB\r\
+             PID|1||PATID1234||EVERYWOMAN^EVE||19610615\r\
+             NK1|1|MARY^JONES|SPO\r\
+             NTE|1||MARY called about DOB 19610615",
+        )
+        .unwrap();
+        redact(Policy::patient_identifiers(), &mut message);
+        let out = message.to_er7();
+        assert!(!out.contains("MARY"), "{out}");
+        assert!(!out.contains("19610615"), "{out}");
+        assert!(out.ends_with("NTE|1||REDACTED"), "{out}");
+    }
+
+    #[test]
+    fn sweep_indexes_punctuation_prefixed_phone_numbers_and_avoids_quadratic_rescan() {
+        // H-4: phone numbers starting with `(` are indexed by their first
+        // alphanumeric run rather than falling into `unindexed`.
+        let mut message = er7::parse(
+            "MSH|^~\\&|LAB\r\
+             PID|1||9||SMITH^JOHN||||||||(919)379-1212\r\
+             NTE|1||919 §919 call (919)379-1212 today",
+        )
+        .unwrap();
+        redact(Policy::patient_identifiers(), &mut message);
+        assert!(
+            !message.to_er7().contains("379-1212"),
+            "{}",
+            message.to_er7()
+        );
+
+        // Multi-word value against many repetitions of its first word stays fast
+        // and exercises `checked_sub` and multi-occurrence skipping.
+        let mut note = "919 ".repeat(500);
+        note.push_str("919-555-0100");
+        let mut repeated = er7::parse(&format!(
+            "MSH|^~\\&|LAB\rZXX|(919)379-1212|919-555-0100|{note}"
+        ))
+        .unwrap();
+        redact(
+            policy(&["ZXX-1 clear", "ZXX-2 replace HIDDEN"]),
+            &mut repeated,
+        );
+        assert!(
+            repeated.to_er7().ends_with("|HIDDEN"),
+            "{}",
+            repeated.to_er7()
+        );
+    }
+
+    #[test]
+    fn reject_null_leaves_empty_components_empty_and_redacts_nonfirst_header_field_2() {
+        // H-6: `reject null` skips empty leaves (D3), rather than writing `""`.
+        let mut message = er7::parse("MSH|^~\\&|LAB\rPID|1||||^JOHN").unwrap();
+        redact(
+            Policy::accept_all().posture(Posture::Reject(Action::Null)),
+            &mut message,
+        );
+        assert_eq!(message.to_er7(), "MSH|^~\\&|\"\"\rPID|\"\"||||^\"\"");
+
+        // M-9: only segment 0 declares message delimiters; a later BHS's field 2
+        // is ordinary data and must be redacted under reject_all.
+        let mut multi = er7::parse("MSH|^~\\&|LAB\rBHS|EVERYWOMAN_SECRET|X").unwrap();
+        redact(Policy::reject_all(), &mut multi);
+        assert_eq!(multi.to_er7(), "MSH|^~\\&|REDACTED\rBHS|REDACTED|REDACTED");
+
+        let debug = format!(
+            "{:?}",
+            Redactor::new(Policy::accept_all()).with_key(987_654)
+        );
+        assert!(!debug.contains("987654"), "{debug}");
+        assert!(debug.contains("<redacted>"), "{debug}");
+
+        // H-5: `Unrecognised::Apply(Action::Null)` must fail closed rather than
+        // normalising to `Unrecognised::Pass` and leaking raw payloads.
+        let null_unrecognised =
+            Policy::accept_all().on_unrecognised(Unrecognised::Apply(Action::Null));
+        let err = Redactor::new(null_unrecognised)
+            .unrecognised("PATIENT_SECRET_PAYLOAD")
+            .unwrap_err();
+        assert_eq!(
+            err,
+            Error::NoReplacement {
+                action: "null".to_string()
+            }
+        );
+
+        // M-10: expanded default policy covers PID-40, NK1 contact fields, IN2, and MRG.
+        let mut merge = er7::parse(
+            "MSH|^~\\&|ADT1|MCM|LABADT|MCM|20260815140000||ADT^A40|MSG9|P|2.7\r\
+             PID|1||CUR123^^^MCM^MR||CURRENT^PAT|||||||||||||||||||||||||||||||||||pat@example.test\r\
+             NK1|1|KIN^PAT||||||||||||||19700102||||||||||||||CONTACT^NAME|555-0100|10 OAK ST|||||999-00-1111\r\
+             IN2|EMP777|888-00-2222|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||MEM555||555-0199\r\
+             MRG|OLD123^^^MCM^MR|OLDALT|OLDACCT|OLDPID|OLDVIS|OLDALTVIS|PRIOR^PAT",
+        )
+        .unwrap();
+        redact(Policy::patient_identifiers(), &mut merge);
+        let wire = merge.to_er7();
+        for leaked in [
+            "pat@example.test",
+            "19700102",
+            "CONTACT",
+            "555-0100",
+            "10 OAK ST",
+            "999-00-1111",
+            "EMP777",
+            "888-00-2222",
+            "MEM555",
+            "555-0199",
+            "OLD123",
+            "OLDALT",
+            "OLDACCT",
+            "OLDPID",
+            "OLDVIS",
+            "OLDALTVIS",
+            "PRIOR",
+        ] {
+            assert!(!wire.contains(leaked), "leaked {leaked:?} in {wire}");
+        }
+        assert_eq!(merge.query("NK1-16").unwrap().as_deref(), Some("1970"));
+        assert_eq!(merge.query("MRG-7.1").unwrap().as_deref(), Some("REDACTED"));
+    }
+
+    #[test]
+    fn report_display_and_swept_segment_name_propagate_errors() {
+        struct AlwaysFail;
+        impl fmt::Write for AlwaysFail {
+            fn write_str(&mut self, _s: &str) -> fmt::Result {
+                Err(fmt::Error)
+            }
+        }
+        let mut msg = er7::parse("MSH|^~\\&|LAB\rPID|1||||SMITH").unwrap();
+        let report = redact(Policy::patient_identifiers(), &mut msg);
+        assert!(fmt::Write::write_fmt(&mut AlwaysFail, format_args!("{report}")).is_err());
+
+        let fail_on_second = std::sync::atomic::AtomicBool::new(false);
+        let policy = Policy::accept_all()
+            .with(
+                "PID-5",
+                Action::custom(move |_, _| {
+                    if fail_on_second.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                        None
+                    } else {
+                        Some("X".to_string())
+                    }
+                }),
+            )
+            .unwrap();
+        let mut leaked_seg = er7::parse("MSH|^~\\&|LAB\rPID|1||||SMITH\rZ-SMITH|1").unwrap();
+        assert!(matches!(
+            Redactor::new(policy).redact(&mut leaked_seg),
+            Err(Error::NoOutput { .. })
+        ));
     }
 }

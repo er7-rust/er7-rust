@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { crates } from '#lib/site.js';
+  import { crates, versions } from '#lib/site.js';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -79,6 +79,7 @@
   <h2 class="section-heading">Install</h2>
   <pre><code>{`cargo add serde-er7`}</code></pre>
   <div class="prose">
+    <p>This page documents <code>serde-er7</code> {versions['serde-er7']}.</p>
     <p>
       Plus whichever Serde format you actually use — <code>serde_json</code>, <code>serde_yaml</code
       >, a binary format. This crate never names one: it is format-agnostic on purpose, and JSON
@@ -266,7 +267,7 @@ println!("{}", message.to_er7());`}</code></pre>
       </tbody>
     </table>
   </div>
-  <pre><code>{`cargo run --example round_trip_via_json`}</code></pre>
+  <pre><code>{`cargo run -p serde-er7 --example round_trip_via_json`}</code></pre>
 </section>
 
 <section class="section" id="not">

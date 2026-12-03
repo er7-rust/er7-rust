@@ -67,6 +67,13 @@ impl DerefMut for Separators {
     }
 }
 
+impl fmt::Display for Separators {
+    /// The delimiter set as ER7 (`MSH-1` + `MSH-2`); see [`er7::Separators`].
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, f)
+    }
+}
+
 impl Serialize for Separators {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -122,21 +129,21 @@ impl<'de> Visitor<'de> for SeparatorsVisitor {
         let mut subcomponent = None;
         let mut truncation: Option<Option<char>> = None;
 
-        while let Some(key) = map.next_key::<String>()? {
-            match key.as_str() {
-                "field" => set_once(&mut field, &mut map, "field")?,
-                "component" => set_once(&mut component, &mut map, "component")?,
-                "repetition" => set_once(&mut repetition, &mut map, "repetition")?,
-                "escape" => set_once(&mut escape, &mut map, "escape")?,
-                "subcomponent" => set_once(&mut subcomponent, &mut map, "subcomponent")?,
-                "truncation" => {
+        while let Some(key) = map.next_key_seed(crate::FieldKeySeed {
+            fields: FIELDS,
+            strict: self.strict,
+        })? {
+            match key {
+                Some(0) => set_once(&mut field, &mut map, "field")?,
+                Some(1) => set_once(&mut component, &mut map, "component")?,
+                Some(2) => set_once(&mut repetition, &mut map, "repetition")?,
+                Some(3) => set_once(&mut escape, &mut map, "escape")?,
+                Some(4) => set_once(&mut subcomponent, &mut map, "subcomponent")?,
+                Some(5) => {
                     if truncation.is_some() {
                         return Err(de::Error::duplicate_field("truncation"));
                     }
                     truncation = Some(map.next_value()?);
-                }
-                _ if self.strict => {
-                    return Err(de::Error::unknown_field(&key, FIELDS));
                 }
                 _ => {
                     let _ = map.next_value::<de::IgnoredAny>()?;
@@ -155,14 +162,14 @@ impl<'de> Visitor<'de> for SeparatorsVisitor {
         // RCA-IN-3: absent only (key missing; a present value is used as given).
         let truncation = truncation.unwrap_or(None);
 
-        Ok(Separators(er7::Separators {
+        build_separators(er7::Separators {
             field,
             component,
             repetition,
             escape,
             subcomponent,
             truncation,
-        }))
+        })
     }
 
     /// The positional form: all six fields in serialization order. Unlike
@@ -182,16 +189,26 @@ impl<'de> Visitor<'de> for SeparatorsVisitor {
         let Some(truncation) = seq.next_element()? else {
             return Err(de::Error::invalid_length(5, &self));
         };
+        if seq.next_element::<de::IgnoredAny>()?.is_some() {
+            return Err(de::Error::invalid_length(FIELDS.len() + 1, &self));
+        }
         let [field, component, repetition, escape, subcomponent] = delimiters;
-        Ok(Separators(er7::Separators {
+        build_separators(er7::Separators {
             field,
             component,
             repetition,
             escape,
             subcomponent,
             truncation,
-        }))
+        })
     }
+}
+
+/// Validate delimiters (`er7` R2) before wrapping them so neither map nor
+/// positional input can construct an unusable delimiter set.
+fn build_separators<E: de::Error>(separators: er7::Separators) -> Result<Separators, E> {
+    separators.validate().map_err(de::Error::custom)?;
+    Ok(Separators(separators))
 }
 
 /// Read one `char` field from the map, rejecting a second occurrence of the

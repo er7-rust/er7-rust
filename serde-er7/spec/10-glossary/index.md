@@ -33,9 +33,9 @@ see the `er7` spec's own glossary (its spec §19).
 
 **Owning vs. borrowing wrapper**
 : An owning wrapper holds its `er7` value by value (`pub er7::Component`);
-  a borrowing wrapper would hold a reference (`&'a er7::Component`). This
-  crate uses only owning wrappers, at the cost of a clone when serializing
-  nested children. See [§6.4](../06-ergonomics/index.md).
+  a borrowing wrapper would hold a reference (`&'a er7::Component`). The
+  public API exposes owning wrappers while internal serialization borrows the
+  tree without cloning. See [§6.4](../06-ergonomics/index.md).
 
 **S-numbered rule**
 : A normative rule in this specification, numbered `S1`, `S2`, ... to

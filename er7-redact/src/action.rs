@@ -132,6 +132,8 @@ impl Action {
     /// closed with [`Error::NoOutput`] rather than
     /// leave the leaf's text in the message. Use [`Action::Keep`] to leave
     /// a position alone on purpose.
+    /// Each rule calls `f` once per leaf it acts on. If the known-value
+    /// sweep finds a match elsewhere, it calls `f` with that leaf's text.
     ///
     /// Example:
     ///
@@ -513,6 +515,14 @@ mod tests {
         let upper = CustomAction::new(|v: &str, _k| Some(v.to_uppercase()));
         let also_upper = CustomAction::new(|v: &str, _k| Some(v.to_uppercase()));
         assert_ne!(upper, also_upper, "different closures, even identical ones");
+        assert_eq!(
+            Action::Custom(upper.clone()).apply("a", 0).as_deref(),
+            Some("A")
+        );
+        assert_eq!(
+            Action::Custom(also_upper).apply("a", 0).as_deref(),
+            Some("A")
+        );
 
         let cloned = upper.clone();
         assert_eq!(upper, cloned, "a clone is the same Arc");
@@ -523,8 +533,11 @@ mod tests {
         // D24, spec §6.5: `Custom` is the one action Display does not
         // round-trip through parse, on purpose.
         let action = Action::custom(|v: &str, _k| Some(v.to_string()));
+        assert_eq!(action.apply("ok", 0).as_deref(), Some("ok"));
         assert_eq!(action.to_string(), "<custom>");
         assert!(Action::parse("<custom>").is_err());
         assert!(format!("{action:?}").contains("CustomAction"));
+        assert!(Action::parse("last nope").is_err());
+        assert_eq!(Action::Replace(String::new()).to_string(), "clear");
     }
 }

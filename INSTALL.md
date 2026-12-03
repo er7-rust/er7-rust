@@ -114,7 +114,9 @@ The four checks that define "done" for any change:
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --check
-cargo rustdoc -p er7 --lib -- -W missing-docs
+for c in er7 er7-redact serde-er7; do
+    cargo rustdoc --lib -p "$c" -- -D warnings -D missing-docs
+done
 ```
 
 Mirrors of the repository are on

@@ -98,9 +98,9 @@ returning `Option`, plus a `_mut` variant:
 | `Component` | `subcomponent(n)` | |
 
 **`Segment::first_value` [R26]** goes one step further than `component`: it
-also takes the first subcomponent, decodes it, and treats an empty result
-as absent — the same three things `Message::query` does, scoped to a
-segment already in hand rather than searched for by path. It exists
+also takes the first subcomponent and decodes it, reading header fields 1
+and 2 literally as in [§8.2](../08-paths-and-queries/index.md). It treats
+an empty result as absent. This lookup is scoped to a segment already in hand. It exists
 because a caller iterating a message's own segments (reading `OBX-2` while
 walking every `OBX`, say) would otherwise re-derive this exact four-call
 chain itself; two independent callers writing the identical helper is the
@@ -164,6 +164,33 @@ that are not text yet, rather than a string, still goes through the same
 `Vec` fields above. `examples/build_a_message.rs` works a full ACK both
 ways side by side. Two tools cover every case seen so far; a third would
 only be a worse way to spell one of them.
+
+## 5.6 Structural validation
+
+Because every tree field is `pub`, code that constructs a `Message` by hand
+or deserializes one from an untrusted source (such as JSON or binary via
+`serde-er7`) can create trees that `er7::parse` never produces — for
+example, a `Subcomponent::raw` containing `\r` or `|`, a segment name
+holding a field separator, or an `MSH-1`/`MSH-2` out of sync with
+`message.separators`.
+
+`Message::validate(&self) -> Result<(), ValidationError>` is an opt-in
+structural check (not clinical or dictionary validation — R24 still holds)
+that verifies:
+
+- `separators.validate()` succeeds;
+- the message has at least one segment and the first segment is a header
+  (`MSH`, `FHS`, or `BHS`) whose field 1 matches `separators.field` and
+  whose non-empty field 2 is a prefix of `separators.encoding_characters()`;
+- every segment name is non-empty and contains no `\r`, `\n`, or field
+  separator, and any later header segment with fields keeps
+  `separators.field` in field 1;
+- no non-delimiter `Subcomponent::raw` contains `\r`, `\n`, or an unescaped
+  structural delimiter (`field`, `component`, `repetition`, or `subcomponent`).
+
+`ValidationError` is a separate error type from `Error` so the four
+parse/path variants in [§11](../11-error-handling/index.md) (R23) stay
+unchanged.
 
 ---
 

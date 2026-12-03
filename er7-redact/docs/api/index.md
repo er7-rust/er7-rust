@@ -137,6 +137,11 @@ pub enum Action {
 A `Change` deliberately carries **no values** — not the old text, not the
 new ([spec §8.2](../../spec/08-report/index.md)).
 
+Use `shareable_path(&path, &message)` to format one path for a log or
+ticket. For a whole report, `shareable_paths(report.changes.iter().map(|c| &c.path), &message)`
+yields one string per path in report order. Both functions number
+nonstandard segment IDs by their first appearance in the message.
+
 ## `pseudonym`
 
 ```rust

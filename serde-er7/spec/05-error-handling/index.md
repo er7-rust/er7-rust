@@ -75,7 +75,11 @@ No implementation in this crate panics on malformed *input* of either kind.
 A logic error in this crate's own code (an index out of bounds while
 converting `Vec<Segment>` — none currently exist) would still be a bug, but
 handling a caller's malformed data is always a `Result`, never an
-`unwrap`/`expect`/`panic!`. `#![warn(missing_docs)]` and `clippy`'s default
-lints, both required by the checks in
+`unwrap`/`expect`/`panic!`. Sequence visitors cap initial preallocation from
+untrusted `SeqAccess::size_hint()` values (4 KiB, matching Serde's own `Vec`
+deserializer) so crafted binary length prefixes cannot panic or exhaust memory.
+`Separators` validates its delimiter set via `er7::Separators::validate` and
+reports invalid sets through `D::Error`. `#![deny(missing_docs)]` and
+`clippy`'s pedantic lints, both required by the checks in
 [the index](../index.md#required-checks), are the mechanical backstop for
 this.

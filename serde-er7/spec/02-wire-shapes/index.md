@@ -12,7 +12,7 @@ change (see [§8](../08-versioning-and-compatibility/index.md), rule S10).
 |------|-------|---------|
 | `Message` | object, fields `"separators"`, `"segments"` | `{"separators": {...}, "segments": [...]}` |
 | `Segment` | object, fields `"name"`, `"fields"` | `{"name": "PID", "fields": [...]}` |
-| `Field` | array of `Repetition` | `[["555-1111"], ["555-2222"]]` |
+| `Field` | array of `Repetition` | `[[["555-1111"]], [["555-2222"]]]` |
 | `Repetition` | array of `Component` | `[["SMITH"], ["JOHN"]]` |
 | `Component` | array of subcomponent strings | `["ACME", "1.2.3", "ISO"]` |
 | `Subcomponent` | a bare string, `raw` | `"SMITH"` |
@@ -58,6 +58,9 @@ change (see [§8](../08-versioning-and-compatibility/index.md), rule S10).
 
 ## 2.3 Deserializing: what is required and what is optional
 
+- A subcomponent accepts borrowed or owned string data. When the
+  deserializer hands over an owned string, the leaf reuses its buffer
+  for `raw`. Borrowed text is copied into the leaf.
 - `Message` requires both `"separators"` and `"segments"`; missing either
   is a `missing_field` error (S9).
 - `Segment` requires both `"name"` and `"fields"`.
@@ -91,7 +94,7 @@ change (see [§8](../08-versioning-and-compatibility/index.md), rule S10).
 
 `#[derive(Serialize, Deserialize)]` on newtype wrappers around `er7`'s own
 struct fields would produce a different, more verbose shape: `Field` would
-serialize as `{"repetitions": [...]}}`, `Component` as
+serialize as `{"repetitions": [...]}`, `Component` as
 `{"subcomponents": [...]}`, and so on, one extra object layer at every
 level. That shape is not wrong, but it reads far worse in JSON than the
 bare-array form in §2.1, and it is why every implementation in this crate

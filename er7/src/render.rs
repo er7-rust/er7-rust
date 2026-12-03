@@ -118,17 +118,20 @@ impl Message {
     /// ```
     #[must_use]
     pub fn to_er7_with(&self, options: RenderOptions) -> String {
-        let mut out = String::new();
+        render_to_string(|out| self.write_er7(out, options))
+    }
+
+    fn write_er7(&self, out: &mut impl fmt::Write, options: RenderOptions) -> fmt::Result {
         for (index, segment) in self.segments.iter().enumerate() {
             if index > 0 {
-                out.push_str(options.terminator.as_str());
+                out.write_str(options.terminator.as_str())?;
             }
-            write_segment(&mut out, segment, &self.separators, Mode::Er7);
+            write_segment(out, segment, &self.separators, Mode::Er7)?;
         }
         if options.trailing_terminator && !self.segments.is_empty() {
-            out.push_str(options.terminator.as_str());
+            out.write_str(options.terminator.as_str())?;
         }
-        out
+        Ok(())
     }
 }
 
@@ -145,8 +148,14 @@ impl fmt::Display for Message {
     /// # }
     /// ```
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.to_er7())
+        self.write_er7(f, RenderOptions::default())
     }
+}
+
+fn render_to_string(write: impl FnOnce(&mut String) -> fmt::Result) -> String {
+    let mut out = String::new();
+    write(&mut out).expect("writing to a String is infallible");
+    out
 }
 
 /// Generate the `to_er7` / `to_text` pair for one level of the tree.
@@ -172,9 +181,7 @@ macro_rules! writers {
             /// # }
             /// ```
             pub fn to_er7(&self, separators: &Separators) -> String {
-                let mut out = String::new();
-                $write(&mut out, self, separators, Mode::Er7);
-                out
+                render_to_string(|out| $write(out, self, separators, Mode::Er7))
             }
 
             #[doc = concat!("Write this ", $what, " with its leaf text escape-decoded.")]
@@ -200,9 +207,7 @@ macro_rules! writers {
             /// # }
             /// ```
             pub fn to_text(&self, separators: &Separators) -> String {
-                let mut out = String::new();
-                $write(&mut out, self, separators, Mode::Text);
-                out
+                render_to_string(|out| $write(out, self, separators, Mode::Text))
             }
         }
     };
@@ -214,80 +219,98 @@ writers!(Repetition, write_repetition, "repetition");
 writers!(Component, write_component, "component");
 writers!(Subcomponent, write_subcomponent, "subcomponent");
 
-fn write_segment(out: &mut String, segment: &Segment, separators: &Separators, mode: Mode) {
-    out.push_str(&segment.name);
+fn write_segment(
+    out: &mut impl fmt::Write,
+    segment: &Segment,
+    separators: &Separators,
+    mode: Mode,
+) -> fmt::Result {
+    out.write_str(&segment.name)?;
+    let mut fields = segment.fields.iter();
     if is_header_name(&segment.name) {
         // Fields 1 and 2 of a header are the field separator and the
         // encoding characters. They are the delimiters, not values encoded
         // with them, so they are written literally and no separator is
         // inserted before field 1 — the separator *is* field 1.
-        for field in segment.fields.iter().take(2) {
-            write_field(out, field, separators, Mode::Er7);
+        for field in fields.by_ref().take(2) {
+            write_field(out, field, separators, Mode::Er7)?;
         }
-        for field in segment.fields.iter().skip(2) {
-            out.push(separators.field);
-            write_field(out, field, separators, mode);
-        }
-        return;
     }
-    for field in &segment.fields {
-        out.push(separators.field);
-        write_field(out, field, separators, mode);
+    for field in fields {
+        out.write_char(separators.field)?;
+        write_field(out, field, separators, mode)?;
     }
+    Ok(())
 }
 
-fn write_field(out: &mut String, field: &Field, separators: &Separators, mode: Mode) {
+fn write_field(
+    out: &mut impl fmt::Write,
+    field: &Field,
+    separators: &Separators,
+    mode: Mode,
+) -> fmt::Result {
     join(
         out,
         &field.repetitions,
         separators.repetition,
         |out, item| write_repetition(out, item, separators, mode),
-    );
+    )
 }
 
 fn write_repetition(
-    out: &mut String,
+    out: &mut impl fmt::Write,
     repetition: &Repetition,
     separators: &Separators,
     mode: Mode,
-) {
+) -> fmt::Result {
     join(
         out,
         &repetition.components,
         separators.component,
         |out, item| write_component(out, item, separators, mode),
-    );
+    )
 }
 
-fn write_component(out: &mut String, component: &Component, separators: &Separators, mode: Mode) {
+fn write_component(
+    out: &mut impl fmt::Write,
+    component: &Component,
+    separators: &Separators,
+    mode: Mode,
+) -> fmt::Result {
     join(
         out,
         &component.subcomponents,
         separators.subcomponent,
         |out, item| write_subcomponent(out, item, separators, mode),
-    );
+    )
 }
 
 fn write_subcomponent(
-    out: &mut String,
+    out: &mut impl fmt::Write,
     subcomponent: &Subcomponent,
     separators: &Separators,
     mode: Mode,
-) {
+) -> fmt::Result {
     match mode {
-        Mode::Er7 => out.push_str(&subcomponent.raw),
-        Mode::Text => out.push_str(&subcomponent.value(separators)),
+        Mode::Er7 => out.write_str(&subcomponent.raw),
+        Mode::Text => out.write_str(&subcomponent.value(separators)),
     }
 }
 
 /// Write `items` with `separator` between them.
-fn join<T>(out: &mut String, items: &[T], separator: char, mut write: impl FnMut(&mut String, &T)) {
+fn join<W: fmt::Write, T>(
+    out: &mut W,
+    items: &[T],
+    separator: char,
+    mut write: impl FnMut(&mut W, &T) -> fmt::Result,
+) -> fmt::Result {
     for (index, item) in items.iter().enumerate() {
         if index > 0 {
-            out.push(separator);
+            out.write_char(separator)?;
         }
-        write(out, item);
+        write(out, item)?;
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -354,5 +377,33 @@ mod tests {
         // position of a value is what gives it meaning.
         let text = "MSH|^~\\&|LAB\rPID|A~~B|^^C|||D";
         assert_eq!(parse(text).unwrap().to_er7(), text);
+    }
+
+    #[test]
+    fn write_propagates_formatter_errors_at_every_step() {
+        use std::fmt::Write as _;
+
+        struct FailAfter(usize);
+        impl fmt::Write for FailAfter {
+            fn write_str(&mut self, _s: &str) -> fmt::Result {
+                if self.0 == 0 {
+                    return Err(fmt::Error);
+                }
+                self.0 -= 1;
+                Ok(())
+            }
+        }
+
+        let message = parse("MSH|^~\\&|LAB\rPID|A~B^C&D").unwrap();
+        let options = RenderOptions {
+            terminator: Terminator::Cr,
+            trailing_terminator: true,
+        };
+        for limit in 0..48 {
+            let mut writer = FailAfter(limit);
+            let _ = message.write_er7(&mut writer, options);
+        }
+        let mut writer = FailAfter(0);
+        assert!(write!(writer, "{message}").is_err());
     }
 }

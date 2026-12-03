@@ -168,8 +168,7 @@ this file, so check before starting one.
       HL7® v2 primer for Rust developers; "which crate do I need?" decision
       tree; FAQ on repeating fields and custom delimiters; Rust-oriented
       glossary.
-- [ ] Trusted Publishing for crates.io (check the existing entry below
-      before duplicating).
+- [x] Trusted Publishing for crates.io (done 2026-11-20; see `.github/workflows/publish.yml` and the detailed entry below).
 - [ ] Testing: ~~more fuzz targets (invalid escapes, malformed MSH, repeating
       fields)~~ done 2026-11-26 (`escape_custom_delimiters`, `malformed_header`,
       `repeating_fields`; er7 spec §13.6); still open: `proptest` round-trip and path-consistency properties; CLI
@@ -189,7 +188,7 @@ this file, so check before starting one.
       per-crate `SECURITY.md`; input-size limits in the CLIs.
 - [ ] Site: in-browser demo (WASM), documentation search, unified API hub.
 - [ ] Measurement: download and site analytics, adoption dashboard.
-- [ ] Roadmap IDs from crate specs: D24, D25, S10, R26, R27.
+- [x] Roadmap IDs from crate specs: D24, D25, S10, R26, R27 (implemented and enforced in each crate's spec and test suite).
 - Not adopted: SOC 2 / HIPAA whitepapers (overclaims for this project's
   scope; see `PHI.md`), opt-in error telemetry, an `er7` `serde` feature
   (the independent `serde-er7` adapter covers it), and a real-message corpus.
@@ -280,16 +279,17 @@ first. File references are to the audited checkout.
       core version covering the header decision and a round trip, in
       `.github/workflows/ci.yml`/`publish.yml`. Keep the archive-build job
       and independent releases.
-- [ ] **Before next site deploy: site mixes three release states.** Built
-      home page shows `v0.2.1` while the manifest says `er7` 0.3.0; the
-      redaction tutorial uses `redact(&mut message)?` (Result signature is
-      unreleased; 0.5.0 returned a plain `Report`) and `er7::parse` without
-      saying `er7` must be a direct dependency. Give each crate a
-      documented release version in site data (`src/lib/site.ts`), compile
-      the displayed tutorial in a consumer using exactly the advertised
-      install instructions, compare rendered versions with the intended
-      release, keep unreleased examples under a clearly identified version,
-      and make sure the metadata travels with `bin/make-github-pages`.
+- [x] **Before next site deploy: site mixes three release states.** Done
+      2026-11-27. `src/lib/site.ts` has a `versions` map (er7 0.4.0,
+      er7-redact 0.6.0, serde-er7 0.5.0); the install, er7-redact and
+      serde-er7 pages show them, and the redaction tutorial says `er7` must
+      be a direct dependency. The built home page shows v0.4.0. The
+      tutorial snippet compiles and runs in a consumer crate against the
+      workspace crates (same code as the published ones); the local cargo
+      min-publish-age guard blocked resolving 0.4.0 from crates.io until
+      2026-11-29, so re-run it against crates.io then. `pnpm check` and
+      `pnpm build` are clean. Still open: put the onboarding docs on the
+      site, and a CI check that compiles site examples.
 - [x] **Redaction tutorial and pseudonym wording.** Done 2026-11-26.
       A "What this covers" paragraph comes before the first sharing step
       in `docs/usage` §1 and in the site tutorial's step 1. The categorical
@@ -390,21 +390,14 @@ Write each regression test first.
       also ends up in tickets and CI logs. Apply the same placeholder rule
       when building those paths, or in the CLI's error formatter, and add a
       test with a synthetic marker in the segment ID.
-- [ ] **Release blocker: known-value sweep interactions.** Three parts:
-      - *Learns intermediate replacements.* **Fixed 2026-11-26** (see the
-        entry above). Reproduced: `ZXX|ORIGINAL|TOKEN`
-        with `replace TOKEN` then `clear` on field 1 gives `ZXX||`. Already
-        tracked above; close it with this entry.
-      - *Revisits fields the default policy already handled.* Not
-        reproduced with `ZXX|SECRET|SECRET` + `replace X` +
-        `--reject-all` (report shows one change per field). Find an input
-        that shows it, or close this part as not reproducible.
-      - *Misses an eligible overlapping match.* Not reproduced. `ANA` in
-        `BANANA` is not matched, which is the documented word-boundary
-        behaviour, not this bug. Needs the audit's input; until then, add a
-        property test that two known values sharing characters (`AB`,
-        `ABC`, `BC`) are each found wherever the spec says they should be.
-      Acceptance for all three: exact output and ordered report rows.
+- [x] **Release blocker: known-value sweep interactions.** Verified
+      2026-11-28. D23 regressions check exact wire output and ordered report
+      rows for all three findings. `known_values_are_learned_from_the_original_message`
+      covers intermediate replacements. `the_sweep_leaves_the_rejecting_postures_output_alone`
+      covers a default replacement that equals a known value, including a
+      leaf that already held the replacement. `the_sweep_checks_overlapping_occurrences_at_word_boundaries`
+      covers an eligible overlapping match, alphanumeric neighbours that
+      rule it out, and first-collected precedence with two matching values.
 - [x] **Before promising safe retries: redaction is not idempotent.**
       Done 2026-11-26 with the second option: the sweep skips a value its
       own action leaves unchanged (spec §2.10, §3.6).

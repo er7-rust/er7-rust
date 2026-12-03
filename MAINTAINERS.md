@@ -43,7 +43,7 @@ down is an inventory nobody can hand over.
 | The crates.io Trusted Publisher identity `er7-rust/er7-rust`, workflow `publish.yml`, environment `release` | `er7`, `er7-redact`, `serde-er7` | GitHub Actions receives a short-lived crates.io credential only after the protected environment is approved | The crates.io owner list and GitHub organisation are the recovery surfaces; both terminate at the maintainer's accounts. |
 | An SSH key | Pushes to GitHub, and to the GitLab and Codeberg mirrors, which `origin` fans out to on one `git push` | The maintainer, on his own hardware | None; the key is not escrowed. A successor would use their own. |
 | The same SSH key, via `make github-pages` (`make publish`) | <https://er7-rust.github.io> — pushed by `git subtree push` into the `er7-rust.github.io` repository (the `github-pages` remote), whose own workflow builds and deploys it | The maintainer | As above. Deliberately *not* a CI credential: a workflow doing this would need a token able to write another repository's workflow file, and GitHub refuses that. |
-| A separate, dedicated code-signing SSH key (`SHA256:Ah1MPQNTLGuOy0JwLcU7LbnhSa7cRVqMaDggXwllRXc`) | Signs every commit and tag made from 2026-08-27 onward | The maintainer, passphrase-protected — deliberately not the same key as push authentication above, so a compromise of one does not silently compromise the other | None; not escrowed. A successor generates their own and this table, `git config user.signingkey`, and the `allowed_signers` file all change together. |
+| A separate, dedicated code-signing SSH key (`SHA256:Ah1MPQNTLGuOy0JwLcU7LbnhSa7cRVqMaDggXwllRXc`) | Signs every commit and tag made from 2026-08-27 onward | The maintainer, passphrase-protected — deliberately not the same key as push authentication above, so a compromise of one does not silently compromise the other | None; not escrowed. A successor generates their own and this table, `git config user.signingkey`, and the [`allowed_signers`](allowed_signers) file all change together. |
 
 **The honest reading of that table:** every publishing identity terminates
 at one person's GitHub account or one person's hardware. There is no
@@ -84,15 +84,17 @@ an `ssh-agent` on the maintainer's machine — the first signing attempt
 after generating it failed for exactly that reason
 (`error: Enter passphrase for ...`), which is the honest, checkable state
 rather than an assumed one. Before it can sign anything, the maintainer
-runs `ssh-add ~/.ssh/id.d/jph-code-signing=*=ssh-ed25519-with-passphrase`
+runs `ssh-add ~/.ssh/<code-signing-key>` (the passphrase-protected ed25519
+signing key whose SHA-256 fingerprint is listed in the table above)
 once per session (or configures the agent to retain it, e.g. via macOS
 Keychain with `ssh-add --apple-use-keychain`) and enters the passphrase
 himself; no automation holds that passphrase, and none should.
 
-Once unlocked, signing verifies locally against an `allowed_signers` file
-naming this key — `git log --show-signature` and `git tag -v` both report
-a good signature when tested on a scratch branch before this key touched
-real history.
+Once unlocked, signing verifies locally against the committed
+[`allowed_signers`](allowed_signers) file naming this key —
+`git -c gpg.ssh.allowedSignersFile=allowed_signers log --show-signature`
+and `git -c gpg.ssh.allowedSignersFile=allowed_signers tag -v <tag>` verify
+signed history offline without depending on GitHub's badge.
 
 **GitHub's "Verified" badge is live, as of commit `258f778`, 2026-08-27.**
 The maintainer registered the key's public half at

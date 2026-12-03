@@ -167,17 +167,17 @@ shorthand for `Action::Custom(CustomAction::new(f))`.
 **Same signature as [`Action::apply`](#32-actions-read-and-write-decoded-values),
 because it runs through the same call.** The closure receives the leaf's
 *decoded* text and the redactor's pseudonym key, and returns the
-replacement the same way every other action does: `Some(text)` to write
-`text`, `None` to leave the leaf as it is. Everything [§3.2](#32-actions-read-and-write-decoded-values)
+replacement as `Some(text)`. Returning the current text preserves the leaf.
+Returning `None` for a leaf carrying text fails the redaction with
+`Error::NoOutput`. Everything [§3.2](#32-actions-read-and-write-decoded-values)
 says about decoded text and [D11](#35-replacement-text-cannot-corrupt-the-message-d11)'s
 encoding-on-the-way-in applies unchanged — a custom action cannot break
 the message any more than a built-in one can.
 
-**It may run more than once per leaf.** With the known-value sweep on, a
-named leaf's action is also asked whether it would change the value
-before that value is collected ([§2.10](../02-redaction-model/index.md)).
-So a custom action should be a pure function of its two arguments, which a
-pseudonym-like action already is.
+Each rule invokes its callback once per leaf it acts on. The result
+determines both the edit and whether the original value qualifies for
+collection. Each matching unnamed leaf receives its own call with its
+own decoded text during the [sweep](../02-redaction-model/index.md#210-known-values-wherever-they-appear-d23).
 
 **`Action` keeps its ordinary `Debug`, `Clone`, `PartialEq`, and `Eq`.**
 None of the four is meaningful for a bare closure, so `CustomAction`

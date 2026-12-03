@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { links, version } from '#lib/site.js';
+  import { links, version, versions } from '#lib/site.js';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -76,6 +76,14 @@ er7-redact -r "NTE-3 clear" m.er7      # or one rule, inline`}</code></pre>
   <pre><code>{`cargo add er7           # parse, query, edit, write. Zero dependencies.
 cargo add er7-redact    # redaction. One dependency: er7.
 cargo add serde-er7     # Serde support. Two: serde and er7.`}</code></pre>
+  <div class="prose">
+    <p>
+      Current releases: <code>er7</code> {versions.er7}, <code>er7-redact</code>
+      {versions['er7-redact']}, <code>serde-er7</code> {versions['serde-er7']}. The last two
+      require <code>er7</code> 0.4, and code that calls <code>er7::parse</code> needs
+      <code>er7</code> as a direct dependency.
+    </p>
+  </div>
   <pre><code>{`let message = er7::parse(text)?;
 
 assert_eq!(message.query("PID-5.1")?.as_deref(), Some("EVERYWOMAN"));
@@ -111,7 +119,9 @@ cargo test --workspace`}</code></pre>
   <pre><code>{`cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --check
-cargo rustdoc -p er7 --lib -- -W missing-docs`}</code></pre>
+for c in er7 er7-redact serde-er7; do
+    cargo rustdoc -p "$c" --lib -- -D warnings -D missing-docs
+done`}</code></pre>
   <div class="prose">
     <p>
       Mirrors of the repository are on <a href="https://gitlab.com/er7-rust">GitLab</a> and

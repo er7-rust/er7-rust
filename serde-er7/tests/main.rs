@@ -18,6 +18,39 @@ fn sample(text: &str) -> &str {
     text.trim_end_matches(['\r', '\n'])
 }
 
+#[test]
+fn message_display_writes_incrementally_and_propagates_errors() {
+    use std::fmt::{self, Write};
+
+    struct LimitedWriter {
+        output: String,
+        limit: usize,
+    }
+
+    impl Write for LimitedWriter {
+        fn write_str(&mut self, text: &str) -> fmt::Result {
+            if self.output.len() + text.len() > self.limit {
+                return Err(fmt::Error);
+            }
+            self.output.push_str(text);
+            Ok(())
+        }
+    }
+
+    let header = "MSH#*!?@#LAB";
+    let wire = format!("{header}\rZXX#A!!B#名*?F?@C");
+    let message = Message::parse(&wire).unwrap();
+    for display in [&message as &dyn fmt::Display, &message.0] {
+        assert_eq!(display.to_string(), wire);
+        let mut sink = LimitedWriter {
+            output: String::new(),
+            limit: header.len(),
+        };
+        assert!(write!(sink, "{display}").is_err());
+        assert_eq!(sink.output, header);
+    }
+}
+
 const ORU: &str = include_str!("../../er7/samples/oru_r01.er7");
 const ADT: &str = include_str!("../../er7/samples/adt_a08.er7");
 const BATCH: &str = include_str!("../../er7/samples/batch.er7");
@@ -496,4 +529,131 @@ fn every_spec_section_is_indexed_and_present() {
     on_disk.sort();
 
     assert_eq!(linked, on_disk, "spec/index.md and spec/ disagree");
+}
+
+#[test]
+fn crafted_binary_length_prefixes_fail_without_panicking_or_oom() {
+    for count in [u64::MAX, 1_000_000_000] {
+        let bytes = count.to_le_bytes();
+        assert!(bincode::deserialize::<serde_er7::Component>(&bytes).is_err());
+        assert!(bincode::deserialize::<serde_er7::Repetition>(&bytes).is_err());
+        assert!(bincode::deserialize::<serde_er7::Field>(&bytes).is_err());
+    }
+}
+
+#[test]
+fn invalid_separators_are_rejected_on_deserialize() {
+    let duplicate =
+        r#"{"field":"|","component":"|","repetition":"~","escape":"\\","subcomponent":"&"}"#;
+    assert!(serde_json::from_str::<serde_er7::Separators>(duplicate).is_err());
+    assert!(serde_json::from_str::<serde_er7::Strict<serde_er7::Separators>>(duplicate).is_err());
+
+    let line_ending =
+        r#"{"field":"\r","component":"^","repetition":"~","escape":"\\","subcomponent":"&"}"#;
+    assert!(serde_json::from_str::<serde_er7::Separators>(line_ending).is_err());
+
+    let positional = bincode::serialize(&('|', '|', '~', '\\', '&', Option::<char>::None))
+        .expect("serializes tuple");
+    assert!(bincode::deserialize::<serde_er7::Separators>(&positional).is_err());
+
+    // Trailing positional sequence elements are rejected in Message, Segment, and Separators.
+    assert!(
+        serde_json::from_str::<serde_er7::Separators>(r#"["|","^","~","\\","&",null,"extra"]"#)
+            .is_err()
+    );
+    assert!(serde_json::from_str::<serde_er7::Segment>(r#"["PID",[],"extra"]"#).is_err());
+    assert!(
+        serde_json::from_str::<serde_er7::Message>(r#"[["|","^","~","\\","&",null],[],"extra"]"#)
+            .is_err()
+    );
+}
+
+#[test]
+fn validate_catches_structural_injection_in_deserialized_messages() {
+    let injected = r#"{
+        "separators": {"field":"|","component":"^","repetition":"~","escape":"\\","subcomponent":"&"},
+        "segments": [
+            {"name":"MSH","fields":[[[["|"]]],[[["^~\\&"]]]]},
+            {"name":"PID","fields":[[[["1\rOBX|1|NM|FAKE||999"]]]]}
+        ]
+    }"#;
+    let message: serde_er7::Message = serde_json::from_str(injected).unwrap();
+    assert!(message.validate().is_err());
+
+    let clean = serde_er7::Message::parse("MSH|^~\\&|LAB\rPID|1").unwrap();
+    let json = serde_json::to_string(&clean).unwrap();
+    let round_tripped: serde_er7::Message = serde_json::from_str(&json).unwrap();
+    assert!(round_tripped.validate().is_ok());
+}
+
+#[test]
+fn serialization_and_deserialization_propagate_writer_and_field_errors() {
+    use std::io;
+
+    struct FailAfterBytes(usize);
+    impl io::Write for FailAfterBytes {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            if self.0 == 0 {
+                return Err(io::Error::other("write limit reached"));
+            }
+            let n = buf.len().min(self.0);
+            self.0 -= n;
+            Ok(n)
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    // Exercise every Serialize error propagation branch in borrow.rs and separators.rs.
+    let message = serde_er7::Message::parse("MSH|^~\\&#|LAB\rPID|A~B^C&D").unwrap();
+    let full_len = serde_json::to_string(&message).unwrap().len();
+    for limit in 0..full_len {
+        let writer = FailAfterBytes(limit);
+        assert!(serde_json::to_writer(writer, &message).is_err());
+    }
+
+    // Exercise value/element error propagation branches in Message, Segment, and Separators.
+    for bad_message in [
+        r#"{"separators": 123, "segments": []}"#,
+        r#"{"separators": {"field":"|","component":"^","repetition":"~","escape":"\\","subcomponent":"&"}, "segments": 123}"#,
+        r#"{"extra": [}"#,
+        r#"[["|","^","~","\\","&",null], [], [}]"#,
+    ] {
+        assert!(serde_json::from_str::<serde_er7::Message>(bad_message).is_err());
+        assert!(
+            serde_json::from_str::<serde_er7::Strict<serde_er7::Message>>(bad_message).is_err()
+        );
+    }
+
+    for bad_segment in [
+        r#"{"name": 123, "fields": []}"#,
+        r#"{"name": "PID", "fields": 123}"#,
+        r#"{"extra": [}"#,
+        "[123, []]",
+        r#"["PID", 123]"#,
+        r#"["PID", [], [}]"#,
+    ] {
+        assert!(serde_json::from_str::<serde_er7::Segment>(bad_segment).is_err());
+        assert!(
+            serde_json::from_str::<serde_er7::Strict<serde_er7::Segment>>(bad_segment).is_err()
+        );
+    }
+    assert!(bincode::deserialize::<serde_er7::Segment>(&[1, 0, 0, 0, 0, 0, 0, 0, 0xff]).is_err());
+    assert!(bincode::deserialize::<serde_er7::Segment>(&[0, 0, 0, 0, 0, 0, 0, 0]).is_err());
+
+    for bad_separators in [
+        r#"{"field": 123}"#,
+        r#"{"truncation": 123}"#,
+        r#"{"extra": [}"#,
+        "[123]",
+        r#"["|","^","~","\\","&",123]"#,
+        r#"["|","^","~","\\","&",null,[}]"#,
+    ] {
+        assert!(serde_json::from_str::<serde_er7::Separators>(bad_separators).is_err());
+        assert!(
+            serde_json::from_str::<serde_er7::Strict<serde_er7::Separators>>(bad_separators)
+                .is_err()
+        );
+    }
 }

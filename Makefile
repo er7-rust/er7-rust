@@ -16,6 +16,7 @@ help:
 	@echo 'github-pages  push the monorepo, then publish the site (publish: same thing)'
 	@echo 'site-dev    run the site locally at http://localhost:5173'
 	@echo 'site-check  type-check the site, as CI does'
+	@echo 'test-benchmarks  run the Criterion benchmarks'
 
 # Rules T1, T2, and T3 of spec/hl7-trademarks-fair-use/index.md, enforced
 # across every page in the tree. Run it with the four cargo checks.
