@@ -7,7 +7,7 @@
 ```toml
 [dependencies]
 serde = "1"
-er7 = { path = "../er7", version = "0.4" }
+er7 = { path = "../er7", version = "0.5" }
 ```
 
 Both are the point of the crate: `serde` is the trait vocabulary being
@@ -18,7 +18,7 @@ here, what it buys that these two do not.
 
 ## 3.2 Rule S2: no format-specific crate is a runtime dependency
 
-`serde_json`, `serde_yaml`, `bincode`, and every other format crate appear
+`serde_json`, `serde_yaml`, `postcard`, and every other format crate appear
 **only** under `[dev-dependencies]`, for tests, doctests, and examples.
 This is what "Serde support" means as opposed to "JSON support": the whole
 value of building against `serde::Serializer`/`Deserializer` rather than

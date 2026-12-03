@@ -22,12 +22,19 @@ convention `er7` itself follows (its `AGENTS.md`).
   lifetime-parameterized wrapper family is deferred unless a real
   workload shows the outer `er7::Message` wrapper move itself mattering.
 - **`serde_yaml` as an additional dev-dependency**, to demonstrate more
-  formats in examples. Deferred as a nice-to-have. `bincode` is already a
+  formats in examples. Deferred as a nice-to-have. `postcard` is already a
   dev-dependency: the earlier claim that JSON alone shows every shape was
   wrong. JSON always writes structs as objects, so it never reached the
   sequence form a binary format writes. A 2026-11-25 audit found that a
-  bincode round trip failed (`invalid type: sequence, expected a Message
-  object`). S14 fixed it, and `round_trips_through_bincode` now guards it.
+  binary round trip failed (`invalid type: sequence, expected a Message
+  object`). S14 fixed it, and `round_trips_through_postcard` now guards it.
+  The test codec was `bincode` 1.3.3 until 2026-12-03, when it was replaced
+  because it is unmaintained (RUSTSEC-2025-0141).
+- **More trait implementations on the wrappers:** `FromStr`,
+  `AsRef`/`AsMut`, and `PartialEq<er7::X>`. Deferred (audit finding L-1,
+  2026-12-03): `Message::parse`, `Deref`/`DerefMut`, and `From`/`.0`
+  already cover these uses, and each added impl is public API that can only
+  be removed with a breaking release.
 
 ## 9.2 Open questions
 

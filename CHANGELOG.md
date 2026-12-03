@@ -15,7 +15,41 @@ raised minimum supported Rust version, which is always a breaking change
 and never lands in a patch
 ([`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md)).
 
-## Unreleased
+## 2026-12-03 — `er7` 0.5.0, `serde-er7` 0.6.0, `er7-redact` 0.7.0
+
+**`er7` is published first**: both siblings now require `er7 = "0.5"`.
+
+### Breaking behaviour
+
+- `er7-redact`: the default policy, `Policy::patient_identifiers()`, names
+  more positions (77 rules, up from 40). Beyond those listed below it adds
+  `NK1-12.1`, `13`, `26`, `33.1`, `38`, `40`, `41`; `PV1-44` and `45` (to the
+  year), `50.1`, `52`; and `GT1-16` to `18`, `19.1`, `42`, `45`, `46`, `51`, `56`.
+- `er7-redact`: `null` rules no longer write `""` into empty fields,
+  repetitions, or components.
+- `er7-redact`: the known-value sweep requires a word boundary only beside an
+  alphanumeric edge of the value, so it now catches `Tel(919)379-1212`.
+- `er7`: `Error::MissingHeader` carries at most 8 characters of the name it
+  found.
+- `serde-er7`: deserialization rejects invalid separators and trailing
+  positional elements; wrong-length errors have new text.
+
+### Fixed and changed
+
+- `er7-redact`: `""` is ordinary text when `"` is a message delimiter.
+- `er7-redact`: a written-out policy can no longer reload as a different
+  one; a value a policy line cannot hold is written as `<unwritable>`, which
+  fails to load.
+- `er7-redact` CLI: `--output` replaces the file atomically (the output
+  directory must be writable); `-k` is documented as visible in `ps`.
+- Both CLIs no longer panic on non-UTF-8 arguments.
+- `er7` CLI: an outline label that no path can spell now starts with `!`.
+- `er7`: `Message::validate` also requires the written header to parse back
+  to the same separators.
+- `serde-er7`: struct keys may be given as bytes or a field index. Tests use
+  `postcard` in place of the unmaintained `bincode` (RUSTSEC-2025-0141).
+
+### Also in this release
 
 - `er7::escape::unescape` now borrows text containing only literal escape
   sequences, including formatting commands and local extensions.

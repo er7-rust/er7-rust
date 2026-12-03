@@ -27,6 +27,11 @@ direction — Serde deserialization builds a `Message` directly, without
 re-parsing ER7 text, so an `er7::Error` never surfaces from a
 `Deserialize` call.
 
+A positional sequence ([§2.3](../02-wire-shapes/index.md), S14) with too
+few or too many elements is an `invalid_length` error. Its message names
+the expected *sequence* and its elements (for example, "expected a segment
+sequence of 2 elements: name, fields"), not the object form.
+
 ## 5.2 Rule S8: unknown fields are ignored, not rejected
 
 Every `visit_map` implementation in this crate matches known keys and

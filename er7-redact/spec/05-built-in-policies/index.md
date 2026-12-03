@@ -44,7 +44,7 @@ looks like the one it came from, which is most of what makes it useful as
 test data. Everything else names the whole field.
 
 There is deliberately no `Policy::default()`. An empty default would
-silently redact nothing and a curated one would silently redact fifty-seven
+silently redact nothing and a curated one would silently redact seventy-seven
 positions; a redaction crate can afford neither surprise, so a caller
 names the policy they mean.
 
@@ -88,11 +88,18 @@ list of what accepting by default still means in practice.
 | `NK1-4` | Address | `clear` |
 | `NK1-5` | Phone number | `clear` |
 | `NK1-6` | Business phone number | `clear` |
+| `NK1-12.1` | Next of kin's employee number | `pseudonym` |
+| `NK1-13` | Organization name | `replace REDACTED` |
 | `NK1-16` | Date/time of birth | `first 4` |
+| `NK1-26` | Mother's maiden name | `replace REDACTED` |
 | `NK1-30` | Contact person's name | `replace REDACTED` |
 | `NK1-31` | Contact person's telephone number | `clear` |
 | `NK1-32` | Contact person's address | `clear` |
+| `NK1-33.1` | Next of kin's identifiers | `pseudonym` |
 | `NK1-37` | Contact person's social security number | `clear` |
+| `NK1-38` | Next of kin's birth place (v2.5.1+) | `clear` |
+| `NK1-40` | Next of kin's telecommunication information (v2.7+) | `clear` |
+| `NK1-41` | Contact person's telecommunication information (v2.7+) | `clear` |
 
 ### PV1 — patient visit
 
@@ -104,6 +111,10 @@ list of what accepting by default still means in practice.
 | `PV1-9` | Consulting doctor | `replace REDACTED` |
 | `PV1-17` | Admitting doctor | `replace REDACTED` |
 | `PV1-19.1` | Visit number | `pseudonym` |
+| `PV1-44` | Admit date/time | `first 4` |
+| `PV1-45` | Discharge date/time | `first 4` |
+| `PV1-50.1` | Alternate visit ID | `pseudonym` |
+| `PV1-52` | Other healthcare provider | `replace REDACTED` |
 
 Clinician names are not patient identifiers, but a small enough care team
 identifies a patient as surely as a name does, and they are the values
@@ -121,6 +132,15 @@ most often objected to in a shared message.
 | `GT1-7` | Guarantor business phone | `clear` |
 | `GT1-8` | Guarantor date of birth | `first 4` |
 | `GT1-12` | Guarantor SSN | `clear` |
+| `GT1-16` | Guarantor employer name | `replace REDACTED` |
+| `GT1-17` | Guarantor employer address | `clear` |
+| `GT1-18` | Guarantor employer phone number | `clear` |
+| `GT1-19.1` | Guarantor employee ID number | `pseudonym` |
+| `GT1-42` | Guarantor mother's maiden name | `replace REDACTED` |
+| `GT1-45` | Contact person's name | `replace REDACTED` |
+| `GT1-46` | Contact person's telephone number | `clear` |
+| `GT1-51` | Guarantor employer's organization name | `replace REDACTED` |
+| `GT1-56` | Guarantor birth place | `clear` |
 
 ### IN1 — insurance
 
@@ -227,6 +247,10 @@ that difference now.
 | `PID-8` (sex), `PID-10` (race), `PID-15` (language), `PID-16` (marital status), `PID-17` (religion), `PID-22` (ethnic group) | sensitive, but not identifiers, and the values a clinical test is usually about. They are also quasi-identifiers in combination: in a small population, redact them too | only by coincidence — these are short codes, not the kind of text a named position also holds |
 | `MSH-3` to `MSH-6` (sending and receiving application and facility) | organisational, not personal — and a facility name is often what makes the message reproducible. It is also, in a small enough system, a quasi-identifier | only by coincidence |
 | `Z` segments | local extensions, so no position means anything the crate could know. Rejecting by default is the answer here | yes, on the same terms as free text — a `Z` segment is still a leaf the sweep can reach |
+| `PID-3.2`, and the check digit of every other identifier | one digit computed from the number, not an identifier by itself. It does narrow which numbers could have produced it, so add a `clear` rule where your senders populate it | no — too short |
+| `GT1-47` (contact reason) | a coded reason for contacting that person, not who they are | only by coincidence |
+| `MSH-8` (security) | a header field with no patient meaning in the standard. Some interfaces put a password, token, or user ID there; add a rule if yours does | only by coincidence |
+| Dates and times not listed in [§5.1](#51-policypatient_identifiers), such as `MSH-7`, `EVN-2`, `OBR-7`, `OBX-14` | event times of the interface and the clinical record, and usually what a test is about. They are still dates tied to a patient | only by coincidence |
 | `PID-1`, `OBX-1` and other set IDs | ordinal numbers, not data | no — too short to ever pass the three-character minimum ([§2.10](../02-redaction-model/index.md)) |
 
 Redact free text explicitly where a policy needs more than the sweep
@@ -247,6 +271,12 @@ is a list of positions someone wrote down. It is not:
   before trusting any policy, including this one;
 - **proof against inference.** A rare diagnosis, a timestamp, and a
   facility identify a patient with no name at all;
+- **an age rule.** `first 4` keeps the year of a birth date (`PID-7`,
+  `NK1-16`, `GT1-8`, `IN1-18`) whatever the patient's age. A year that shows
+  someone is over 89 is itself identifying (the US HIPAA Safe Harbor
+  method, for one, requires such ages to be aggregated), and the crate does
+  no date arithmetic. Add a `clear` rule for those positions where such
+  patients can appear;
 - **leak-free by construction.** `Mask` preserves length. `First(4)` on a
   birth date preserves the year. `Pseudonym` preserves *equality*, which
   is the whole point of it and is also what makes a frequency analysis

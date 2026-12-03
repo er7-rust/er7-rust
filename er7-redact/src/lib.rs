@@ -179,8 +179,9 @@ pub enum Error {
     /// `None`), so there is nothing to put in the payload's place.
     /// [`Redactor::unrecognised`] fails closed rather than return the
     /// payload unredacted (RCA-IN-2, RCA-IN-6). `Policy::on_unrecognised`
-    /// and policy files normalise `keep` and `null` to `pass`, so only the
-    /// public field or a custom action reaches this.
+    /// normalises `keep` to `pass` and a policy file refuses
+    /// `unrecognised null`, so this is reached by `on_unrecognised` with
+    /// `null` or a custom action, or through the public field.
     NoReplacement {
         /// The action as it displays (`keep`, `null`, `<custom>`).
         action: String,

@@ -172,17 +172,19 @@ follow. The normative text is D23,
 
 ### `patient_identifiers` — the default
 
-About forty positions across five segments. The full table with a reason
+Seventy-seven positions across seven segments. The full table with a reason
 per action is [spec §5.1](../../spec/05-built-in-policies/index.md); in
 summary:
 
 | Segment | Covers |
 | ------- | ------ |
 | `PID` | patient and account identifiers, names, birth and death dates, address, county, phones, SSN, driver's licence, mother's identifier, birth place |
-| `NK1` | next of kin name, address, and phones |
-| `PV1` | preadmit and visit numbers, attending, referring, consulting, and admitting doctors |
-| `GT1` | guarantor number, names, address, phones, birth date, SSN |
+| `NK1` | next of kin and contact person names, mother's maiden name, addresses, phones, identifiers, organization name, birth date and place, SSN |
+| `PV1` | preadmit, visit, and alternate visit numbers, attending, referring, consulting, admitting, and other providers, admit and discharge dates (to the year) |
+| `GT1` | guarantor number, names, address, phones, birth date and place, SSN, mother's maiden name, employer, employee ID, contact person |
 | `IN1` | insured's name, birth date, address, policy number, identifier |
+| `IN2` | insured's employee ID, SSN, member number, home phone |
+| `MRG` | prior patient, account, and visit identifiers, prior name |
 
 Identifier rules name the field's **first component** — `PID-3.1`, not
 `PID-3` — so that the assigning authority and identifier type beside it
@@ -234,6 +236,10 @@ also holds.
 | `PID-8`, `PID-10`, `PID-15`–`PID-17`, `PID-22` | sensitive, but not identifiers, and usually the point of the test. Quasi-identifiers in combination: in a small population, redact them too | only by coincidence |
 | `MSH-3`–`MSH-6` | organisational rather than personal, and often what makes a message reproducible | only by coincidence |
 | `Z` segments | local, so no position means anything a list could know | yes, same as free text |
+| `PID-3.2` and other identifier check digits | one derived digit, not an identifier by itself; add a `clear` rule if your senders send it | no — too short |
+| `GT1-47`, `MSH-8` | a coded contact reason, and the security field (some interfaces put a token there) | only by coincidence |
+| other dates (`MSH-7`, `EVN-2`, `OBR-7`, `OBX-14`) | event times, usually the point of the test | only by coincidence |
+| birth year of a patient over 89 | `first 4` keeps every year; add a `clear` rule where that matters | no |
 | set IDs (`PID-1`, `OBX-1`) | ordinal numbers, not data | no — too short to ever pass the minimum length |
 
 ## The honest summary

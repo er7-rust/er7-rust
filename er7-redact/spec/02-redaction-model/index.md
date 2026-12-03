@@ -363,7 +363,14 @@ sweep has no eligible positions under that posture.
 **What a match does.** Case-insensitively, and only as a **whole word** —
 bounded by a non-alphanumeric character or the edge of the leaf, so a
 surname `Wood` matches standalone `Wood` and not the `Wood` inside
-`Woodward`. Where a leaf's decoded text contains a known value, the
+`Woodward`. Each side is judged separately, by the collected value's own
+character on that side: a boundary is required only where that character
+is alphanumeric, because only there could the match be part of a longer
+word. So `(919)379-1212` matches inside `Tel(919)379-1212` (it starts with
+`(`) but not inside `(919)379-12125` (it ends with a digit), and a value
+with no alphanumeric character at either end matches wherever it appears.
+The same test applies to a value ending in a combining mark, which is not
+alphanumeric. Where a leaf's decoded text contains a known value, the
 **whole leaf** gets that value's own action — the same one the named
 position used, not a separate setting. This is the same granularity every
 other action in the crate already works at

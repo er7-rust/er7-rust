@@ -101,11 +101,13 @@ jobs:
             exit 1
           fi
 
-          if [[ -f allowed_signers ]]; then
-            if ! git -c gpg.ssh.allowedSignersFile=allowed_signers verify-commit "$RELEASE_COMMIT"; then
-              echo "::error::release commit signature did not verify against allowed_signers"
-              exit 1
-            fi
+          if [[ ! -f allowed_signers ]]; then
+            echo "::error::allowed_signers is missing from the release commit"
+            exit 1
+          fi
+          if ! git -c gpg.ssh.allowedSignersFile=allowed_signers verify-commit "$RELEASE_COMMIT"; then
+            echo "::error::release commit signature did not verify against allowed_signers"
+            exit 1
           fi
 
           ci_passed=$(gh api \
@@ -163,8 +165,9 @@ jobs:
           RELEASE_CRATE: ${{ inputs.crate }}
         run: cargo +stable publish --locked --dry-run -p "$RELEASE_CRATE"
 
-      - name: verify the package archive without publishing
-        if: inputs.operation == 'verify'
+      # `publish --dry-run` leaves no archive at target/package/, so this
+      # runs for both operations: the attestation below names that file.
+      - name: build the package archive
         env:
           RELEASE_CRATE: ${{ inputs.crate }}
         run: cargo +stable package --locked -p "$RELEASE_CRATE"

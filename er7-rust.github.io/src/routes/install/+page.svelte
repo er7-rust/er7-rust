@@ -80,7 +80,7 @@ cargo add serde-er7     # Serde support. Two: serde and er7.`}</code></pre>
     <p>
       Current releases: <code>er7</code> {versions.er7}, <code>er7-redact</code>
       {versions['er7-redact']}, <code>serde-er7</code> {versions['serde-er7']}. The last two
-      require <code>er7</code> 0.4, and code that calls <code>er7::parse</code> needs
+      require <code>er7</code> 0.5, and code that calls <code>er7::parse</code> needs
       <code>er7</code> as a direct dependency.
     </p>
   </div>

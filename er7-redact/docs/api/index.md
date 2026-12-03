@@ -47,7 +47,7 @@ The only thing that edits a message.
 | `all_but_the_header` | `fn all_but_the_header() -> Policy` | `MSH keep`, then `reject replace REDACTED`; refuses |
 | `with` | `fn with(self, path: &str, action: Action) -> Result<Policy, Error>` | builder |
 | `posture` | `fn posture(self, posture: Posture) -> Policy` | `Reject(Keep)` normalises to `Accept` |
-| `on_unrecognised` | `fn on_unrecognised(self, u: Unrecognised) -> Policy` | `Apply(Keep)` and `Apply(Null)` normalise to `Pass` |
+| `on_unrecognised` | `fn on_unrecognised(self, u: Unrecognised) -> Policy` | `Apply(Keep)` normalises to `Pass`; `Apply(Null)` is kept, and `Redactor::unrecognised` then fails with `NoReplacement` |
 | `search_known_values` | `fn search_known_values(self, search: bool) -> Policy` | builder for the field above |
 | `parse` | `fn parse(text: &str) -> Result<Policy, Error>` | the file format; a file that says nothing accepts, **refuses**, and searches known values |
 | `append` | `fn append(&mut self, other: Policy)` | rules in order; the stricter posture (D20); the appended disposition; `search_known_values` only turns on |

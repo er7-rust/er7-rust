@@ -84,6 +84,10 @@ pub(crate) struct SegmentVisitor {
     pub(crate) strict: bool,
 }
 
+/// What a positional input of the wrong length is told it should have been
+/// (spec §5.1).
+const SEQUENCE: &str = "a segment sequence of 2 elements: name, fields";
+
 impl<'de> Visitor<'de> for SegmentVisitor {
     type Value = Segment;
 
@@ -132,13 +136,13 @@ impl<'de> Visitor<'de> for SegmentVisitor {
         A: SeqAccess<'de>,
     {
         let Some(name) = seq.next_element()? else {
-            return Err(de::Error::invalid_length(0, &self));
+            return Err(de::Error::invalid_length(0, &SEQUENCE));
         };
         let Some(fields) = seq.next_element()? else {
-            return Err(de::Error::invalid_length(1, &self));
+            return Err(de::Error::invalid_length(1, &SEQUENCE));
         };
         if seq.next_element::<de::IgnoredAny>()?.is_some() {
-            return Err(de::Error::invalid_length(FIELDS.len() + 1, &self));
+            return Err(de::Error::invalid_length(FIELDS.len() + 1, &SEQUENCE));
         }
         Ok(build(name, fields))
     }

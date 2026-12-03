@@ -59,9 +59,9 @@ than just reading it:
 
 ```toml
 [dependencies]
-er7 = "0.4"
-# er7-redact = "0.6"   # only if you are redacting
-# serde-er7 = "0.5"    # only if you need Serde
+er7 = "0.5"
+# er7-redact = "0.7"   # only if you are redacting
+# serde-er7 = "0.6"    # only if you need Serde
 ```
 
 None of these three know what a field *means* — no dictionary of segment
@@ -189,6 +189,16 @@ else it repeats in the message, case-insensitively and as a whole word —
 not just at the position a rule names. Turn it off with
 `Policy::search_known_values(false)`, or `known-values off` in a policy
 file, for a policy that should only ever redact by position.
+
+From Rust, `redact` edits the message in place and returns
+`Result<Report, er7_redact::Error>`; on an error the message is unchanged:
+
+```rust
+let mut message = er7::parse(text)?;
+let policy = er7_redact::Policy::patient_identifiers();
+let report = er7_redact::Redactor::new(policy).redact(&mut message)?;
+let safer = message.to_er7();
+```
 
 `Redactor::uncovered(&message)` returns the paths no rule names at all
 (text-carrying leaves only) — useful to check a policy's coverage

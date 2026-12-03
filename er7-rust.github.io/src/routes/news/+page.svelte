@@ -50,6 +50,20 @@ Henderson. https://er7-rust.github.io`;
 </section>
 
 <section class="section">
+  <h2 class="section-heading-eyebrow">2026-12-03 · er7 0.5.0 · er7-redact 0.7.0 · serde-er7 0.6.0</h2>
+  <h2 class="section-heading">A security and privacy audit, acted on</h2>
+  <div class="prose">
+    <p>
+      An audit found a way for a few bytes of crafted binary input to crash a
+      <code>serde-er7</code> consumer, and ways for patient detail to survive redaction. Both are
+      fixed. The default redaction policy now names 77 positions, so redacted output changes:
+      compare it on synthetic messages before upgrading a pipeline. The siblings now require
+      <code>er7</code> 0.5.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading-eyebrow">2026-11-27 · er7 0.4.0 · er7-redact 0.6.0 · serde-er7 0.5.0</h2>
   <h2 class="section-heading">Fail-closed nulls, a faster known-value sweep, and positional Serde formats</h2>
   <div class="prose">

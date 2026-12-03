@@ -141,7 +141,11 @@ pub enum Error {
     Empty,
     /// The first segment is not `MSH`, `FHS`, or `BHS`, so the message
     /// never declared its delimiters. Carries the segment name that was
-    /// found instead.
+    /// found instead, cut to at most 8 characters (spec §4.2).
+    ///
+    /// **The string is sender text**, and `Display` includes it. Input that
+    /// is not ER7 can put a patient's name or other identifier here, so treat
+    /// it, and the error message, as potentially sensitive.
     MissingHeader(String),
     /// The header segment declared a delimiter set that cannot be used:
     /// missing, alphanumeric, a line ending, or reusing one character for

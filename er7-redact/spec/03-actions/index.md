@@ -73,7 +73,9 @@ PID|1||9|4|SMITH^JOHN^Q      →   PID|1||9|4|""
 The position the path names — a field, a repetition, a component, or a
 subcomponent — is replaced by exactly one subcomponent whose text is `""`.
 Everything beneath it is discarded. A path that names a whole segment
-nulls each of that segment's fields.
+nulls each of that segment's fields. A position with no text beneath it is
+skipped, as for every action (D3,
+[§4.3](../04-what-redaction-preserves/index.md)).
 
 **When the null cannot be written [D25].** A message that uses `"` as one
 of its delimiters cannot carry the explicit null: the two quotes would be

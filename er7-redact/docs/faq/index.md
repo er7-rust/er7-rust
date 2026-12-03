@@ -78,7 +78,7 @@ be a number in a config file next to the data
 
 Because either default would be a silent choice about the posture. An
 accepting empty policy would redact nothing — the failure this crate exists
-to prevent — and a curated one would redact forty positions without being
+to prevent — and a curated one would redact dozens of positions without being
 asked. Name the policy you mean: `Policy::accept_all()`,
 `Policy::reject_all()`, `Policy::patient_identifiers()`, or
 `Policy::all_but_the_header()`.
@@ -88,7 +88,7 @@ asked. Name the policy you mean: `Policy::accept_all()`,
 ## What is the difference between `accept_all` and `patient_identifiers`?
 
 Both accept by default. `accept_all` has no rules, so it redacts nothing at
-all; `patient_identifiers` carries the curated table of about forty
+all; `patient_identifiers` carries the curated table of seventy-seven
 positions. They also differ on a payload that is not ER7: `accept_all`
 passes one through, and `patient_identifiers` refuses it, because a list of
 positions has no opinion about input with no positions in it.

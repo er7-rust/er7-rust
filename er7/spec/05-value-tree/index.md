@@ -80,6 +80,13 @@ explicit null at all. The two quotes would be structure, so assigning
 for its callers must refuse in that case rather than emit the shifted
 message (as `er7-redact` does, its D25).
 
+`is_null` compares text only. It has no delimiter set to consult, so in a
+message that uses `"` as a delimiter (the escape character, say) it still
+returns `true` for a leaf whose raw text is `""`, although that leaf is not
+a null there. A caller reading such input must treat a node as null only
+when `is_null()` is true **and** `!separators.is_delimiter('"')`.
+`Subcomponent::value` already applies both conditions.
+
 `Subcomponent::value` reports the explicit null as the empty string, since
 that is the value being conveyed. Ask `is_null` when the difference
 matters — for a database write, it always does.
@@ -105,6 +112,11 @@ because a caller iterating a message's own segments (reading `OBX-2` while
 walking every `OBX`, say) would otherwise re-derive this exact four-call
 chain itself; two independent callers writing the identical helper is the
 evidence that motivated adding it.
+
+`Message::header()` returns the **first segment, whatever it is**. After
+`parse` that is always a header. A message from `parse_with` or built by
+hand may start with `PID` or anything else, and `header()` returns that
+segment. Where it matters, ask `header().filter(|s| s.is_header())`.
 
 `Segment::is_header()` reports whether this segment declares delimiters
 (`MSH`, `FHS`, `BHS`), which is what §4.4.2 and §7.1 key on.
@@ -182,6 +194,10 @@ that verifies:
 - the message has at least one segment and the first segment is a header
   (`MSH`, `FHS`, or `BHS`) whose field 1 matches `separators.field` and
   whose non-empty field 2 is a prefix of `separators.encoding_characters()`;
+- reading the delimiters back from the rendered header segment, as `parse`
+  would ([§3.2](../03-delimiters/index.md)), gives exactly `separators`. A
+  short MSH-2 is therefore accepted only when every omitted character in
+  `separators` is the default (and there is no truncation character);
 - every segment name is non-empty and contains no `\r`, `\n`, or field
   separator, and any later header segment with fields keeps
   `separators.field` in field 1;

@@ -49,6 +49,14 @@ and digits. This is exact rather than a guess: a field separator is never
 alphanumeric ([§3.3](../03-delimiters/index.md)), so the run ends precisely
 where the name does. `MSHX|...` therefore has the name `MSHX`, not `MSH`.
 
+`Error::MissingHeader` carries at most the first **8 characters**
+(Unicode scalar values) of that run. A real segment name is three
+characters, but the run is whatever the sender wrote, and input that is not
+ER7 at all can make it arbitrarily long. The cap bounds the allocation and
+limits how much sender text can reach a log; it does not make the captured
+text safe to treat as anything but sender data, which in healthcare input
+may be patient data.
+
 ## 4.3 `parse_with`
 
 ```rust

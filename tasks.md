@@ -186,7 +186,9 @@ this file, so check before starting one.
       remaining worst case is many collected values sharing one first word;
       see BENCHMARKS.md);
       per-crate `SECURITY.md`; input-size limits in the CLIs.
-- [ ] Site: in-browser demo (WASM), documentation search, unified API hub.
+- [ ] Site: in-browser demo (WASM), unified API hub. Documentation search is
+      declined: client-side search is a site non-goal
+      (`er7-rust.github.io/AGENTS.md`).
 - [ ] Measurement: download and site analytics, adoption dashboard.
 - [x] Roadmap IDs from crate specs: D24, D25, S10, R26, R27 (implemented and enforced in each crate's spec and test suite).
 - Not adopted: SOC 2 / HIPAA whitepapers (overclaims for this project's
@@ -420,6 +422,28 @@ Write each regression test first.
       completion criterion adds that both are tested against the
       *normalized packages* (`cargo package` output) and the *minimum
       declared* `er7` version, not the workspace path dependency.
+
+### Security audit (antigravity, 2026-11-30, commit 2df5194)
+
+Findings were re-checked against the tree on 2026-12-03. Both critical
+findings and the high ones are fixed and shipped in `er7` 0.5.0,
+`serde-er7` 0.6.0, and `er7-redact` 0.7.0 (see `CHANGELOG.md`). What is
+still open, or was decided against:
+
+- [ ] **Re-run the benchmarks on a quiet machine and update
+      `BENCHMARKS.md`** (M-16). The figures predate
+      `overflow-checks = true`; the 2026-12-03 machine was too loaded
+      (load average about 80) to measure.
+- [ ] **`Policy::append` still overwrites `unrecognised`** (H-5). Documented
+      as deliberate; a stricter rule needs a spec decision.
+- [ ] **Values sharing a first word are all compared at each occurrence** of
+      it in the known-value sweep (H-4 residual).
+- [ ] **Streaming limit is opt-in** (H-7):
+      `MessageReader::with_max_message_bytes`; the default stays unlimited.
+- Declined: `CODEOWNERS` keeps an email address (M-18, deliberate); a
+  signed-tag match in `publish.yml` (M-14; the signed commit is checked
+  against GitHub and `allowed_signers`).
+- Deferred: extra trait impls on the `serde-er7` wrappers (L-1, spec §9).
 
 ### Remaining declared gaps
 

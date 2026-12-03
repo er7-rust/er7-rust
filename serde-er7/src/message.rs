@@ -146,6 +146,10 @@ struct MessageVisitor {
     strict: bool,
 }
 
+/// What a positional input of the wrong length is told it should have been
+/// (spec §5.1).
+const SEQUENCE: &str = "a Message sequence of 2 elements: separators, segments";
+
 impl<'de> Visitor<'de> for MessageVisitor {
     type Value = Message;
 
@@ -196,7 +200,7 @@ impl<'de> Visitor<'de> for MessageVisitor {
         Ok(build(separators, segments))
     }
 
-    /// The positional form a format such as bincode writes: the fields in
+    /// The positional form a format such as postcard writes: the fields in
     /// serialization order, each required (S14, spec §2.3). The same seeds
     /// as the map form carry `strict` down.
     fn visit_seq<A>(self, mut seq: A) -> Result<Message, A::Error>
@@ -205,13 +209,13 @@ impl<'de> Visitor<'de> for MessageVisitor {
     {
         let strict = self.strict;
         let Some(separators) = seq.next_element_seed(SeparatorsSeed { strict })? else {
-            return Err(de::Error::invalid_length(0, &self));
+            return Err(de::Error::invalid_length(0, &SEQUENCE));
         };
         let Some(segments) = seq.next_element_seed(SegmentsSeed { strict })? else {
-            return Err(de::Error::invalid_length(1, &self));
+            return Err(de::Error::invalid_length(1, &SEQUENCE));
         };
         if seq.next_element::<de::IgnoredAny>()?.is_some() {
-            return Err(de::Error::invalid_length(FIELDS.len() + 1, &self));
+            return Err(de::Error::invalid_length(FIELDS.len() + 1, &SEQUENCE));
         }
         Ok(build(separators, segments))
     }

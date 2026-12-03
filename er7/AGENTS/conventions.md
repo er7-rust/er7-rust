@@ -77,7 +77,7 @@ Skeleton:
 pub fn unescape<'a>(text: &'a str, separators: &Separators) -> Cow<'a, str> {
 ```
 
-`src/lib.rs` carries `#![warn(missing_docs)]`, and
+`src/lib.rs` carries `#![deny(missing_docs)]`, and
 `cargo rustdoc --lib -- -D warnings -D missing-docs` must be clean — including doc
 comments on **enum variants and struct fields**, not only on the types.
 

@@ -37,9 +37,10 @@ pub enum Error {
 | `Redactor::redact` where a `null` would be written into a message using `"` as a delimiter | `NullUnrepresentable { path }` |
 
 `NoReplacement` fails closed (spec/rust-checked-arithmetic RCA-IN-2,
-RCA-IN-6). `Policy::on_unrecognised` and policy files normalise `keep` and
-`null` to `pass`, so it is reachable only by assigning the public
-`Policy::unrecognised` field or through a custom action. Returning the
+RCA-IN-6). `Policy::on_unrecognised` and policy files normalise `keep` to
+`pass`, and a policy file refuses `unrecognised null`, so it is reachable
+through `on_unrecognised` with `null` or a custom action, or by assigning
+the public `Policy::unrecognised` field. Returning the
 payload instead would write unredacted input under a policy that asked for
 redaction. The CLI reports it as `message N: ...` and exits 1.
 

@@ -22,12 +22,13 @@ with no usable header, and a path that is not a path.
 | Variant | When | Raised by |
 | ------- | ---- | --------- |
 | `Empty` | the input held no non-blank lines | `parse` |
-| `MissingHeader(name)` | the first segment is not `MSH`, `FHS`, or `BHS`; carries the name found | `parse` |
+| `MissingHeader(name)` | the first segment is not `MSH`, `FHS`, or `BHS`; carries the name found, cut to 8 characters ([§4.2](../04-parsing/index.md)) | `parse` |
 | `BadHeader(detail)` | the declared delimiters are unusable ([§3.3](../03-delimiters/index.md)) | `parse`, `Separators::from_header`, `Separators::validate` |
 | `BadPath(detail)` | a path could not be read ([§8.1](../08-paths-and-queries/index.md)) | `Path::parse`, `FromStr for Path`, `Message::query`, `Message::query_all` |
 
 `Error` implements `Debug`, `Clone`, `PartialEq`, `Eq`, `Display`, and
-`std::error::Error`. `Clone` and `PartialEq` are there so callers can
+`std::error::Error`. The `MissingHeader` payload is sender text, and
+`Display` includes it: treat both as potentially sensitive. `Clone` and `PartialEq` are there so callers can
 collect errors across a batch and compare them in tests.
 
 `Display` produces one complete sentence, no trailing period, no error

@@ -16,13 +16,13 @@ enforces it. A rule with no test is a bug in this table.
 | S5 | `round_trips_a_full_message_through_json`, `round_trips_a_segment` | `src/message.rs`, `src/segment.rs` |
 | S6 | `round_trips_the_default_delimiters`, `round_trips_custom_delimiters_and_truncation` | `src/separators.rs` |
 | S7 | `round_trips_every_variant`, `rejects_an_unknown_variant` | `src/terminator.rs` |
-| S8 | `ignores_unknown_fields`, `treats_a_missing_truncation_key_as_none` | `src/segment.rs`, `src/separators.rs` |
+| S8 | `ignores_unknown_fields`, `treats_a_missing_truncation_key_as_none`, `field_key_seed_accepts_names_bytes_and_indices` | `src/segment.rs`, `src/separators.rs`, `src/lib.rs` |
 | S9 | `rejects_a_missing_name`, `rejects_a_missing_required_field`, `error_messages_still_name_the_missing_field` | `src/segment.rs`, `src/separators.rs`, `tests/main.rs` |
 | S10 | `round_trips_every_sample_from_the_er7_crate`, `pretty_json_keeps_the_tree_shape`, and every shape test above | `tests/main.rs`, `src/message.rs` |
 | S11 | `every_wrapper_converts_and_mutates_through`, `deref_reaches_query`, `deref_reaches_the_inner_api` | `tests/main.rs`, `src/message.rs`, `src/subcomponent.rs` |
 | S12 | *by `cargo rustdoc --lib -- -D missing-docs`*, which is one of the four checks (§7.4) | — |
 | S13 | `strict_rejects_an_unknown_top_level_field`, `strict_rejects_an_unknown_field_inside_a_nested_segment`, `strict_rejects_an_unknown_field_inside_separators`, `strict_still_requires_every_field_the_plain_type_does`, `plain_deserialize_is_unaffected_by_strict_existing`, `strict_rejects_an_unknown_field` | `src/message.rs`, `src/segment.rs`, `src/separators.rs` |
-| S14 | `round_trips_through_bincode`, `map_and_positional_codecs_compose_in_one_round_trip`, `strict_reads_positional_sequences_too`, `short_sequences_are_invalid_length_errors` | `tests/main.rs` |
+| S14 | `round_trips_through_postcard`, `map_and_positional_codecs_compose_in_one_round_trip`, `strict_reads_positional_sequences_too`, `short_sequences_are_invalid_length_errors` | `tests/main.rs` |
 
 The table is **checked by `cargo test`**, not only by review:
 `every_rule_has_a_coverage_row` reads this file and the rule index and

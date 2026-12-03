@@ -20,6 +20,11 @@ er7 [OPTIONS] [FILE]
 reads standard input; `--` ends option parsing so a filename beginning with
 `-` can be passed positionally. At most one input may be named: a second
 one, `-` included, is an error rather than a silent replacement of the first.
+
+Arguments are taken as the operating system supplies them. `FILE` and the
+`--output` path need not be UTF-8. The values of `--query`, `--message`, and
+`--terminator` must be, and a non-UTF-8 value is an ordinary error (§12.4),
+as is an unrecognized argument that starts with `-`.
 Input is split per [§9](../09-batch-input/index.md), and
 **every message is parsed before anything is written**, so a malformed
 message late in a batch fails the run rather than producing half an output.
@@ -69,7 +74,15 @@ OBX[2]-3.2  Triglycerides
 Rules:
 
 - **Every label is a valid `--query` argument.** This is the point of the
-  format: a path read off the outline can be pasted straight back in.
+  format: a path read off the outline can be pasted straight back in. The
+  one exception is marked, below.
+- A segment whose name is not a path name ([§8.1](../08-paths-and-queries/index.md):
+  one or more ASCII letters and digits) cannot be queried. Its labels start
+  with `!`, as in `!Z_1-1`, and `--query` rejects them rather than selecting
+  something else. Such names come from malformed input: an indented line, a
+  stray punctuation character, a line beginning with the field separator
+  (labelled `!-1`), or a non-ASCII name. Control characters in the name are
+  escaped as they are in values.
 - A single value in a field takes the field label, such as `NTE-3`.
   A subcomponent index always follows a component index. For example,
   `ZXX|A&&B` labels the two values `ZXX-1.1.1` and `ZXX-1.1.3`.

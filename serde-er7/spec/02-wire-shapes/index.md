@@ -79,7 +79,7 @@ change (see [§8](../08-versioning-and-compatibility/index.md), rule S10).
   [`Strict<T>`](../11-strict-mode/index.md) (S13); nothing above changes
   for a caller who does not.
 - **Positional sequences (S14).** Some formats write a struct as a
-  sequence of its field values, without keys (bincode, postcard). So
+  sequence of its field values, without keys (postcard, for one). So
   `Message`, `Segment`, and `Separators` also accept a sequence holding
   their fields in the order they serialize them: `[separators, segments]`,
   `[name, fields]`, and `[field, component, repetition, escape,
@@ -89,6 +89,12 @@ change (see [§8](../08-versioning-and-compatibility/index.md), rule S10).
   nested segments and separators strictly in this form too. Because
   `serde_json` hands an array to the same visitor, a JSON array of field
   values is accepted as well. What this crate *writes* is unchanged (S10).
+
+- **Object keys (S8, S13).** A format may present a key as a string, as
+  bytes, or as an unsigned field index counting from 0 in the order the
+  type serializes its fields. All three name the same field. An unknown
+  name or an out-of-range index is ignored, or rejected under
+  `Strict<T>`.
 
 ## 2.4 Why not derive
 

@@ -52,6 +52,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let message: Message = serde_json::from_str(json)?;
 
+    // JSON from outside is untrusted: deserializing does not escape or
+    // re-parse text, so a value holding `\r` could forge a segment. Validate
+    // before rendering anything.
+    message.validate()?;
+
     // Now it is a full er7::Message — Deref reaches straight through to
     // query, edit, and render it, no unwrapping needed.
     assert_eq!(message.query("PID-5.1")?.as_deref(), Some("SMITH"));

@@ -65,10 +65,10 @@ and the [default policy's coverage](er7-redact/spec/05-built-in-policies/index.m
 
 | # | Safe Harbor category | What `patient_identifiers()` does | What it does not do |
 | --- | --- | --- | --- |
-| 1 | Names | Replaces patient, alias, mother's maiden, next-of-kin/contact, guarantor, insured, merge-prior, and clinician names at `PID-5/6/9`, `NK1-2/30`, `PV1-7/8/9/17`, `GT1-3/4`, `IN1-16`, `MRG-7` | Names can survive in free text and unnamed positions |
-| 2 | Geographic subdivisions smaller than a state | Clears addresses, county, birth place at `PID-11/12/23`, `NK1-4/32`, `GT1-5`, `IN1-19` | Facility names (`MSH-3`–`MSH-6`) are deliberately kept and can be quasi-identifiers |
-| 3 | Dates (all elements except year) related to the individual | Truncates birth and death dates to the year (`first 4` on `PID-7`, `PID-29`, `NK1-16`, `GT1-8`, `IN1-18`) | **Admission, discharge, and event timestamps are not touched** (`PV1`, `MSH-7`, `EVN`, `OBX-14`, …); the ≥90 age aggregation rule is not implemented |
-| 4 | Telephone numbers | Clears `PID-13/14/40`, `NK1-5/6/31`, `GT1-6/7`, `IN2-63` | Phone numbers anywhere else stay |
+| 1 | Names | Replaces patient, alias, mother's maiden, next-of-kin/contact, guarantor, insured, merge-prior, and clinician names at `PID-5/6/9`, `NK1-2/26/30`, `PV1-7/8/9/17/52`, `GT1-3/4/42/45`, `IN1-16`, `MRG-7`; also employer and organization names such as `GT1-16/51` (the full list is spec §5.1) | Names can survive in free text and unnamed positions |
+| 2 | Geographic subdivisions smaller than a state | Clears addresses, county, birth place at `PID-11/12/23`, `NK1-4/32/38`, `GT1-5/17/56`, `IN1-19` | Facility names (`MSH-3`–`MSH-6`) are deliberately kept and can be quasi-identifiers |
+| 3 | Dates (all elements except year) related to the individual | Truncates birth and death dates to the year (`first 4` on `PID-7`, `PID-29`, `NK1-16`, `GT1-8`, `IN1-18`), and admission and discharge dates likewise (`PV1-44/45`) | **Other event timestamps are not touched** (`MSH-7`, `EVN`, `OBR-7`, `OBX-14`, …); the ≥90 age aggregation rule is not implemented |
+| 4 | Telephone numbers | Clears `PID-13/14/40`, `NK1-5/6/31/40/41`, `GT1-6/7/18/46`, `IN2-63` (spec §5.1 has the full list) | Phone numbers anywhere else stay |
 | 5 | Fax numbers | Only insofar as they sit in the cleared phone/telecom fields | No fax-specific rule exists |
 | 6 | Email addresses | Only insofar as they sit inside the cleared `PID-13`/`PID-14`/`PID-40` fields | No email-specific rule exists |
 | 7 | Social security numbers | Clears `PID-19`, `NK1-37`, `GT1-12`, `IN2-2` | SSNs elsewhere stay |

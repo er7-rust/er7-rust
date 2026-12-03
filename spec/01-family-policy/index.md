@@ -47,7 +47,7 @@ the CI rustdoc step.
 CI also runs the supplemental workspace coverage gate:
 
 ```sh
-bin/test-coverage  # 100% merged executable lines in published src/ trees
+bin/test-coverage --llvm  # 100% merged executable lines in published src/ trees
 ```
 
 This is not renamed as a fifth member of the four checks: those four are
@@ -161,7 +161,7 @@ before passing text to the crates. MSH-18 alone does not perform that step.
 `er7`, `er7-redact`, and `serde-er7` are members of one Cargo workspace,
 sharing one root `Cargo.toml`, one workspace `Cargo.lock`, and one
 `target/`. `er7-redact` and `serde-er7` depend on `er7` via a **path**
-dependency (`er7 = { path = "../er7", version = "0.4" }`) so that local
+dependency (`er7 = { path = "../er7", version = "0.5" }`) so that local
 changes to `er7` are picked up immediately across the workspace without a
 crates.io round-trip — the `version` requirement is kept alongside the
 path so the manifest is still valid once each crate is packaged and
@@ -192,7 +192,7 @@ bin/check-packaged-consumer
 ```
 
 **Each sibling declares the first `er7` version whose behaviour it
-relies on** (`version = "0.4"` beside the path), not `"0"`. With `"0"`, a
+relies on** (`version = "0.5"` beside the path), not `"0"`. With `"0"`, a
 sibling published while the workspace `er7` held unreleased changes would
 resolve to an older registry `er7` with different behaviour. The audit of
 2026-11-25 found exactly that: six MSH-2 characters gave `BadHeader` in the

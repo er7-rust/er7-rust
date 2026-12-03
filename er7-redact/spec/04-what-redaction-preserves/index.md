@@ -72,7 +72,19 @@ The skip is unconditional: it applies to rules and to the posture alike,
 and to every action. An explicitly written `PID-5 replace REDACTED` still
 leaves an empty `PID-5` empty.
 
-To *make* a position null, use `Action::Null`, which is the only way to
+`Action::Null` is no exception: a `null` rule naming a field, a
+repetition, a component, or a subcomponent that holds no text writes
+nothing and reports nothing. Writing `""` there would tell a receiver to
+delete a stored value the sender never mentioned. A node that holds text
+anywhere beneath it is collapsed as [§3.4](../03-actions/index.md) says.
+
+A leaf spelled `""` is the explicit null **only where `"` is not one of the
+message's delimiters**. Where it is (as the escape character, say), the
+same two characters are ordinary sender text: rules, the posture, the
+sweep, and `uncovered` treat them as text, and a `null` action aimed at
+them fails closed (D25).
+
+To *make* a position that carries text null, use `Action::Null`, which is the only way to
 write one ([§3.3](../03-actions/index.md)).
 
 ## 4.4 The delimiters are untouchable [D5]

@@ -149,7 +149,7 @@ let report = Redactor::new(Policy::patient_identifiers()).redact(&mut message)?;
 println!("{}", message.to_er7());`}</code></pre>
   <div class="prose">
     <p>
-      The built-in policy names about forty positions across <code>PID</code>, <code>NK1</code>,
+      The built-in policy names 77 positions across <code>PID</code>, <code>NK1</code>,
       <code>PV1</code>, <code>GT1</code>, and <code>IN1</code> — the fields that carry a patient
       identifier in every HL7 v2 release from 2.3 to 2.9.
     </p>

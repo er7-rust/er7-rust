@@ -302,8 +302,9 @@ impl Redactor {
     ///
     /// [`Error::NoReplacement`] if the policy applies an action that
     /// writes nothing (`Keep`, `Null`, or a custom action returning
-    /// `None`). Such a policy can only be built through the public
-    /// `unrecognised` field. The payload is never returned in that case:
+    /// `None`). [`Policy::on_unrecognised`] accepts `Null` and a custom
+    /// action; `Keep` gets there only through the public `unrecognised`
+    /// field. The payload is never returned in that case:
     /// writing it would be a silent fail-open (RCA-IN-2, RCA-IN-6).
     ///
     /// `Some(text)` is the payload itself where the policy passes it
@@ -344,8 +345,8 @@ impl Redactor {
             // An action that writes nothing cannot stand in for the
             // payload, and keeping the payload would leak it: fail
             // closed (RCA-IN-2, RCA-IN-6). `Policy::on_unrecognised`
-            // normalises `Keep` to `Pass`, while `Null` and custom actions
-            // returning `None` fail closed here.
+            // normalises `Keep` to `Pass`, but leaves `Null` and custom
+            // actions returning `None` as they are, to fail closed here.
             Unrecognised::Apply(action) => match action.apply(payload, self.key) {
                 Some(text) => Ok(Some(text)),
                 None => Err(Error::NoReplacement {
@@ -518,7 +519,9 @@ impl Redactor {
                 for (rep, node) in node.repetitions.iter().enumerate() {
                     for (component, node) in node.components.iter().enumerate() {
                         for (sub, leaf) in node.subcomponents.iter().enumerate() {
-                            if leaf.is_empty() || leaf.is_null() {
+                            if leaf.is_empty()
+                                || is_explicit_null(leaf.is_null(), &message.separators)
+                            {
                                 continue;
                             }
                             let covered = rules.iter().any(|path| {
@@ -544,6 +547,12 @@ impl Redactor {
         }
         gaps
     }
+}
+
+/// True when a node `er7` calls null really is the explicit null here. Where
+/// `"` is one of the delimiters, `""` is ordinary sender text (spec §4.3).
+fn is_explicit_null(is_null: bool, separators: &Separators) -> bool {
+    is_null && !separators.is_delimiter('"')
 }
 
 fn matches_segment(path: &Path, name: &str, occurrence: usize) -> bool {
@@ -640,7 +649,8 @@ impl Pass<'_> {
                 continue;
             };
             if action == &Action::Null && path.repetition.is_none() && path.component.is_none() {
-                if !field.is_null() {
+                // D3, D4: nothing to write over, or already null.
+                if !field.is_empty() && !is_explicit_null(field.is_null(), &self.separators) {
                     self.null_is_writable(at, number, 1, 1, 1)?;
                     self.learn_original(at.index, (number, None, None, None), action);
                     *field = null_field();
@@ -657,7 +667,7 @@ impl Pass<'_> {
                     continue;
                 };
                 if action == &Action::Null && path.component.is_none() {
-                    if !node.is_null() {
+                    if !node.is_empty() && !is_explicit_null(node.is_null(), &self.separators) {
                         self.null_is_writable(at, number, repetition, 1, 1)?;
                         let place = (number, Some(repetition), None, None);
                         self.learn_original(at.index, place, action);
@@ -690,7 +700,8 @@ impl Pass<'_> {
                 continue;
             };
             if action == &Action::Null && path.subcomponent.is_none() {
-                if !component.is_null() {
+                if !component.is_empty() && !is_explicit_null(component.is_null(), &self.separators)
+                {
                     self.null_is_writable(at, field, index, number, 1)?;
                     let place = (field, Some(index), Some(number), None);
                     self.learn_original(at.index, place, action);
@@ -768,7 +779,7 @@ impl Pass<'_> {
         at: At,
         action: &Action,
     ) -> Result<(), Error> {
-        if segment.name.is_empty() || segment.name == NULL {
+        if segment.name.is_empty() || is_explicit_null(segment.name == NULL, &self.separators) {
             return Ok(());
         }
         let path = Path {
@@ -823,7 +834,10 @@ impl Pass<'_> {
         action: &Action,
         (at, field, repetition, component, subcomponent): (At, usize, usize, usize, usize),
     ) -> Result<bool, Error> {
-        if leaf.is_empty() || leaf.is_null() || action == &Action::Keep {
+        if leaf.is_empty()
+            || is_explicit_null(leaf.is_null(), &self.separators)
+            || action == &Action::Keep
+        {
             return Ok(false);
         }
         if action == &Action::Null {
@@ -869,7 +883,7 @@ impl Pass<'_> {
     /// already known keeps the action that was collected first, matching
     /// the order [`Change`] rows already follow.
     fn learn(&mut self, leaf: &Subcomponent, action: &Action) {
-        if leaf.is_empty() || leaf.is_null() {
+        if leaf.is_empty() || is_explicit_null(leaf.is_null(), &self.separators) {
             return;
         }
         let value = leaf.value(&self.separators).to_lowercase();
@@ -967,7 +981,7 @@ impl Pass<'_> {
         if !is_standard_segment_id(&segment.name)
             && !self.named_segments.contains(&at.index)
             && !segment.name.is_empty()
-            && segment.name != NULL
+            && !is_explicit_null(segment.name == NULL, &self.separators)
             && let Some(action) = self.known.find(&segment.name.to_lowercase()).cloned()
         {
             self.redact_segment_name(segment, at, &action)?;
@@ -989,7 +1003,7 @@ impl Pass<'_> {
                         if self.named.contains(&position) {
                             continue;
                         }
-                        if leaf.is_empty() || leaf.is_null() {
+                        if leaf.is_empty() || is_explicit_null(leaf.is_null(), &self.separators) {
                             continue;
                         }
                         let value = leaf.value(&self.separators).to_lowercase();
@@ -1162,7 +1176,8 @@ impl KnownValues {
             }
         }
         for &index in &self.unindexed {
-            if best.is_none_or(|b| index < b) && contains_whole_word(leaf, &self.values[index].0) {
+            // No alphanumeric edge, so no boundary to require (spec §2.10).
+            if best.is_none_or(|b| index < b) && leaf.contains(&self.values[index].0) {
                 best = Some(index);
             }
         }
@@ -1189,31 +1204,21 @@ fn alphanumeric_runs(text: &str) -> impl Iterator<Item = (usize, &str)> {
     })
 }
 
-/// True when `needle` occurs at byte offset `start` in `haystack` with
-/// non-alphanumeric (or string-edge) boundaries on both sides.
+/// True when `needle` occurs at byte offset `start` in `haystack` as a whole
+/// word: on each side where `needle` itself begins or ends with an
+/// alphanumeric character, the neighbour is not one (spec §2.10).
 fn matches_whole_word_at(haystack: &str, start: usize, needle: &str) -> bool {
-    let Some(before) = haystack.get(..start) else {
+    let Some((before, after)) = haystack.split_at_checked(start) else {
         return false;
     };
-    before
-        .chars()
-        .next_back()
-        .is_none_or(|c| !c.is_alphanumeric())
-        && haystack[start..]
-            .strip_prefix(needle)
-            .is_some_and(|rest| rest.chars().next().is_none_or(|c| !c.is_alphanumeric()))
-}
-
-/// Both inputs are lowercase. Try each eligible start so an earlier
-/// partial-word occurrence cannot hide an overlapping whole word (D23).
-fn contains_whole_word(haystack: &str, needle: &str) -> bool {
-    let boundaries = haystack
-        .char_indices()
-        .filter(|&(_, c)| !c.is_alphanumeric())
-        .map(|(i, c)| i + c.len_utf8());
-    std::iter::once(0)
-        .chain(boundaries)
-        .any(|start| matches_whole_word_at(haystack, start, needle))
+    let Some(rest) = after.strip_prefix(needle) else {
+        return false;
+    };
+    let joined_before =
+        needle.starts_with(char::is_alphanumeric) && before.ends_with(char::is_alphanumeric);
+    let joined_after =
+        needle.ends_with(char::is_alphanumeric) && rest.starts_with(char::is_alphanumeric);
+    !joined_before && !joined_after
 }
 
 #[cfg(test)]
@@ -1696,17 +1701,26 @@ mod tests {
             let input = format!("MSH|^~\\&\rZXX|{short}|{long}|X{long}|X{long}Y|{long}");
             let mut message = er7::parse(&input).unwrap();
             let report = redact(policy(&["ZXX-1 clear", "ZXX-2 replace LONG"]), &mut message);
-            // Both values match field 5. The first rule wins.
-            assert_eq!(message.to_er7(), format!("MSH|^~\\&\rZXX||LONG||X{long}Y|"));
-            assert_eq!(
-                report_rows(&report),
-                [
-                    "ZXX[1]-1[1].1.1 clear",
-                    "ZXX[1]-2[1].1.1 replace LONG",
-                    "ZXX[1]-3[1].1.1 clear",
-                    "ZXX[1]-5[1].1.1 clear",
-                ]
-            );
+            // Both values match field 5. The first rule wins. Field 4 has a
+            // letter on each side, which matters only to a value that has an
+            // alphanumeric edge (spec §2.10).
+            let bounded = token.starts_with(char::is_alphanumeric);
+            let fourth = if bounded {
+                format!("X{long}Y")
+            } else {
+                String::new()
+            };
+            assert_eq!(message.to_er7(), format!("MSH|^~\\&\rZXX||LONG||{fourth}|"));
+            let mut rows = vec![
+                "ZXX[1]-1[1].1.1 clear",
+                "ZXX[1]-2[1].1.1 replace LONG",
+                "ZXX[1]-3[1].1.1 clear",
+            ];
+            if !bounded {
+                rows.push("ZXX[1]-4[1].1.1 clear");
+            }
+            rows.push("ZXX[1]-5[1].1.1 clear");
+            assert_eq!(report_rows(&report), rows);
         }
     }
 
@@ -2194,8 +2208,8 @@ mod tests {
         known.insert("jones".into(), &Action::Clear);
         let found = |leaf: &str| known.find(leaf).map(ToString::to_string);
         assert_eq!(found("ref #4471 seen"), Some("replace #4471".into()));
-        // A letter right before the `#` is not a word boundary.
-        assert_eq!(found("ref x#4471"), None);
+        // `#` is not alphanumeric, so nothing is needed before it.
+        assert_eq!(found("ref x#4471"), Some("replace #4471".into()));
         assert_eq!(
             found("spoke with mrs smith today"),
             Some("replace MRS SMITH".into())
@@ -2211,6 +2225,11 @@ mod tests {
         // Precedence across buckets: "mrs smith" was collected before
         // "smith", whichever word of the leaf is looked at first.
         assert_eq!(found("smith, mrs smith"), Some("replace MRS SMITH".into()));
+        // The naive reference: try every start.
+        let contains_whole_word = |leaf: &str, value: &str| {
+            leaf.char_indices()
+                .any(|(start, _)| matches_whole_word_at(leaf, start, value))
+        };
         let scan = |leaf: &str| {
             known
                 .values
@@ -2583,6 +2602,91 @@ mod tests {
         }
         assert_eq!(merge.query("NK1-16").unwrap().as_deref(), Some("1970"));
         assert_eq!(merge.query("MRG-7.1").unwrap().as_deref(), Some("REDACTED"));
+    }
+
+    #[test]
+    fn a_boundary_is_needed_only_beside_an_alphanumeric_edge() {
+        // Spec §2.10: each side is judged by the value's own edge character.
+        let mut known = KnownValues::default();
+        for value in ["(919)379-1212", "acme inc.", "---"] {
+            known.insert(value.to_string(), &Action::redacted());
+        }
+        for leaf in ["tel(919)379-1212", "acme inc.west", "a---b", "---"] {
+            assert!(known.find(leaf).is_some(), "{leaf}");
+        }
+        for leaf in ["(919)379-12125", "xacme inc.", "--"] {
+            assert!(known.find(leaf).is_none(), "{leaf}");
+        }
+
+        let mut message =
+            er7::parse("MSH|^~\\&|LAB\rPID|1||||||||||||(919)379-1212\rNTE|1||Tel(919)379-1212")
+                .unwrap();
+        redact(Policy::patient_identifiers(), &mut message);
+        assert!(
+            !message.to_er7().contains("379-1212"),
+            "{}",
+            message.to_er7()
+        );
+    }
+
+    #[test]
+    fn a_null_rule_leaves_empty_positions_empty() {
+        // D3, spec §4.3: `""` in an empty position would tell a receiver to
+        // delete a value the sender never mentioned.
+        let text = "MSH|^~\\&|LAB\rPID|1||9||^JOHN~|^^|a&^b";
+        for rule in [
+            "PID-2 null",
+            "PID-5[1].1 null",
+            "PID-5[2] null",
+            "PID-6 null",
+            "PID-6[1] null",
+            "PID-6.2 null",
+            "PID-7.1.2 null",
+        ] {
+            let mut message = er7::parse(text).unwrap();
+            let report = redact(policy(&[rule]), &mut message);
+            assert!(report.is_empty(), "{rule}: {report}");
+            assert_eq!(message.to_er7(), text, "{rule}");
+        }
+
+        let mut message = er7::parse(text).unwrap();
+        redact(policy(&["PID null"]), &mut message);
+        assert_eq!(
+            message.to_er7(),
+            "MSH|^~\\&|LAB\rPID|\"\"||\"\"||\"\"|^^|\"\""
+        );
+    }
+
+    #[test]
+    fn two_quotes_are_text_when_quote_is_a_delimiter() {
+        // Spec §4.3: with `"` as the escape character, `""` is not a null.
+        let text = "MSH|^~\"&|LAB\rPID|\"\"\r\"\"|x";
+        let message = er7::parse(text).unwrap();
+        let gaps = Redactor::new(Policy::accept_all()).uncovered(&message);
+        assert!(gaps.iter().any(|p| p.to_string() == "PID[1]-1[1].1.1"));
+
+        for (policy, written) in [
+            (policy(&["PID-1 replace X"]), "X"),
+            (Policy::reject_all(), "REDACTED"),
+        ] {
+            let mut message = er7::parse(text).unwrap();
+            redact(policy, &mut message);
+            assert_eq!(message.query("PID-1").unwrap().as_deref(), Some(written));
+        }
+
+        for rule in [
+            "PID-1 null",
+            "PID-1[1] null",
+            "PID-1.1 null",
+            "PID-1.1.1 null",
+        ] {
+            let mut message = er7::parse(text).unwrap();
+            let result = Redactor::new(policy(&[rule])).redact(&mut message);
+            assert!(
+                matches!(result, Err(Error::NullUnrepresentable { .. })),
+                "{rule}"
+            );
+        }
     }
 
     #[test]

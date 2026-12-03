@@ -15,8 +15,11 @@
 //! by spec §10, and pinned by the `cli_*` tests in `tests/main.rs`.
 #![forbid(unsafe_code)]
 
+use std::ffi::{OsStr, OsString};
 use std::fmt::Write as _;
+use std::fs::{File, OpenOptions, Permissions};
 use std::io::{Read, Write};
+use std::path::{Path as OsPath, PathBuf};
 use std::process::ExitCode;
 
 use er7::{Message, Path, RenderOptions, Terminator};
@@ -43,10 +46,12 @@ Options:
                            header included
       --all-but-the-header Reject every value no rule names, but keep the
                            MSH header so the message stays routable
-  -k, --key <KEY>          Pseudonym key, a number; default 0
+  -k, --key <KEY>          Pseudonym key, a number; default 0. Not secret
+                           here: visible in ps and in shell history
   -m, --message <N>        Use only the Nth message of the input
   -t, --terminator <KIND>  Segment terminator to write: cr (default), lf, crlf
-  -o, --output <FILE>      Write to FILE instead of standard output
+  -o, --output <FILE>      Write to FILE instead of standard output; the file
+                           is replaced in one step, or left as it was
       --report             Write what would change, and not the message
       --uncovered          Write the positions no rule names, and not the
                            message
@@ -56,7 +61,8 @@ Options:
 
 With no --policy, --rule, or posture flag, the built-in policy of the
 crate's spec section 5.1 is applied: the patient identifiers in PID, NK1,
-PV1, GT1, and IN1. It is a starting point, not a compliance certification.
+PV1, GT1, IN1, IN2, and MRG. It is a starting point, not a compliance
+certification.
 
 A payload that is not ER7 fails the run, unless a policy file says to pass
 it through or to mask it whole, or --reject-all masks it.
@@ -84,7 +90,7 @@ fn fail<T>(message: impl Into<String>) -> Result<T, Exit> {
 }
 
 struct Cli {
-    policies: Vec<String>,
+    policies: Vec<OsString>,
     rules: Vec<String>,
     start: Option<Start>,
     accept_all: bool,
@@ -93,8 +99,8 @@ struct Cli {
     show_policy: bool,
     which: Option<usize>,
     terminator: Terminator,
-    input: Option<String>,
-    output: Option<String>,
+    input: Option<OsString>,
+    output: Option<OsString>,
 }
 
 fn parse_terminator(text: &str) -> Result<Terminator, Exit> {
@@ -106,7 +112,15 @@ fn parse_terminator(text: &str) -> Result<Terminator, Exit> {
     }
 }
 
-fn set_input(input: &mut Option<String>, path: String) -> Result<(), Exit> {
+/// An option's argument that must be text rather than a file name.
+fn utf8(value: OsString, name: &str) -> Result<String, Exit> {
+    match value.into_string() {
+        Ok(text) => Ok(text),
+        Err(_) => fail(format!("{name} wants UTF-8 text")),
+    }
+}
+
+fn set_input(input: &mut Option<OsString>, path: OsString) -> Result<(), Exit> {
     if input.is_some() {
         return fail("more than one input file given");
     }
@@ -120,7 +134,7 @@ enum Parsed {
 }
 
 fn parse_args() -> Result<Parsed, Exit> {
-    let mut policies: Vec<String> = Vec::new();
+    let mut policies: Vec<OsString> = Vec::new();
     let mut rules: Vec<String> = Vec::new();
     let mut start: Option<Start> = None;
     let mut accept_all = false;
@@ -130,10 +144,11 @@ fn parse_args() -> Result<Parsed, Exit> {
     let mut show_policy = false;
     let mut which: Option<usize> = None;
     let mut terminator = Terminator::Cr;
-    let mut input: Option<String> = None;
-    let mut output: Option<String> = None;
+    let mut input: Option<OsString> = None;
+    let mut output: Option<OsString> = None;
 
-    let mut args = std::env::args().skip(1);
+    // Not `args`, which panics on a file name that is not UTF-8.
+    let mut args = std::env::args_os().skip(1);
     let mut after_options = false;
     while let Some(arg) = args.next() {
         if after_options {
@@ -144,7 +159,8 @@ fn parse_args() -> Result<Parsed, Exit> {
             Some(value) => Ok(value),
             None => fail(format!("missing value for {name}")),
         };
-        match arg.as_str() {
+        // Every option is UTF-8; anything else is a file name or a mistake.
+        match arg.to_str().unwrap_or_default() {
             "--" => after_options = true,
             "-h" | "--help" => return Ok(Parsed::Print(format!("{USAGE}\n"))),
             "-V" | "--version" => {
@@ -173,27 +189,31 @@ fn parse_args() -> Result<Parsed, Exit> {
             "--uncovered" => uncovered_only = true,
             "--show-policy" => show_policy = true,
             "-p" | "--policy" => policies.push(value("--policy")?),
-            "-r" | "--rule" => rules.push(value("--rule")?),
+            "-r" | "--rule" => rules.push(utf8(value("--rule")?, "--rule")?),
             "-o" | "--output" => output = Some(value("--output")?),
             "-k" | "--key" => {
-                let text = value("--key")?;
+                let text = utf8(value("--key")?, "--key")?;
                 match text.parse::<u64>() {
                     Ok(n) => key = n,
                     Err(_) => return fail(format!("--key wants a number, not {text:?}")),
                 }
             }
             "-m" | "--message" => {
-                let text = value("--message")?;
+                let text = utf8(value("--message")?, "--message")?;
                 match text.parse::<usize>() {
                     Ok(n) if n >= 1 => which = Some(n),
                     _ => return fail(format!("--message wants a number from 1, not {text:?}")),
                 }
             }
-            "-t" | "--terminator" => terminator = parse_terminator(&value("--terminator")?)?,
+            "-t" | "--terminator" => {
+                terminator = parse_terminator(&utf8(value("--terminator")?, "--terminator")?)?;
+            }
             // Guarded like any other input: without the check, a second
             // "-" would silently replace the first input with stdin.
-            "-" => set_input(&mut input, "-".to_string())?,
-            _ if arg.starts_with('-') => return fail(format!("unknown option: {arg}")),
+            "-" => set_input(&mut input, arg)?,
+            _ if arg.as_encoded_bytes().starts_with(b"-") => {
+                return fail(format!("unknown option: {}", arg.to_string_lossy()));
+            }
             _ => set_input(&mut input, arg)?,
         }
     }
@@ -421,7 +441,7 @@ impl Payload {
 fn policy(
     start: Option<Start>,
     accept_all: bool,
-    policies: &[String],
+    policies: &[OsString],
     rules: &[String],
 ) -> Result<Policy, Exit> {
     // The CLI's own empty policy still refuses a payload it cannot read,
@@ -447,13 +467,14 @@ fn policy(
         policy.search_known_values = false;
     }
     for path in policies {
+        let name = OsPath::new(path).display();
         let text = match std::fs::read_to_string(path) {
             Ok(text) => text,
-            Err(e) => return fail(format!("reading {path}: {e}")),
+            Err(e) => return fail(format!("reading {name}: {e}")),
         };
         match Policy::parse(&text) {
             Ok(parsed) => policy.append(parsed),
-            Err(e) => return fail(format!("{path}: {e}")),
+            Err(e) => return fail(format!("{name}: {e}")),
         }
     }
     for text in rules {
@@ -471,30 +492,101 @@ fn policy(
     Ok(policy)
 }
 
-fn read_input(path: Option<&str>) -> Result<String, Exit> {
+fn read_input(path: Option<&OsStr>) -> Result<String, Exit> {
     match path {
-        None | Some("-") => {
+        Some(path) if path != "-" => match std::fs::read_to_string(path) {
+            Ok(text) => Ok(text),
+            Err(e) => fail(format!("reading {}: {e}", OsPath::new(path).display())),
+        },
+        _ => {
             let mut buffer = String::new();
             match std::io::stdin().read_to_string(&mut buffer) {
                 Ok(_) => Ok(buffer),
                 Err(e) => fail(format!("reading standard input: {e}")),
             }
         }
-        Some(path) => match std::fs::read_to_string(path) {
-            Ok(text) => Ok(text),
-            Err(e) => fail(format!("reading {path}: {e}")),
-        },
     }
 }
 
-fn write_output(path: Option<&str>, text: &str) -> Result<(), Exit> {
-    match path {
-        Some(path) => match std::fs::write(path, text) {
+fn write_output(path: Option<&OsStr>, text: &str) -> Result<(), Exit> {
+    match path.map(OsPath::new) {
+        Some(path) => match write_file(path, text) {
             Ok(()) => Ok(()),
-            Err(e) => fail(format!("writing {path}: {e}")),
+            Err(e) => fail(format!("writing {}: {e}", path.display())),
         },
         None => write_to(std::io::stdout(), text),
     }
+}
+
+/// Write `--output` so that the destination holds its old text or the new,
+/// never part of either (spec §10.3).
+fn write_file(path: &OsPath, text: &str) -> std::io::Result<()> {
+    // Resolving a link replaces the file it names and leaves the link.
+    let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    match std::fs::symlink_metadata(&target) {
+        // A device, a pipe, or a dangling link cannot be replaced by a
+        // rename; nor can what `/dev` stands for, such as `/dev/stdout`.
+        Ok(found) if !found.is_file() || target.starts_with("/dev") => {
+            std::fs::write(&target, text)
+        }
+        Ok(found) => {
+            // A rename would replace a read-only file, so ask first.
+            OpenOptions::new().write(true).open(&target)?;
+            replace_file(&target, Some(found.permissions()), text)
+        }
+        Err(_) => replace_file(&target, None, text),
+    }
+}
+
+/// Write a temporary file beside `target`, then rename it over `target`.
+fn replace_file(
+    target: &OsPath,
+    permissions: Option<Permissions>,
+    text: &str,
+) -> std::io::Result<()> {
+    let (temporary, file) = create_temporary(directory_of(target))?;
+    let replaced = fill(file, permissions, text).and_then(|()| std::fs::rename(&temporary, target));
+    if replaced.is_err() {
+        // The failure worth reporting is the one already in hand.
+        let _ = std::fs::remove_file(&temporary);
+    }
+    replaced
+}
+
+fn directory_of(path: &OsPath) -> &OsPath {
+    match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => OsPath::new("."),
+    }
+}
+
+/// A new file in `directory`, under a name nothing else holds.
+fn create_temporary(directory: &OsPath) -> std::io::Result<(PathBuf, File)> {
+    let mut attempt = 0_u8;
+    loop {
+        let name = format!(".er7-redact-{}-{attempt}.tmp", std::process::id());
+        let candidate = directory.join(name);
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
+            Ok(file) => return Ok((candidate, file)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && attempt < u8::MAX => {
+                attempt = attempt.saturating_add(1);
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+fn fill(mut file: File, permissions: Option<Permissions>, text: &str) -> std::io::Result<()> {
+    // Before the text goes in, so it is never more readable than before.
+    if let Some(permissions) = permissions {
+        file.set_permissions(permissions)?;
+    }
+    file.write_all(text.as_bytes())?;
+    file.sync_all()
 }
 
 fn write_to(mut writer: impl Write, text: &str) -> Result<(), Exit> {
@@ -595,6 +687,32 @@ mod tests {
         fn flush(&mut self) -> std::io::Result<()> {
             Ok(())
         }
+    }
+
+    #[test]
+    fn a_failed_replacement_leaves_no_temporary_file() {
+        let directory =
+            std::env::temp_dir().join(format!("er7-redact-atomic-{}", std::process::id()));
+        let occupied = directory.join("occupied");
+        std::fs::create_dir_all(occupied.join("child")).unwrap();
+        // A name already taken is stepped over, not overwritten.
+        let taken = directory.join(format!(".er7-redact-{}-0.tmp", std::process::id()));
+        std::fs::write(&taken, "mine").unwrap();
+
+        // A file cannot be renamed over a directory.
+        assert!(replace_file(&occupied, None, "text").is_err());
+        assert_eq!(std::fs::read_to_string(&taken).unwrap(), "mine");
+        assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 2);
+
+        // Writing to a directory fails as it always did.
+        assert!(write_file(&occupied, "text").is_err());
+        std::fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn a_bare_file_name_is_written_in_the_current_directory() {
+        assert_eq!(directory_of(OsPath::new("out.er7")), OsPath::new("."));
+        assert_eq!(directory_of(OsPath::new("a/out.er7")), OsPath::new("a"));
     }
 
     #[test]

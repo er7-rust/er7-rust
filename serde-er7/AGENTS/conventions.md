@@ -85,7 +85,7 @@ Every public item carries a rustdoc comment, in this shape:
    anyway), plus intra-doc links to sibling items and to the wrapped `er7`
    type.
 
-`src/lib.rs` carries `#![warn(missing_docs)]`, and
+`src/lib.rs` carries `#![deny(missing_docs)]`, and
 `cargo rustdoc --lib -- -D warnings -D missing-docs` must be clean — including doc
 comments on struct fields, not only on the types.
 

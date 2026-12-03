@@ -18,7 +18,7 @@ use crate::Separators;
 pub(crate) struct Ref<'a, T>(pub(crate) &'a T);
 
 /// A borrowed list of nodes, serialized as one sequence with a known length
-/// (which a positional format such as bincode requires).
+/// (which a positional format such as postcard requires).
 struct Seq<'a, T>(&'a [T]);
 
 impl<'a, T> Serialize for Seq<'a, T>

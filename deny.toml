@@ -26,6 +26,8 @@ no-default-features = false
 ignore = []
 
 [licenses]
+# NCSA is used only by er7/fuzz, so it is unmatched in the root workspace.
+unused-allowed-license = "allow"
 # The seven licenses this workspace itself is published under (LICENSE.md),
 # plus what its dependency tree actually carries: unicode-ident's
 # Unicode-3.0, and NCSA from er7/fuzz's libfuzzer-sys. Nothing here is a

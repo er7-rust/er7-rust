@@ -113,10 +113,10 @@ that can be refreshed from upstream.
 
 The header's three controls — text size, theme, and share — are Lily's
 own published Svelte helper packages, not hand-rolled:
-[`lily-design-system-svelte-theme-picker`](https://www.npmjs.com/package/lily-design-system-svelte-theme-picker),
-[`-text-size-picker`](https://www.npmjs.com/package/lily-design-system-svelte-text-size-picker), and
-[`-share-picker`](https://www.npmjs.com/package/lily-design-system-svelte-share-picker), plus
-[`lily-design-system-svelte-headless`](https://www.npmjs.com/package/lily-design-system-svelte-headless)
+[`@lilydesignsystem/svelte-theme-picker`](https://www.npmjs.com/package/@lilydesignsystem/svelte-theme-picker),
+[`-text-size-picker`](https://www.npmjs.com/package/@lilydesignsystem/svelte-text-size-picker), and
+[`-share-picker`](https://www.npmjs.com/package/@lilydesignsystem/svelte-share-picker), plus
+[`@lilydesignsystem/svelte-headless`](https://www.npmjs.com/package/@lilydesignsystem/svelte-headless)
 as a dependency for future interactive components (not yet used by any
 page). All four ship zero CSS by design — Lily is headless — so the
 `.theme-picker*`/`.text-size-picker*`/`.share-picker*` rules, and the

@@ -5,7 +5,8 @@
 //! HL7 path that names it — because the hardest thing about a pipe-hat
 //! message is working out which position a value is actually in. Every
 //! label is a valid `--query` argument, so a path read off the outline can
-//! be pasted straight back in.
+//! be pasted straight back in. The exception, a segment name no path can
+//! spell, is marked with `!`.
 //!
 //! This binary adds no behaviour of its own: everything it prints is the
 //! library's output, formatted. It uses the published public API only, so
@@ -17,8 +18,10 @@
 #![forbid(unsafe_code)]
 
 use std::collections::HashMap;
+use std::ffi::{OsStr, OsString};
 use std::fmt::Write as _;
 use std::io::{Read, Write};
+use std::path::Path;
 use std::process::ExitCode;
 
 use er7::{Message, RenderOptions, Subcomponent, Terminator};
@@ -83,11 +86,11 @@ struct Cli {
     raw: bool,
     which: Option<usize>,
     terminator: Terminator,
-    input: Option<String>,
-    output: Option<String>,
+    input: Option<OsString>,
+    output: Option<OsString>,
 }
 
-fn set_input(input: &mut Option<String>, path: String) -> Result<(), Exit> {
+fn set_input(input: &mut Option<OsString>, path: OsString) -> Result<(), Exit> {
     if input.is_some() {
         return fail("more than one input file given");
     }
@@ -100,16 +103,24 @@ enum Parsed {
     Run(Cli),
 }
 
+/// The value of an option that has to be text.
+fn utf8(name: &str, value: OsString) -> Result<String, Exit> {
+    value
+        .into_string()
+        .or_else(|_| fail(format!("{name} wants UTF-8 text")))
+}
+
 fn parse_args() -> Result<Parsed, Exit> {
     let mut queries: Vec<String> = Vec::new();
     let mut normalize = false;
     let mut raw = false;
     let mut which: Option<usize> = None;
     let mut terminator = Terminator::Cr;
-    let mut input: Option<String> = None;
-    let mut output: Option<String> = None;
+    let mut input: Option<OsString> = None;
+    let mut output: Option<OsString> = None;
 
-    let mut args = std::env::args().skip(1);
+    // `args` panics on an argument that is not UTF-8 (spec §12.1).
+    let mut args = std::env::args_os().skip(1);
     let mut after_options = false;
     while let Some(arg) = args.next() {
         if after_options {
@@ -120,7 +131,9 @@ fn parse_args() -> Result<Parsed, Exit> {
             Some(value) => Ok(value),
             None => fail(format!("missing value for {name}")),
         };
-        match arg.as_str() {
+        // A non-UTF-8 argument matches no option; the lossy text only has to
+        // differ from every one of them.
+        match arg.to_string_lossy().as_ref() {
             "--" => after_options = true,
             "-h" | "--help" => return Ok(Parsed::Print(format!("{USAGE}\n"))),
             "-V" | "--version" => {
@@ -131,17 +144,17 @@ fn parse_args() -> Result<Parsed, Exit> {
             }
             "-n" | "--normalize" => normalize = true,
             "-r" | "--raw" => raw = true,
-            "-q" | "--query" => queries.push(value("--query")?),
+            "-q" | "--query" => queries.push(utf8("--query", value("--query")?)?),
             "-o" | "--output" => output = Some(value("--output")?),
             "-m" | "--message" => {
-                let text = value("--message")?;
+                let text = utf8("--message", value("--message")?)?;
                 match text.parse::<usize>() {
                     Ok(n) if n >= 1 => which = Some(n),
                     _ => return fail(format!("--message wants a number from 1, not {text:?}")),
                 }
             }
             "-t" | "--terminator" => {
-                let text = value("--terminator")?;
+                let text = utf8("--terminator", value("--terminator")?)?;
                 terminator = match text.as_str() {
                     "cr" => Terminator::Cr,
                     "lf" => Terminator::Lf,
@@ -152,8 +165,10 @@ fn parse_args() -> Result<Parsed, Exit> {
             // Guarded like any other input argument: without the check, a
             // second input given as "-" would silently replace the first
             // and read standard input instead of the named file.
-            "-" => set_input(&mut input, "-".to_string())?,
-            _ if arg.starts_with('-') => return fail(format!("unknown option: {arg}")),
+            "-" => set_input(&mut input, arg)?,
+            option if option.starts_with('-') => {
+                return fail(format!("unknown option: {}", for_display(option)));
+            }
             _ => set_input(&mut input, arg)?,
         }
     }
@@ -229,9 +244,9 @@ fn run() -> Result<(), Exit> {
     write_output(cli.output.as_deref(), &rendered)
 }
 
-fn read_input(path: Option<&str>) -> Result<String, Exit> {
-    match path {
-        None | Some("-") => {
+fn read_input(path: Option<&OsStr>) -> Result<String, Exit> {
+    match path.filter(|&path| path != "-") {
+        None => {
             let mut buffer = String::new();
             match std::io::stdin().read_to_string(&mut buffer) {
                 Ok(_) => Ok(buffer),
@@ -240,16 +255,16 @@ fn read_input(path: Option<&str>) -> Result<String, Exit> {
         }
         Some(path) => match std::fs::read_to_string(path) {
             Ok(text) => Ok(text),
-            Err(e) => fail(format!("reading {path}: {e}")),
+            Err(e) => fail(format!("reading {}: {e}", Path::new(path).display())),
         },
     }
 }
 
-fn write_output(path: Option<&str>, text: &str) -> Result<(), Exit> {
+fn write_output(path: Option<&OsStr>, text: &str) -> Result<(), Exit> {
     match path {
         Some(path) => match std::fs::write(path, text) {
             Ok(()) => Ok(()),
-            Err(e) => fail(format!("writing {path}: {e}")),
+            Err(e) => fail(format!("writing {}: {e}", Path::new(path).display())),
         },
         None => write_to(std::io::stdout(), text),
     }
@@ -346,11 +361,12 @@ fn rows(message: &Message, raw: bool) -> Vec<(String, String)> {
         let (total, occurrence) = counts
             .get_mut(segment.name.as_str())
             .expect("segment counted above");
+        let name = label_name(&segment.name);
         let prefix = if *total > 1 {
             *occurrence += 1;
-            format!("{}[{occurrence}]", segment.name)
+            format!("{name}[{occurrence}]")
         } else {
-            segment.name.clone()
+            name
         };
         for (index, field) in segment.fields.iter().enumerate() {
             let number = index + 1;
@@ -381,6 +397,17 @@ fn rows(message: &Message, raw: bool) -> Vec<(String, String)> {
         }
     }
     rows
+}
+
+/// A segment name as an outline label writes it. A name a path cannot spell
+/// (spec §8.1) is marked with `!`, so that `--query` refuses the label rather
+/// than selecting some other segment (spec §12.3).
+fn label_name(name: &str) -> String {
+    if !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric()) {
+        name.to_string()
+    } else {
+        format!("!{}", for_display(name))
+    }
 }
 
 fn push_repetition(

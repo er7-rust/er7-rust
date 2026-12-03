@@ -15,7 +15,7 @@ see the `er7` spec's own glossary (its spec §19).
 : This crate's implementations are written against `serde::Serializer`/
   `Deserializer`, the trait-level abstraction, rather than against any one
   format's concrete API — so the same code works unmodified with
-  `serde_json`, `serde_yaml`, `bincode`, or any other Serde-compatible
+  `serde_json`, `serde_yaml`, `postcard`, or any other Serde-compatible
   crate. See [§3](../03-dependencies-and-format-agnosticism/index.md).
 
 **Round trip**

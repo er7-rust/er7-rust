@@ -360,7 +360,7 @@ fn the_crate_has_one_runtime_dependency() {
     }
     assert_eq!(
         dependencies,
-        [r#"er7 = { path = "../er7", version = "0.4" }"#]
+        [r#"er7 = { path = "../er7", version = "0.5" }"#]
     );
 }
 
@@ -835,6 +835,94 @@ fn cli_rejects_invalid_and_incomplete_arguments() {
         assert!(stdout.is_empty(), "{args:?}: {stdout}");
         assert!(stderr.contains(expected), "{args:?}: {stderr}");
     }
+}
+
+#[test]
+fn cli_output_replaces_the_file_in_one_step() {
+    // Spec §10.3.
+    let directory = cli_support::TestDirectory::new();
+    let file = directory.path().join("message.er7");
+    std::fs::write(&file, ADT).unwrap();
+    let name = file.to_string_lossy().into_owned();
+    let (ok, _, stderr) = cli(&["--output", &name, &name], "");
+    assert!(ok, "{stderr}");
+    let written = std::fs::read_to_string(&file).unwrap();
+    assert!(written.contains("REDACTED"), "{written}");
+    assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_output_keeps_permissions_links_and_devices() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let directory = cli_support::TestDirectory::new();
+    let file = directory.path().join("out.er7");
+    let link = directory.path().join("link.er7");
+    std::fs::write(&file, "old").unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
+    symlink(&file, &link).unwrap();
+    let (ok, _, stderr) = cli(&["-o", &link.to_string_lossy()], ADT);
+    assert!(ok, "{stderr}");
+    assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
+    assert!(std::fs::read_to_string(&file).unwrap().starts_with("MSH"));
+    let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+
+    // A read-only destination is refused and left alone.
+    std::fs::write(directory.path().join("locked"), "old").unwrap();
+    let locked = directory.path().join("locked");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o400)).unwrap();
+    // A privileged user can write it anyway, so only then is there nothing
+    // to assert.
+    if std::fs::OpenOptions::new()
+        .write(true)
+        .open(&locked)
+        .is_err()
+    {
+        let (ok, _, stderr) = cli(&["-o", &locked.to_string_lossy()], ADT);
+        assert!(!ok);
+        assert!(stderr.contains("writing"), "{stderr}");
+        assert_eq!(std::fs::read_to_string(&locked).unwrap(), "old");
+    }
+
+    // A device is written to, not replaced.
+    let (ok, _, stderr) = cli(&["-o", "/dev/null"], ADT);
+    assert!(ok, "{stderr}");
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_never_panics_on_an_argument_that_is_not_utf8() {
+    // Spec §10.1.
+    use std::os::unix::ffi::OsStrExt;
+
+    let bad = std::ffi::OsStr::from_bytes(b"bad\xff");
+    let option = std::ffi::OsStr::from_bytes(b"--bad\xff");
+    let run = |args: &[&std::ffi::OsStr]| {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_er7-redact"))
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1), "{args:?}");
+        String::from_utf8_lossy(&output.stderr).into_owned()
+    };
+    let word = std::ffi::OsStr::new;
+    assert!(run(&[bad]).contains("reading"));
+    assert!(run(&[word("--"), bad]).contains("reading"));
+    assert!(run(&[word("--policy"), bad]).contains("reading"));
+    assert!(run(&[option]).contains("unknown option"));
+    for name in ["--rule", "--key", "--message", "--terminator"] {
+        assert!(run(&[word(name), bad]).contains("UTF-8"), "{name}");
+    }
+}
+
+#[test]
+fn cli_help_warns_that_the_key_is_visible() {
+    let (ok, stdout, _) = cli(&["--help"], "");
+    assert!(ok);
+    assert!(stdout.contains("visible in ps"), "{stdout}");
 }
 
 #[test]

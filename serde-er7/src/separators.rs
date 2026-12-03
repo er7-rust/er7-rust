@@ -108,6 +108,10 @@ pub(crate) struct SeparatorsVisitor {
     pub(crate) strict: bool,
 }
 
+/// What a positional input of the wrong length is told it should have been
+/// (spec §5.1).
+const SEQUENCE: &str = "a Separators sequence of 6 elements: field, component, repetition, escape, subcomponent, truncation";
+
 impl<'de> Visitor<'de> for SeparatorsVisitor {
     type Value = Separators;
 
@@ -182,15 +186,15 @@ impl<'de> Visitor<'de> for SeparatorsVisitor {
         let mut delimiters = ['\0'; 5];
         for (index, slot) in delimiters.iter_mut().enumerate() {
             let Some(c) = seq.next_element()? else {
-                return Err(de::Error::invalid_length(index, &self));
+                return Err(de::Error::invalid_length(index, &SEQUENCE));
             };
             *slot = c;
         }
         let Some(truncation) = seq.next_element()? else {
-            return Err(de::Error::invalid_length(5, &self));
+            return Err(de::Error::invalid_length(5, &SEQUENCE));
         };
         if seq.next_element::<de::IgnoredAny>()?.is_some() {
-            return Err(de::Error::invalid_length(FIELDS.len() + 1, &self));
+            return Err(de::Error::invalid_length(FIELDS.len() + 1, &SEQUENCE));
         }
         let [field, component, repetition, escape, subcomponent] = delimiters;
         build_separators(er7::Separators {

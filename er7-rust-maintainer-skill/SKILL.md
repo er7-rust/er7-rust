@@ -33,7 +33,7 @@ straight to the code.
 
 ## Repo layout (verified)
 
-- Cargo workspace (`Cargo.toml`, resolver 2): `er7`, `er7-redact`, `serde-er7`, plus `er7-bench` and `er7-redact-bench` (criterion). Toolchain pinned in `rust-toolchain.toml` (1.100.0 with clippy, llvm-tools, rustfmt); crates declare `rust-version` (er7: 1.98, N-2 policy: `spec/rust-msrv-n-minus-2`).
+- Cargo workspace (`Cargo.toml`, resolver 2): `er7`, `er7-redact`, `serde-er7`, plus `er7-bench` and `er7-redact-bench` (criterion). Toolchain pinned in `rust-toolchain.toml` (1.100.1 with clippy, llvm-tools, rustfmt); crates declare `rust-version` (er7: 1.98, N-2 policy: `spec/rust-msrv-n-minus-2`).
 - Each crate has `AGENTS.md`, `AGENTS/*.md` topic guides (architecture, conventions, release, safety, spec-driven-development, testing, workflows), `spec/NN-*/`, `docs/`, `examples/`, `fuzz/` (er7), `tests/`.
 - Workspace-level specs: `spec/` (family-policy, agent-skills, rust-checked-arithmetic, trusted-publishing, hl7-trademarks-fair-use, software-bills-of-materials, ...). Plan/tasks: `plan.md`, `tasks.md`; per-crate backlog in `spec/17-open-tasks`.
 - Site: `er7-rust.github.io/` (pnpm; `make site-dev`, `make site-check`).
@@ -42,7 +42,7 @@ straight to the code.
 
 ## Make targets
 
-`make help` lists them: `check-trademarks`, `test-coverage` (100% published-source line coverage via cargo-llvm-cov), `ci-minimum-supported-rust-version` (N-2 and N-1), `github-pages` / `publish` (push monorepo, then split the site subdir to the `github-pages` remote), `site-dev`, `site-check`, `test-benchmarks`.
+`make help` lists them: `check-trademarks`, `test-coverage` (tarpaulin, 95% floor; CI runs the strict `bin/test-coverage --llvm`, 100% of lines), `ci-minimum-supported-rust-version` (N-2 and N-1), `github-pages` / `publish` (push monorepo, then split the site subdir to the `github-pages` remote), `site-dev`, `site-check`, `test-benchmarks`.
 
 ## The one discipline that binds every change
 

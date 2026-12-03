@@ -79,7 +79,7 @@ static/sitemap.xml         Must stay in step with the routes
 - **Keyed `{#each}`.** Always `{#each items as item (item.key)}`.
 - **TypeScript everywhere**, including `<script lang="ts">` in components.
 - **No new dependencies** without the user asking. As of 2026-08-31 the
-  user has asked for four: `lily-design-system-svelte-theme-picker`,
+  user has asked for four: `@lilydesignsystem/svelte-theme-picker`,
   `-text-size-picker`, `-share-picker`, and `-headless` (the last, unused
   by any page yet, for future interactive components) — see "Header
   controls" below. Nothing else; the site still ships no other runtime

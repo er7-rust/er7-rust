@@ -52,7 +52,7 @@ Subcomponent { raw: String }
 | `segment_at(&str, usize)` | `Option<&Segment>` | the 1-based Nth of that name |
 | `segment_at_mut(&str, usize)` | `Option<&mut Segment>` | the same, mutable |
 | `segments_named(&str)` | `impl Iterator<Item = &Segment>` | every segment with that name |
-| `header()` | `Option<&Segment>` | the first segment, which declared the delimiters |
+| `header()` | `Option<&Segment>` | the first segment (the header, after `parse`); not checked, so filter with `is_header()` for `parse_with` or hand-built trees |
 | `query(&str)` | `Result<Option<String>, Error>` | first match at a path, decoded |
 | `query_all(&str)` | `Result<Vec<String>, Error>` | every match, decoded |
 | `query_path(&Path)` | `Vec<String>` | every match, decoded, path pre-parsed |

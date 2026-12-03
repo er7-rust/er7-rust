@@ -24,7 +24,7 @@ updates:
       interval: weekly
       day: monday
   - package-ecosystem: github-actions
-    directory: /er7-rust.github.io
+    directory: /er7-rust.github.io/.github/workflows
     schedule:
       interval: weekly
       day: monday

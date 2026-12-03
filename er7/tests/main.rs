@@ -421,6 +421,70 @@ fn cli_rejects_invalid_and_incomplete_arguments() {
 }
 
 #[test]
+fn cli_outline_marks_segment_names_that_cannot_be_queried() {
+    let input = "MSH|^~\\&\rZ_1|a\r  PID|b\r|c\rBTSé|d\rZ\x1b|e\rPID|f";
+    let (ok, outline, stderr) = cli(&[], input);
+    assert!(ok, "{stderr}");
+    for row in [
+        "!Z_1-1",
+        "!  PID-1",
+        "!-1",
+        "!BTSé-1",
+        "!Z\\u{1b}-1",
+        "\nPID-1",
+    ] {
+        assert!(outline.contains(row), "{row:?}: {outline}");
+    }
+    assert!(!outline.contains('\x1b'), "{outline:?}");
+    // A marked label is refused rather than selecting some other segment.
+    for label in ["!Z_1-1", "!  PID-1", "!-1"] {
+        let (ok, stdout, stderr) = cli(&["--query", label], input);
+        assert!(!ok, "{label}: {stdout}");
+        assert!(stderr.contains("invalid HL7 path"), "{stderr}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_accepts_non_utf8_arguments_without_panicking() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    use std::process::{Command, Stdio};
+
+    let bad = OsStr::from_bytes(b"/a/path/that/does/not/exist/\xff");
+    let dashed = OsStr::from_bytes(b"-\xff");
+    let flag = OsStr::new;
+    for (args, expected) in [
+        (vec![bad], "reading"),
+        (vec![flag("--"), bad], "reading"),
+        (vec![flag("--output"), bad, flag("-n")], "writing"),
+        (vec![flag("--query"), bad], "--query wants UTF-8"),
+        (vec![flag("--message"), bad], "--message wants UTF-8"),
+        (vec![flag("--terminator"), bad], "--terminator wants UTF-8"),
+        (vec![dashed], "unknown option"),
+    ] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_er7"))
+            .args(&args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the command builds");
+        // Only the --output case reads standard input; the others may exit
+        // before this write, so its result does not matter.
+        let _ = std::io::Write::write_all(
+            &mut child.stdin.take().expect("stdin is piped"),
+            b"MSH|^~\\&|LAB",
+        );
+        let output = child.wait_with_output().expect("the command finishes");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{args:?}: {stderr}");
+        assert!(stderr.starts_with("er7: error: "), "{stderr}");
+        assert!(stderr.contains(expected), "{args:?}: {stderr}");
+    }
+}
+
+#[test]
 fn cli_reports_input_and_output_file_errors() {
     let missing = "/a/path/that/does/not/exist/er7-input";
     let (ok, _, stderr) = cli(&[missing], "");

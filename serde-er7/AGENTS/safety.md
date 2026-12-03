@@ -39,7 +39,22 @@ things make that true, and both are easy to break by accident:
 `keeps_absent_empty_and_null_distinct_through_json` and
 `keeps_escape_sequences_raw_through_json` exist to catch exactly this.
 
-## 3. Do not add a dependency
+## 3. Deserialized input is untrusted until validated
+
+Deserializing is a trust boundary. It builds `er7` tree nodes directly:
+nothing is re-parsed or escaped. Only the `Separators` delimiter set is
+checked. A `raw` or segment `name` holding `\r` or a delimiter therefore
+reaches `to_er7()` unchanged, and can forge a segment such as a fake `OBX`
+that a receiver reads as clinical data. `Strict<T>` does not help; it only
+rejects unknown keys.
+
+Before rendering a message deserialized from an untrusted source, call
+`message.validate()` (`er7::Message::validate`, reached through `Deref`)
+and treat an error as a rejected message. Examples that accept outside input
+must show this call, as `examples/build_message_from_json.rs` does.
+`validate_catches_structural_injection_in_deserialized_messages` guards it.
+
+## 4. Do not add a dependency
 
 Two, `serde` and `er7`, and both are the point of the crate (S1). Every
 transitive dependency is another crate somebody has to audit, in a domain

@@ -30,7 +30,7 @@ is.
 | `--accept-all` | accept by default: applied last, this is the one way to switch off a `reject` a policy file asked for ([§10.2](#102-which-policy-runs)) |
 | `--reject-all` | start from `Policy::reject_all()`: reject every value, header included ([§5.6](../05-built-in-policies/index.md)) |
 | `--all-but-the-header` | start from `Policy::all_but_the_header()`: reject every value but keep `MSH` ([§5.2](../05-built-in-policies/index.md)). This is what `--all` did |
-| `-k, --key <KEY>` | the pseudonym key, a `u64`; default `0` ([§7](../07-pseudonyms/index.md)) |
+| `-k, --key <KEY>` | the pseudonym key, a `u64`; default `0` ([§7](../07-pseudonyms/index.md)). A command line is visible to other users of the machine (`ps`) and kept in shell history, so a key given this way is not a secret |
 | `-m, --message <N>` | use only the Nth message of the input, counting from 1 |
 | `-t, --terminator <KIND>` | segment terminator to write: `cr` (default), `lf`, `crlf` |
 | `-o, --output <FILE>` | write to `FILE` instead of standard output |
@@ -39,6 +39,10 @@ is.
 | `--show-policy` | write the policy that would be applied, and exit |
 | `-h, --help` | print usage |
 | `-V, --version` | print the version |
+
+Arguments need not be UTF-8 where they name a file: `FILE`, `--policy`,
+and `--output` take whatever name the operating system allows. Any other
+argument that is not UTF-8 is an ordinary error (exit 1), never a crash.
 
 ## 10.2 Which policy runs
 
@@ -93,7 +97,7 @@ er7-redact --accept-all -p strict.policy message.er7   # rules yes, reject no
 
 The built-in default is used **only** when nothing else is asked for. A
 caller who names their own rules gets exactly those: silently adding
-seventeen more would make the CLI's output impossible to predict from its
+the whole built-in table would make the CLI's output impossible to predict from its
 arguments, and would make `--show-policy` the only way to find out what
 ran. To combine, ask for both:
 
@@ -207,6 +211,17 @@ what that pass's rules left alone, not what a fresh run would leak.
 [§6.5](../06-policy-file-format/index.md) and exits without reading any
 input, so it works with no `FILE` argument and never blocks on standard
 input.
+
+**`--output` replaces the file in one step.** The text is written to a
+temporary file in the destination's directory, which is then renamed over
+the destination. A failed run leaves the old file as it was, never a
+truncated one, so `-o` may name the input file. The new file keeps the old
+one's permissions, a symbolic link keeps pointing where it did (the file it
+names is replaced), and a read-only destination is still refused. The
+directory must therefore be writable, and the replaced file belongs to
+whoever ran the command; other hard links keep the old content. A
+destination that is not a regular file (a device such as `/dev/null`, a
+named pipe) cannot be replaced, and is written to directly.
 
 ## 10.4 Exit codes and diagnostics
 

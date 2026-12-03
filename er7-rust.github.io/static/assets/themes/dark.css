@@ -1,6 +1,6 @@
 /* er7-rust.github.io — dark theme
  *
- * Loaded by lily-design-system-svelte-theme-picker, and preloaded
+ * Loaded by @lilydesignsystem/svelte-theme-picker, and preloaded
  * statically in src/app.html for zero-flicker switching (both this file
  * and light.css load up front; only the one matching the active
  * data-theme attribute applies). Every --lily-* token this file redefines

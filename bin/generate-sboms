@@ -31,18 +31,39 @@ if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
   export SOURCE_DATE_EPOCH
 fi
 
+stage_package() {
+  er7_version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' er7/Cargo.toml | head -1)
+  echo "resolving $1 against the packaged er7 $er7_version"
+  mkdir -p "$2"
+  cp -R "$1/." "$2"
+  grep -q '^\[workspace\]' "$2/Cargo.toml" || printf '\n[workspace]\n' >>"$2/Cargo.toml"
+  printf '\n[patch.crates-io]\ner7 = { path = "%s" }\n' \
+    "$workspace/target/package/er7-$er7_version" >>"$2/Cargo.toml"
+  # Not --locked: this records the path `er7` in place of the registry entry.
+  rm -f "$2/Cargo.lock"
+  cargo generate-lockfile --manifest-path "$2/Cargo.toml"
+}
+
 generate_package() {
   crate=$1
   version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' "$crate/Cargo.toml" | head -1)
   package_dir="target/package/$crate-$version"
+  if [ ! -f "$package_dir/Cargo.toml" ]; then
+    echo "missing $package_dir; run cargo package --locked -p $crate first" >&2
+    exit 1
+  fi
+  # A sibling's packaged lockfile names `er7` on crates.io. Before a release
+  # that version is not there yet, or differs from the one packaged here, so
+  # resolve a copy against the packaged `er7` instead.
+  rm -rf "target/sbom-stage/$crate-$version"
+  if ! cargo metadata --locked --format-version 1 \
+      --manifest-path "$package_dir/Cargo.toml" >/dev/null 2>&1; then
+    stage_package "$package_dir" "target/sbom-stage/$crate-$version"
+    package_dir="target/sbom-stage/$crate-$version"
+  fi
   manifest="$package_dir/Cargo.toml"
   generated="$package_dir/$crate.cdx.json"
   destination="$output/$crate-$version-$target.cdx.json"
-
-  if [ ! -f "$manifest" ]; then
-    echo "missing $manifest; run cargo package --locked -p $crate first" >&2
-    exit 1
-  fi
 
   cargo cyclonedx \
     --manifest-path "$manifest" \

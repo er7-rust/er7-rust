@@ -705,7 +705,7 @@ details.faq-item p { margin-top: 0.75rem; }
 }
 
 /* Header controls: theme, text-size, and share pickers from
- * lily-design-system-svelte-theme-picker / -text-size-picker /
+ * @lilydesignsystem/svelte-theme-picker / -text-size-picker /
  * -share-picker. All three ship zero CSS by design (see AGENTS.md); the
  * rules below are this site's own, built from Lily tokens like every
  * other addition in this block. */
@@ -728,7 +728,7 @@ details.faq-item p { margin-top: 0.75rem; }
   background: rgba(96, 165, 250, 0.18);
 }
 
-/* data-text-size, set by lily-design-system-svelte-text-size-picker.
+/* data-text-size, set by @lilydesignsystem/svelte-text-size-picker.
  * "medium" is the unscaled default (matches the file's base font-size),
  * so it needs no rule of its own. */
 :root[data-text-size="small"] { font-size: 87.5%; }
@@ -778,6 +778,25 @@ details.faq-item p { margin-top: 0.75rem; }
   outline-offset: 2px;
   border-radius: 2px;
 }
+/* Each picker button has a hover and keyboard-focus tooltip naming it. The
+ * component toggles it with `hidden`, so no `display` is set here. */
+.theme-picker-tooltip,
+.text-size-picker-tooltip,
+.share-picker-tooltip {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  z-index: 60;
+  padding: 0.25rem 0.5rem;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--lily-text);
+  background: var(--lily-card-bg);
+  border: 1px solid var(--lily-border);
+  border-radius: var(--lily-radius);
+  box-shadow: var(--lily-shadow-lg);
+}
+
 .theme-picker-list,
 .text-size-picker-list,
 .share-picker-list {

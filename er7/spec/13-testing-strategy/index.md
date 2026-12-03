@@ -18,7 +18,7 @@ enforces it. A rule with no test is a bug in this table.
 | R2 | `rejects_unusable_delimiters` | `src/separators.rs` |
 | R3 | `fills_in_omitted_encoding_characters`, `stops_reading_encoding_characters_at_the_field_separator` | `src/separators.rs` |
 | R4 | `accepts_every_terminator_and_drops_blank_lines` | `src/parse.rs` |
-| R5 | `rejects_input_without_a_header` | `src/parse.rs` |
+| R5 | `rejects_input_without_a_header`, `caps_the_name_carried_by_a_missing_header` | `src/parse.rs` |
 | R6 | `only_a_missing_or_broken_header_is_an_error` | `tests/main.rs` |
 | R7 | `an_empty_field_has_no_repetitions` | `src/parse.rs` |
 | R8 | `numbers_header_fields_the_way_hl7_does`, `queries_header_delimiters_literally`, `header_leaves_remain_literal_even_when_they_resemble_escapes` | `src/parse.rs`, `src/message.rs` |

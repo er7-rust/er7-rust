@@ -20,6 +20,15 @@ readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 | Rust | Current stable minus two releases; today 1.98 |
 | License | MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0 |
 
+## 2026-12-03 — A security and privacy audit, acted on
+
+Three releases: `er7` 0.5.0, `serde-er7` 0.6.0, `er7-redact` 0.7.0. An audit
+found a way for a few bytes of crafted binary input to crash a `serde-er7`
+consumer, and ways for patient detail to survive redaction. Both are fixed.
+The default redaction policy now names 77 positions, so **redacted output
+changes**: compare it on synthetic messages before upgrading a pipeline.
+[`CHANGELOG.md`](CHANGELOG.md) lists every change.
+
 ## 2026-11-20 — Releases no longer depend on a long-lived registry token
 
 All three crates now require crates.io Trusted Publishing. A release is a

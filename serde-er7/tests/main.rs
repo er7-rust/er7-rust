@@ -82,8 +82,8 @@ fn round_trips_every_sample_from_the_er7_crate() {
 #[test]
 fn map_and_positional_codecs_compose_in_one_round_trip() {
     // S10 with S14: the named form (JSON objects) and the positional form
-    // (bincode sequences) are two encodings of one value. Chain them,
-    // JSON -> value -> bincode -> value -> JSON, and require the same ER7
+    // (postcard sequences) are two encodings of one value. Chain them,
+    // JSON -> value -> postcard -> value -> JSON, and require the same ER7
     // bytes and the same JSON text at the end.
     for text in [
         sample(ORU),
@@ -94,16 +94,16 @@ fn map_and_positional_codecs_compose_in_one_round_trip() {
         let message = Message::parse(text).unwrap();
         let json = serde_json::to_string(&message).unwrap();
         let from_json: Message = serde_json::from_str(&json).unwrap();
-        let bytes = bincode::serialize(&from_json).unwrap();
-        let from_bincode: Strict<Message> = bincode::deserialize(&bytes).unwrap();
-        assert_eq!(from_bincode.to_er7(), text);
-        assert_eq!(serde_json::to_string(&*from_bincode).unwrap(), json);
+        let bytes = postcard::to_stdvec(&from_json).unwrap();
+        let from_postcard: Strict<Message> = postcard::from_bytes(&bytes).unwrap();
+        assert_eq!(from_postcard.to_er7(), text);
+        assert_eq!(serde_json::to_string(&*from_postcard).unwrap(), json);
     }
 }
 
 #[test]
-fn round_trips_through_bincode() {
-    // S14: bincode writes every struct as a positional sequence, which JSON
+fn round_trips_through_postcard() {
+    // S14: postcard writes every struct as a positional sequence, which JSON
     // never does. Each sample, plus a declared truncation character and an
     // explicit null, must come back as the same ER7 bytes, read plainly or
     // strictly.
@@ -118,17 +118,17 @@ fn round_trips_through_bincode() {
         null,
     ] {
         let message = Message::parse(text).expect("parses");
-        let bytes = bincode::serialize(&message).expect("serializes");
-        let back: Message = bincode::deserialize(&bytes).expect("deserializes");
+        let bytes = postcard::to_stdvec(&message).expect("serializes");
+        let back: Message = postcard::from_bytes(&bytes).expect("deserializes");
         assert_eq!(back.to_er7(), text);
-        let strict: Strict<Message> = bincode::deserialize(&bytes).expect("deserializes strictly");
+        let strict: Strict<Message> = postcard::from_bytes(&bytes).expect("deserializes strictly");
         assert_eq!(strict.to_er7(), text);
     }
     let message = Message::parse(null).unwrap();
-    let back: Message = bincode::deserialize(&bincode::serialize(&message).unwrap()).unwrap();
+    let back: Message = postcard::from_bytes(&postcard::to_stdvec(&message).unwrap()).unwrap();
     assert!(back.segment("PID").unwrap().field(3).unwrap().is_null());
     let message = Message::parse(truncation).unwrap();
-    let back: Message = bincode::deserialize(&bincode::serialize(&message).unwrap()).unwrap();
+    let back: Message = postcard::from_bytes(&postcard::to_stdvec(&message).unwrap()).unwrap();
     assert_eq!(back.separators.truncation, Some('#'));
 }
 
@@ -162,28 +162,33 @@ fn short_sequences_are_invalid_length_errors() {
     for (error, expected) in [
         (
             serde_json::from_str::<Message>("[]").unwrap_err(),
-            "Message",
+            "a Message sequence of 2 elements",
         ),
         (
             serde_json::from_str::<Message>(r#"[["|","^","~","\\","&",null]]"#).unwrap_err(),
-            "Message",
+            "a Message sequence of 2 elements",
         ),
         (
             serde_json::from_str::<Segment>("[]").unwrap_err(),
-            "segment",
+            "a segment sequence of 2 elements",
         ),
         (
             serde_json::from_str::<Segment>(r#"["PID"]"#).unwrap_err(),
-            "segment",
+            "a segment sequence of 2 elements",
         ),
         (
             serde_json::from_str::<Separators>(r#"["|","^","~","\\","&"]"#).unwrap_err(),
-            "Separators",
+            "a Separators sequence of 6 elements",
+        ),
+        (
+            serde_json::from_str::<Segment>(r#"["PID",[],1]"#).unwrap_err(),
+            "a segment sequence of 2 elements",
         ),
     ] {
         let text = error.to_string();
         assert!(text.contains("invalid length"), "{text}");
         assert!(text.contains(expected), "{text}");
+        assert!(!text.contains("object"), "{text}");
     }
     for count in 0..5 {
         let values = ["\"|\"", "\"^\"", "\"~\"", "\"\\\\\"", "\"&\""][..count].join(",");
@@ -296,6 +301,11 @@ fn wrong_json_kinds_report_each_expected_shape() {
     assert!(error.to_string().contains("string"), "{error}");
     let error = serde_json::from_str::<Terminator>("[]").unwrap_err();
     assert!(error.to_string().contains("CrLf"), "{error}");
+
+    let error = serde_json::from_str::<Message>("1").unwrap_err();
+    assert!(error.to_string().contains("a Message object"), "{error}");
+    let error = serde_json::from_str::<Segment>("1").unwrap_err();
+    assert!(error.to_string().contains("a segment object"), "{error}");
 
     let error = serde_json::from_str::<Message>("[]").unwrap_err();
     assert!(error.to_string().contains("separators"), "{error}");
@@ -446,7 +456,7 @@ fn the_crate_has_exactly_two_runtime_dependencies() {
         manifest_dependencies("[dependencies]"),
         [
             r#"serde = "1""#,
-            r#"er7 = { path = "../er7", version = "0.4" }"#
+            r#"er7 = { path = "../er7", version = "0.5" }"#
         ]
     );
 }
@@ -531,14 +541,80 @@ fn every_spec_section_is_indexed_and_present() {
     assert_eq!(linked, on_disk, "spec/index.md and spec/ disagree");
 }
 
+/// `value` as a LEB128 varint, the way postcard writes a sequence length.
+fn varint(mut value: u64) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    while value >= 0x80 {
+        bytes.push(value.to_le_bytes()[0] | 0x80);
+        value >>= 7;
+    }
+    bytes.push(value.to_le_bytes()[0]);
+    bytes
+}
+
 #[test]
 fn crafted_binary_length_prefixes_fail_without_panicking_or_oom() {
+    // §5.5: a few bytes claiming a huge sequence, with nothing behind them.
+    assert_eq!(varint(300), postcard::to_stdvec(&300_u64).unwrap());
     for count in [u64::MAX, 1_000_000_000] {
-        let bytes = count.to_le_bytes();
-        assert!(bincode::deserialize::<serde_er7::Component>(&bytes).is_err());
-        assert!(bincode::deserialize::<serde_er7::Repetition>(&bytes).is_err());
-        assert!(bincode::deserialize::<serde_er7::Field>(&bytes).is_err());
+        let bytes = varint(count);
+        assert!(postcard::from_bytes::<Component>(&bytes).is_err());
+        assert!(postcard::from_bytes::<Repetition>(&bytes).is_err());
+        assert!(postcard::from_bytes::<Field>(&bytes).is_err());
     }
+}
+
+/// A sequence that claims `usize::MAX` elements and holds none: a hostile
+/// `size_hint`, independent of what any one codec chooses to report.
+struct LyingHint;
+
+impl Iterator for LyingHint {
+    type Item = u8;
+
+    fn next(&mut self) -> Option<u8> {
+        None
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (usize::MAX, Some(usize::MAX))
+    }
+}
+
+#[test]
+fn a_hostile_size_hint_does_not_drive_preallocation() {
+    // §5.5: without the cap, `Vec::with_capacity` panics on this hint.
+    use serde::Deserialize;
+    use serde::de::value::{Error, SeqDeserializer};
+
+    let input = || SeqDeserializer::<_, Error>::new(LyingHint);
+    assert_eq!(
+        Component::deserialize(input()).unwrap().subcomponents,
+        [] as [er7::Subcomponent; 0]
+    );
+    assert_eq!(
+        Repetition::deserialize(input()).unwrap().components,
+        [] as [er7::Component; 0]
+    );
+    assert_eq!(
+        Field::deserialize(input()).unwrap().repetitions,
+        [] as [er7::Repetition; 0]
+    );
+}
+
+#[test]
+fn short_and_trailing_positional_binary_input() {
+    // S14 with a codec that fixes a struct's length: truncated input is an
+    // error at every cut. Bytes after the value are the caller's to check,
+    // and `take_from_bytes` hands them back untouched.
+    let message = Message::parse("MSH|^~\\&|LAB\rPID|1").unwrap();
+    let mut bytes = postcard::to_stdvec(&message).unwrap();
+    for cut in 0..bytes.len() {
+        assert!(postcard::from_bytes::<Message>(&bytes[..cut]).is_err());
+    }
+    bytes.push(0xff);
+    let (back, rest) = postcard::take_from_bytes::<Message>(&bytes).unwrap();
+    assert_eq!(back, message);
+    assert_eq!(rest, [0xff]);
 }
 
 #[test]
@@ -552,9 +628,9 @@ fn invalid_separators_are_rejected_on_deserialize() {
         r#"{"field":"\r","component":"^","repetition":"~","escape":"\\","subcomponent":"&"}"#;
     assert!(serde_json::from_str::<serde_er7::Separators>(line_ending).is_err());
 
-    let positional = bincode::serialize(&('|', '|', '~', '\\', '&', Option::<char>::None))
+    let positional = postcard::to_stdvec(&('|', '|', '~', '\\', '&', Option::<char>::None))
         .expect("serializes tuple");
-    assert!(bincode::deserialize::<serde_er7::Separators>(&positional).is_err());
+    assert!(postcard::from_bytes::<serde_er7::Separators>(&positional).is_err());
 
     // Trailing positional sequence elements are rejected in Message, Segment, and Separators.
     assert!(
@@ -639,8 +715,8 @@ fn serialization_and_deserialization_propagate_writer_and_field_errors() {
             serde_json::from_str::<serde_er7::Strict<serde_er7::Segment>>(bad_segment).is_err()
         );
     }
-    assert!(bincode::deserialize::<serde_er7::Segment>(&[1, 0, 0, 0, 0, 0, 0, 0, 0xff]).is_err());
-    assert!(bincode::deserialize::<serde_er7::Segment>(&[0, 0, 0, 0, 0, 0, 0, 0]).is_err());
+    assert!(postcard::from_bytes::<serde_er7::Segment>(&[1, 0xff]).is_err());
+    assert!(postcard::from_bytes::<serde_er7::Segment>(&[0]).is_err());
 
     for bad_separators in [
         r#"{"field": 123}"#,

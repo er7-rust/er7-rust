@@ -241,6 +241,28 @@ impl Subcomponent {
     /// Getting this wrong is a patient-safety bug: treating a null as empty
     /// leaves a withdrawn allergy on the record (spec §5.3, R10).
     ///
+    /// # Check the delimiters too
+    ///
+    /// This compares text only. When a message uses `"` as a delimiter (as
+    /// its escape character, say), `""` is not a null there, yet this still
+    /// returns `true`. A caller that may see such input must also check
+    /// [`Separators::is_delimiter`]:
+    ///
+    /// ```
+    /// # fn main() -> Result<(), er7::Error> {
+    /// let message = er7::parse("MSH|^~\"&|LAB\rPID|\"\"")?;
+    /// let field = message.segment("PID").unwrap().field(1).unwrap();
+    ///
+    /// let null = field.is_null() && !message.separators.is_delimiter('"');
+    /// assert!(field.is_null());
+    /// assert!(!null);
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// The same applies to [`Component::is_null`], [`Repetition::is_null`],
+    /// and [`Field::is_null`].
+    ///
     /// Example:
     ///
     /// ```
@@ -319,6 +341,9 @@ impl Component {
     /// True when this component is exactly the explicit null `""` — one
     /// subcomponent, and that subcomponent null.
     ///
+    /// Text only: see [`Subcomponent::is_null`] for messages that use `"` as
+    /// a delimiter.
+    ///
     /// Example:
     ///
     /// ```
@@ -373,6 +398,9 @@ impl Repetition {
 
     /// True when this repetition is exactly the explicit null `""` — one
     /// component, and that component null.
+    ///
+    /// Text only: see [`Subcomponent::is_null`] for messages that use `"` as
+    /// a delimiter.
     #[must_use]
     pub fn is_null(&self) -> bool {
         matches!(self.components.as_slice(), [only] if only.is_null())
@@ -433,6 +461,9 @@ impl Field {
 
     /// True when this field is exactly the explicit null `""`, meaning the
     /// sender is clearing the stored value.
+    ///
+    /// Text only: see [`Subcomponent::is_null`] for messages that use `"` as
+    /// a delimiter.
     ///
     /// This is the level the distinction is usually asked at, and getting
     /// it wrong is a patient-safety bug: an absent or empty field means
@@ -676,9 +707,13 @@ impl Message {
             .nth(occurrence.checked_sub(1)?)
     }
 
-    /// The header segment — the first segment, which declared the
-    /// delimiters. A parsed message always has one; a message built by hand
-    /// might not, hence the `Option`.
+    /// The first segment, which in a parsed message is the header that
+    /// declared the delimiters. `None` only when there are no segments.
+    ///
+    /// This does **not** check that the segment is a header: a message from
+    /// [`crate::parse_with`], or one built by hand, may start with `PID`, and
+    /// that segment is returned. Where it matters, filter with
+    /// [`Segment::is_header`].
     ///
     /// Example:
     ///
@@ -690,6 +725,11 @@ impl Message {
     /// // A batch envelope header works the same way.
     /// let batch = er7::parse("BHS|^~\\&|SENDER")?;
     /// assert_eq!(batch.header().unwrap().name, "BHS");
+    ///
+    /// // A fragment has a first segment, but no header.
+    /// let fragment = er7::parse_with("PID|1", er7::Separators::default());
+    /// assert_eq!(fragment.header().unwrap().name, "PID");
+    /// assert!(fragment.header().filter(|s| s.is_header()).is_none());
     /// # Ok(())
     /// # }
     /// ```
@@ -873,6 +913,9 @@ impl Message {
     ///   header (`MSH`, `FHS`, or `BHS`).
     /// - The header's field 1 matches `separators.field`, and field 2 (when
     ///   present and non-empty) is a prefix of `separators.encoding_characters()`.
+    /// - Reading the delimiters back from the rendered header segment gives
+    ///   exactly `separators`, so a short MSH-2 is accepted only when every
+    ///   omitted character is the default.
     /// - Every segment name is non-empty and holds no `\r`, `\n`, or field
     ///   separator; any non-first header segment with fields keeps
     ///   `separators.field` in field 1.
@@ -920,6 +963,13 @@ impl Message {
                     "header field 2 does not match message.separators encoding characters",
                 ));
             }
+        }
+        // A prefix is not enough: omitted characters are read back as the
+        // defaults, which may not be what `separators` holds (spec §5.6).
+        if Separators::from_header(&first.to_er7(&self.separators)).ok() != Some(self.separators) {
+            return Err(ValidationError::new(
+                "the header would reparse with delimiters other than message.separators",
+            ));
         }
 
         for (seg_index, segment) in self.segments.iter().enumerate() {
@@ -1502,6 +1552,52 @@ mod tests {
             .subcomponent(1)
             .unwrap();
         assert_eq!(leaf.value(&message.separators), "\"\"");
+    }
+
+    #[test]
+    fn validate_requires_separators_that_survive_a_reparse() {
+        // A short MSH-2 is a prefix of the custom set, but reading it back
+        // fills the omitted characters with the defaults.
+        for change in [
+            (|s: &mut Separators| s.repetition = '*') as fn(&mut Separators),
+            |s| s.escape = '*',
+            |s| s.subcomponent = '*',
+            |s| s.truncation = Some('#'),
+        ] {
+            let mut message = parse("MSH|^").unwrap();
+            change(&mut message.separators);
+            assert!(
+                message.validate().unwrap_err().detail().contains("reparse"),
+                "{:?}",
+                message.separators
+            );
+        }
+
+        // Omitted characters that are the defaults reparse the same.
+        parse("MSH|^~|LAB").unwrap().validate().unwrap();
+
+        // A header whose rendering cannot be read back at all also fails.
+        let mut too_long = parse("MSH|^~\\&#|LAB").unwrap();
+        too_long.segments[0].fields[1]
+            .repetitions
+            .push(Repetition::default());
+        too_long.segments[0].fields[1].repetitions[0] = Repetition::default();
+        assert!(too_long.validate().is_err());
+    }
+
+    #[test]
+    fn header_is_the_first_segment_even_when_it_is_not_a_header() {
+        let fragment = crate::parse_with("PID|1", Separators::default());
+        assert_eq!(fragment.header().map(|s| s.name.as_str()), Some("PID"));
+        assert!(!fragment.header().is_some_and(crate::Segment::is_header));
+    }
+
+    #[test]
+    fn is_null_cannot_see_that_a_quote_is_a_delimiter() {
+        let message = parse("MSH|^~\"&|LAB\rPID|\"\"").unwrap();
+        let field = message.segment("PID").unwrap().field(1).unwrap();
+        assert!(field.is_null());
+        assert!(message.separators.is_delimiter('"'));
     }
 
     #[test]

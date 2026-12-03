@@ -99,7 +99,10 @@ def main():
             (workspace / crate / "Cargo.toml").read_text(encoding="utf-8")
         )
         version = manifest_data["package"]["version"]
-        manifest = workspace / "target" / "package" / f"{crate}-{version}" / "Cargo.toml"
+        # bin/generate-sboms stages a copy when the sibling cannot resolve yet.
+        staged = workspace / "target" / "sbom-stage" / f"{crate}-{version}" / "Cargo.toml"
+        packaged = workspace / "target" / "package" / f"{crate}-{version}" / "Cargo.toml"
+        manifest = staged if staged.is_file() else packaged
         check_document(one_file(directory, f"{crate}-{version}-"), crate, manifest, target)
 
     check_document(

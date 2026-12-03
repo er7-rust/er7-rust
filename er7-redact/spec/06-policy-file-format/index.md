@@ -163,10 +163,20 @@ prevent — so it is caught at load time instead
 ## 6.5 Writing a policy back out
 
 `Policy` implements `Display`, and its output re-parses to an equal
-policy — **unless a rule holds a caller-supplied action**
-([§3.8](../03-actions/index.md)) or a Rust-constructed `Mask`/`Replace`
-argument contains `#`, leading/trailing whitespace, or line breaks (which the
-line-oriented comment/trimming grammar in §6.1 cannot preserve verbatim). For a
+policy, or does not re-parse at all. It never re-parses into a **different**
+policy. Two kinds of value have no spelling:
+
+- a `Mask` or `Replace` argument that the line-oriented comment and
+  trimming grammar of [§6.1](#61-shape) cannot hold: a mask of `#` or of
+  whitespace, and replacement text that contains `#` or a line break, or
+  that starts or ends with whitespace. `Display` writes `<unwritable>` in
+  that action's place (in a rule, a `reject` line, or an `unrecognised`
+  line), so a line break can never add a line of its own. A rule whose path
+  does not read back as itself (possible only by setting the public path
+  fields) is written as `<unwritable> <unwritable>`;
+- a caller-supplied action ([§3.8](../03-actions/index.md)).
+
+Neither marker is a keyword, so loading such a file fails. For a
 custom action, `Display` writes `<custom>` in
 that rule's place and re-parsing fails: `<custom>` is not a keyword
 [§6.2](#62-action-grammar) recognises, on purpose, because there was never
@@ -174,7 +184,8 @@ any text describing what the closure does. `--show-policy`
 ([§10](../10-command-line-interface/index.md)) still writes something
 useful for every rule it *can* fully describe, and reports rather than
 panics on the rest — this is exactly what [T2](../15-open-tasks/index.md)'s
-own "done when" asked for. The canonical form is one rule per line, with
+own "done when" asked for. (`Replace("")` is written as `clear`, which does the same thing.) The
+canonical form is one rule per line, with
 the paths padded to a common width and at least two spaces before the
 action; then a blank line; then the three default lines, always all
 three, whatever they say:

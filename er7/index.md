@@ -76,7 +76,7 @@ OBX[1]-5    187
 OBX[2]-3.2  Triglycerides
 ```
 
-Every label in that outline is a valid query, so you can read a path off the
+Every label in that outline (except one marked `!`, for a malformed segment name) is a valid query, so you can read a path off the
 output and paste it straight back in:
 
 ```sh

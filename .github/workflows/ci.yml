@@ -110,7 +110,7 @@ jobs:
       - name: install the pinned coverage driver
         run: cargo +stable install cargo-llvm-cov --version 0.9.1 --locked
       - run: bin/test-coverage-selftest
-      - run: bin/test-coverage
+      - run: bin/test-coverage --llvm
 
   # The workspace checks above exercise path dependencies and files that do
   # not ship. Packaging applies each crate's include list, replaces path

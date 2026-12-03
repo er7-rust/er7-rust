@@ -40,7 +40,8 @@ er7-redact --report message.er7        # what would change, and nothing else
 ## 2. What just happened
 
 The [built-in policy](../policies/index.md#the-built-in-policies) named
-about forty positions across `PID`, `NK1`, `PV1`, `GT1`, and `IN1`, and
+seventy-seven positions across `PID`, `NK1`, `PV1`, `GT1`, `IN1`, `IN2`, and
+`MRG`, and
 applied an action to each:
 
 | Went in | Came out | Action |

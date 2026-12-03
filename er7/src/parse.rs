@@ -12,6 +12,11 @@ use std::io::{self, BufRead};
 use crate::message::is_header_name;
 use crate::{Component, Error, Field, Message, Repetition, Segment, Separators, Subcomponent};
 
+/// The most characters of a non-header segment name that
+/// [`Error::MissingHeader`] carries (spec §4.2). The name is whatever
+/// alphanumeric run the sender wrote, so it is not bounded by the input.
+const MAX_FOUND_NAME_CHARS: usize = 8;
+
 /// The four segments that wrap a batch file rather than belong to any one
 /// message: file and batch headers and trailers.
 const BATCH_ENVELOPE: [&str; 4] = ["FHS", "BHS", "BTS", "FTS"];
@@ -61,7 +66,9 @@ pub fn parse(text: &str) -> Result<Message, Error> {
     let &(_, first) = lines.peek().ok_or(Error::Empty)?;
     let name = segment_name(first);
     if !is_header_name(name) {
-        return Err(Error::MissingHeader(name.to_string()));
+        return Err(Error::MissingHeader(
+            name.chars().take(MAX_FOUND_NAME_CHARS).collect(),
+        ));
     }
     let separators = Separators::from_header(first)?;
     Ok(Message {
@@ -531,6 +538,24 @@ mod tests {
         let error = parse("PID|1").expect_err("PID cannot declare the separators");
         assert_eq!(error, Error::MissingHeader("PID".into()));
         assert!(matches!(parse("MSH"), Err(Error::BadHeader(_))));
+    }
+
+    #[test]
+    fn caps_the_name_carried_by_a_missing_header() {
+        for (text, found) in [
+            ("ABCDEFGH|1", "ABCDEFGH"),
+            ("EVERYWOMAN19610615|1", "EVERYWOM"),
+            // Characters, not bytes: the cut never splits one.
+            ("ééééééééé|1", "éééééééé"),
+        ] {
+            assert_eq!(
+                parse(text),
+                Err(Error::MissingHeader(found.into())),
+                "{text:?}"
+            );
+        }
+        let long = "A".repeat(100_000);
+        assert_eq!(parse(&long), Err(Error::MissingHeader("AAAAAAAA".into())));
     }
 
     #[test]

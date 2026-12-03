@@ -99,7 +99,35 @@ impl fmt::Display for Rule {
     /// The path and the action, separated by one space — the policy file
     /// spelling, so a rule written out reads back as itself.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} {}", self.path, self.action)
+        match writable_path(&self.path) {
+            Some(path) => write!(f, "{path} {}", file_action(&self.action)),
+            None => write!(f, "{UNWRITABLE} {UNWRITABLE}"),
+        }
+    }
+}
+
+/// What is written in place of a path or an argument that a policy line cannot
+/// hold. It is no keyword, so the file does not load (spec §6.5).
+const UNWRITABLE: &str = "<unwritable>";
+
+/// `path` as a policy line spells it, if it reads back as itself.
+fn writable_path(path: &Path) -> Option<String> {
+    let text = path.to_string();
+    (Path::parse(&text).ok().as_ref() == Some(path) && !text.contains(['\n', '\r'])).then_some(text)
+}
+
+/// `action` as a policy line spells it, or [`UNWRITABLE`] where the comment
+/// and trimming grammar would read it back as something else (spec §6.5).
+fn file_action(action: &Action) -> String {
+    let unwritable = match action {
+        Action::Replace(text) => text.contains(['#', '\n', '\r']) || text.trim() != text,
+        Action::Mask(mask) => *mask == '#' || mask.is_whitespace(),
+        _ => false,
+    };
+    if unwritable {
+        UNWRITABLE.to_string()
+    } else {
+        action.to_string()
     }
 }
 
@@ -208,7 +236,10 @@ impl fmt::Display for Posture {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Posture::Accept => write!(f, "{ACCEPT}"),
-            Posture::Reject(action) => write!(f, "{REJECT:<DEFAULT_WIDTH$}  {action}"),
+            Posture::Reject(action) => {
+                let action = file_action(action);
+                write!(f, "{REJECT:<DEFAULT_WIDTH$}  {action}")
+            }
         }
     }
 }
@@ -285,7 +316,7 @@ impl fmt::Display for Unrecognised {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Unrecognised::Pass => write!(f, "pass"),
-            Unrecognised::Apply(action) => write!(f, "{action}"),
+            Unrecognised::Apply(action) => write!(f, "{}", file_action(action)),
             Unrecognised::Refuse => write!(f, "refuse"),
         }
     }
@@ -383,7 +414,7 @@ pub struct Policy {
 // `Default` is deliberately not implemented, and neither is a `new`. Both
 // would have to choose a posture without being asked: an accepting empty
 // policy silently redacts nothing, and a curated one silently redacts
-// forty positions. A caller names the policy they mean (spec §5).
+// dozens of positions. A caller names the policy they mean (spec §5).
 impl Policy {
     /// Accept everything: no rules, nothing redacted, and a payload that
     /// is not ER7 passed through unchanged (spec §5.6).
@@ -467,7 +498,7 @@ impl Policy {
     }
 
     /// The curated policy: the positions that carry a patient identifier
-    /// in `PID`, `NK1`, `PV1`, `GT1`, and `IN1`.
+    /// in `PID`, `NK1`, `PV1`, `GT1`, `IN1`, `IN2`, and `MRG`.
     ///
     /// It **accepts by default**, so a position the table does not name is
     /// left as it is, and it **refuses** a payload that is not ER7: a list
@@ -542,11 +573,18 @@ impl Policy {
             ("NK1-4", Action::Clear),
             ("NK1-5", Action::Clear),
             ("NK1-6", Action::Clear),
+            ("NK1-12.1", Action::Pseudonym),
+            ("NK1-13", Action::redacted()),
             ("NK1-16", Action::First(4)),
+            ("NK1-26", Action::redacted()),
             ("NK1-30", Action::redacted()),
             ("NK1-31", Action::Clear),
             ("NK1-32", Action::Clear),
+            ("NK1-33.1", Action::Pseudonym),
             ("NK1-37", Action::Clear),
+            ("NK1-38", Action::Clear),
+            ("NK1-40", Action::Clear),
+            ("NK1-41", Action::Clear),
             // PV1 — patient visit.
             ("PV1-5.1", Action::Pseudonym),
             ("PV1-7", Action::redacted()),
@@ -554,6 +592,10 @@ impl Policy {
             ("PV1-9", Action::redacted()),
             ("PV1-17", Action::redacted()),
             ("PV1-19.1", Action::Pseudonym),
+            ("PV1-44", Action::First(4)),
+            ("PV1-45", Action::First(4)),
+            ("PV1-50.1", Action::Pseudonym),
+            ("PV1-52", Action::redacted()),
             // GT1 — guarantor.
             ("GT1-2.1", Action::Pseudonym),
             ("GT1-3", Action::redacted()),
@@ -563,6 +605,15 @@ impl Policy {
             ("GT1-7", Action::Clear),
             ("GT1-8", Action::First(4)),
             ("GT1-12", Action::Clear),
+            ("GT1-16", Action::redacted()),
+            ("GT1-17", Action::Clear),
+            ("GT1-18", Action::Clear),
+            ("GT1-19.1", Action::Pseudonym),
+            ("GT1-42", Action::redacted()),
+            ("GT1-45", Action::redacted()),
+            ("GT1-46", Action::Clear),
+            ("GT1-51", Action::redacted()),
+            ("GT1-56", Action::Clear),
             // IN1 — insurance.
             ("IN1-16", Action::redacted()),
             ("IN1-18", Action::First(4)),
@@ -877,6 +928,10 @@ impl fmt::Display for Policy {
     /// all three, whatever they say, so that a reader never has to know
     /// which default was the quiet one.
     ///
+    /// A path, mask, or replacement that a line cannot hold is written as
+    /// `<unwritable>`, and a custom action as `<custom>`. Neither loads, so
+    /// the file never reads back as a different policy (spec §6.5).
+    ///
     /// Example:
     ///
     /// ```
@@ -906,12 +961,15 @@ impl fmt::Display for Policy {
         let width = self
             .rules
             .iter()
-            .map(|rule| rule.path.to_string().len())
+            .filter_map(|rule| writable_path(&rule.path))
+            .map(|path| path.len())
             .max()
             .unwrap_or(0);
         for rule in &self.rules {
-            let path = rule.path.to_string();
-            writeln!(f, "{path:<width$}  {}", rule.action)?;
+            match writable_path(&rule.path) {
+                Some(path) => writeln!(f, "{path:<width$}  {}", file_action(&rule.action))?,
+                None => writeln!(f, "{rule}")?,
+            }
         }
         if !self.rules.is_empty() {
             writeln!(f)?;
@@ -1074,25 +1132,77 @@ mod tests {
     }
 
     #[test]
+    fn an_unwritable_value_never_loads_back_as_something_else() {
+        // D18, spec §6.5: written out, such a value fails to load rather
+        // than meaning something different or adding a line.
+        let actions = [
+            Action::Mask('#'),
+            Action::Mask(' '),
+            Action::Mask('\n'),
+            Action::Replace("A#B".into()),
+            Action::Replace(" A".into()),
+            Action::Replace("A ".into()),
+            Action::Replace("X\naccept".into()),
+            Action::Replace("X\rY".into()),
+        ];
+        for action in actions {
+            let rule = Policy::accept_all().with("PID-5", action.clone()).unwrap();
+            let posture = Policy::accept_all().posture(Posture::Reject(action.clone()));
+            let other = Policy::accept_all().on_unrecognised(Unrecognised::Apply(action.clone()));
+            for policy in [rule, posture, other] {
+                let text = policy.to_string();
+                assert!(text.contains("<unwritable>"), "{action:?}: {text}");
+                assert_eq!(
+                    text.lines().filter(|l| l.contains("accept")).count(),
+                    usize::from(policy.posture == Posture::Accept),
+                    "{text}"
+                );
+                assert!(Policy::parse(&text).is_err(), "{text}");
+            }
+        }
+
+        let mut policy = Policy::accept_all().with("PID-5", Action::Clear).unwrap();
+        policy.rules[0].path.segment = "PID-1 keep\nPID".into();
+        assert_eq!(policy.rules[0].to_string(), "<unwritable> <unwritable>");
+        assert!(
+            policy
+                .to_string()
+                .starts_with("<unwritable> <unwritable>\n")
+        );
+        assert!(Policy::parse(&policy.to_string()).is_err());
+
+        let inner = Policy::accept_all()
+            .with("PID-5", Action::Replace("A  B".into()))
+            .unwrap()
+            .on_unrecognised(Unrecognised::Refuse);
+        let loaded = Policy::parse(&inner.to_string()).unwrap();
+        assert_eq!(loaded.rules, inner.rules);
+    }
+
+    #[test]
     fn the_default_policy_names_the_documented_positions() {
         // D14: the table in spec §5.1 is normative, and this is its
         // executable form; the two change together. A test cannot say the
         // list is *sufficient* — no test can (spec §5.5) — only that it is
         // the list the spec documents.
         let policy = Policy::patient_identifiers();
-        assert_eq!(policy.rules.len(), 57);
+        assert_eq!(policy.rules.len(), 77);
         assert_eq!(policy.posture, Posture::Accept);
         assert_eq!(policy.unrecognised, Unrecognised::Refuse);
 
         let named: Vec<String> = policy.rules.iter().map(|r| r.path.to_string()).collect();
         for path in [
             "PID-3.1", "PID-5", "PID-7", "PID-11", "PID-19", "PID-40", "NK1-2", "NK1-37", "GT1-3",
-            "IN1-16", "IN2-2", "MRG-1.1", "MRG-7",
+            "IN1-16", "IN2-2", "MRG-1.1", "MRG-7", "NK1-33.1", "PV1-44", "PV1-45", "PV1-50.1",
+            "PV1-52", "GT1-16", "GT1-19.1", "GT1-45", "GT1-46", "NK1-12.1", "NK1-26", "NK1-38",
+            "GT1-42", "GT1-51", "GT1-56", "NK1-13", "NK1-40", "NK1-41",
         ] {
             assert!(named.contains(&path.to_string()), "missing {path}");
         }
         // Deliberately absent: free text and quasi-identifiers (spec §5.4).
-        for path in ["NTE-3", "OBX-5", "PID-8", "PID-10", "MSH-4"] {
+        for path in [
+            "NTE-3", "OBX-5", "PID-8", "PID-10", "MSH-4", "MSH-8", "PID-3.2", "GT1-47",
+        ] {
             assert!(!named.contains(&path.to_string()), "unexpected {path}");
         }
 

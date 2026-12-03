@@ -17,7 +17,7 @@
 //! no dependencies of its own. This crate is the bridge from that value
 //! tree to the rest of the Serde ecosystem: wrap a parsed [`er7::Message`]
 //! in [`Message`], and it can flow through `serde_json`, `serde_yaml`,
-//! `bincode`, or any other Serde data format — for storing a parsed
+//! `postcard`, or any other Serde data format — for storing a parsed
 //! message in a document database, logging it as structured JSON,
 //! returning it from a web API, or testing it with `assert_eq!` against a
 //! literal.
@@ -160,7 +160,8 @@ pub(crate) fn cautious_capacity<T>(hint: Option<usize>) -> usize {
 /// Zero-allocation map key identifier for struct deserialization (`Message`,
 /// `Segment`, `Separators`). Maps known field names to their index in
 /// `fields`, avoiding per-key `String` allocations on valid keys and unknown
-/// keys in tolerant mode.
+/// keys in tolerant mode. A key may arrive as a string, bytes, or a field
+/// index (spec §2.3).
 pub(crate) struct FieldKeySeed {
     pub(crate) fields: &'static [&'static str],
     pub(crate) strict: bool,
@@ -182,7 +183,7 @@ impl<'de> serde::de::DeserializeSeed<'de> for FieldKeySeed {
             type Value = Option<usize>;
 
             fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-                formatter.write_str("a field name")
+                formatter.write_str("a field name or index")
             }
 
             fn visit_str<E>(self, value: &str) -> Result<Option<usize>, E>
@@ -197,6 +198,37 @@ impl<'de> serde::de::DeserializeSeed<'de> for FieldKeySeed {
                 }
                 Ok(None)
             }
+
+            fn visit_bytes<E>(self, value: &[u8]) -> Result<Option<usize>, E>
+            where
+                E: serde::de::Error,
+            {
+                let known = self.fields.iter().position(|name| name.as_bytes() == value);
+                if known.is_some() || !self.strict {
+                    return Ok(known);
+                }
+                Err(serde::de::Error::unknown_field(
+                    &String::from_utf8_lossy(value),
+                    self.fields,
+                ))
+            }
+
+            // Narrower unsigned integers forward here.
+            fn visit_u64<E>(self, value: u64) -> Result<Option<usize>, E>
+            where
+                E: serde::de::Error,
+            {
+                let known = usize::try_from(value)
+                    .ok()
+                    .filter(|&index| index < self.fields.len());
+                if known.is_some() || !self.strict {
+                    return Ok(known);
+                }
+                Err(serde::de::Error::unknown_field(
+                    &value.to_string(),
+                    self.fields,
+                ))
+            }
         }
 
         deserializer.deserialize_identifier(KeyVisitor {
@@ -210,17 +242,57 @@ impl<'de> serde::de::DeserializeSeed<'de> for FieldKeySeed {
 mod tests {
     use super::FieldKeySeed;
     use serde::de::DeserializeSeed;
-    use serde::de::value::{Error, U32Deserializer};
+    use serde::de::value::{BoolDeserializer, BytesDeserializer, Error, U32Deserializer};
+    use serde::de::value::{StrDeserializer, U64Deserializer};
+
+    const fn seed(strict: bool) -> FieldKeySeed {
+        FieldKeySeed {
+            fields: &["name", "fields"],
+            strict,
+        }
+    }
 
     #[test]
-    fn field_key_seed_reports_expected_shape_on_non_string_key() {
-        let seed = FieldKeySeed {
-            fields: &["name"],
-            strict: false,
-        };
-        let err = seed
-            .deserialize(U32Deserializer::<Error>::new(1))
+    fn field_key_seed_accepts_names_bytes_and_indices() {
+        for strict in [false, true] {
+            let name = StrDeserializer::<Error>::new("fields");
+            assert_eq!(seed(strict).deserialize(name).unwrap(), Some(1));
+            let bytes = BytesDeserializer::<Error>::new(b"fields");
+            assert_eq!(seed(strict).deserialize(bytes).unwrap(), Some(1));
+            let wide = U64Deserializer::<Error>::new(1);
+            assert_eq!(seed(strict).deserialize(wide).unwrap(), Some(1));
+            let narrow = U32Deserializer::<Error>::new(0);
+            assert_eq!(seed(strict).deserialize(narrow).unwrap(), Some(0));
+        }
+    }
+
+    #[test]
+    fn field_key_seed_ignores_or_rejects_unknown_bytes_and_indices() {
+        for index in [2, u64::MAX] {
+            let key = U64Deserializer::<Error>::new(index);
+            assert_eq!(seed(false).deserialize(key).unwrap(), None);
+            let key = U64Deserializer::<Error>::new(index);
+            let error = seed(true).deserialize(key).unwrap_err();
+            assert!(error.to_string().contains(&index.to_string()), "{error}");
+        }
+        let key = BytesDeserializer::<Error>::new(b"oops");
+        assert_eq!(seed(false).deserialize(key).unwrap(), None);
+        let key = BytesDeserializer::<Error>::new(b"oops");
+        let error = seed(true).deserialize(key).unwrap_err();
+        assert!(
+            error.to_string().contains("unknown field `oops`"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn field_key_seed_reports_expected_shape_on_a_non_key() {
+        let error = seed(false)
+            .deserialize(BoolDeserializer::<Error>::new(true))
             .unwrap_err();
-        assert!(err.to_string().contains("a field name"), "{err}");
+        assert!(
+            error.to_string().contains("a field name or index"),
+            "{error}"
+        );
     }
 }
