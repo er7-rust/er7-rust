@@ -11,6 +11,7 @@ SITE := er7-rust.github.io
 .PHONY: help
 help:
 	@echo 'check-trademarks  enforce the HL7 fair-use rules across the tree'
+	@echo 'check-cryptography  require the inventory to name cryptographic packages'
 	@echo 'test-coverage    require 100% published-source line coverage'
 	@echo 'ci-minimum-supported-rust-version  check the two supported older Rust minors'
 	@echo 'github-pages  push the monorepo, then publish the site (publish: same thing)'
@@ -23,6 +24,11 @@ help:
 .PHONY: check-trademarks
 check-trademarks:
 	@bin/check-trademarks
+
+# spec/post-quantum-cryptography/inventory/index.md. Run it after a lockfile change.
+.PHONY: check-cryptography
+check-cryptography:
+	@bin/check-cryptography
 
 # Merged executable-line coverage across the published crates. Requires
 # cargo-llvm-cov and the llvm-tools-preview rustup component; CI installs both.

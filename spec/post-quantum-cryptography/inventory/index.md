@@ -1,0 +1,102 @@
+[er7-rust](../../../index.md) → [spec](../../index.md) → [post-quantum cryptography](../index.md) → inventory
+
+# §16 Cryptography inventory
+
+This applies [the post-quantum cryptography guidance](../index.md) to this
+workspace. It records where cryptography is used, who owns each use, and what
+was measured. It is not a statement that anything here resists a quantum
+computer, and no cryptographer or security officer has reviewed it.
+
+## §16.1 What the code does itself
+
+The three published crates open no connection, and they encrypt, sign, and
+verify nothing. There is no key exchange, no TLS stack, no database (so no
+PostgreSQL), and no pinned curve list to remove.
+
+The one hash-like function is `er7-redact`'s pseudonym (FNV-1a). It is not
+cryptographic, [SECURITY.md](../../../SECURITY.md) says so, and a quantum
+computer changes nothing about that. Its weakness is a classical one.
+
+## §16.2 Uses
+
+"Later" means a forgery becomes possible once a large quantum computer
+exists. "Now" means traffic recorded today could be read then. The project
+owner is the maintainer (see [MAINTAINERS.md](../../../MAINTAINERS.md)).
+
+| Use | Algorithm | Other end | At risk | Note |
+| --- | --------- | --------- | ------- | ---- |
+| Commit and tag signatures, [`allowed_signers`](../../../allowed_signers) | Ed25519 (SSH signature) | Anyone who verifies | Later | Long-lived. The file can list more than one key |
+| `git` over SSH to the four forges | See §16.3 | GitHub, GitLab, Codeberg, CodeFloe | Host keys: later | Key exchange measured as hybrid |
+| `git` and `gh` over HTTPS, GitHub private vulnerability reports | TLS | GitHub | **Now** | `github.com` and `api.github.com` refused the hybrid (§16.3). Tokens and unpublished reports cross these |
+| Cargo downloads and publishing | TLS | crates.io | No, as measured | Hybrid |
+| Site dependencies | TLS | registry.npmjs.org | **Now** | TLS 1.2 only, as measured. Packages are public; an account token would not be |
+| Published site | TLS | GitHub Pages | No, as measured | Public content |
+| Release attestations, [`publish.yml`](../../../.github/workflows/publish.yml) | Sigstore, classical signatures | GitHub | Later | Theirs |
+| Trusted Publishing identity | Signed OIDC token | GitHub and crates.io | Later | Theirs; short-lived |
+| Package integrity, lockfiles, SBOMs | SHA-256, SHA-512 | | No | |
+| Security reports by encrypted mail | A key provided on request | Reporter | **Now**, if the key is RSA or elliptic curve | No key is published |
+| Maintainer's backups, key storage, and account sign-in | Not recorded | | Not assessed | Outside this repository |
+
+## §16.3 Measured
+
+Measured on 2026-12-04 from one macOS machine, with OpenSSL 4.1.0 and
+OpenSSH 10.6p2. A result holds for that day and that network path.
+
+| Host | TLS 1.3 with `X25519MLKEM768` | SSH key exchange |
+| ---- | ------------------------------ | ---------------- |
+| `github.com` | Refused | `mlkem768x25519-sha256` |
+| `api.github.com` | Refused | |
+| `gitlab.com` | Negotiated | `mlkem768x25519-sha256` |
+| `codeberg.org` | Negotiated | `mlkem768x25519-sha256` |
+| `codefloe.com` | Negotiated | `sntrup761x25519-sha512@openssh.com` |
+| `crates.io`, `index.crates.io`, `static.crates.io` | Negotiated | |
+| `static.rust-lang.org`, `docs.rs`, `er7-rust.github.io` | Negotiated | |
+| `registry.npmjs.org` | Refused; negotiated TLS 1.2 | |
+
+To measure one host again:
+
+```sh
+openssl s_client -connect github.com:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group
+ssh -v -o BatchMode=yes git@github.com true 2>&1 | grep 'kex: algorithm'
+```
+
+CI runners' connections were not measured.
+
+## §16.4 Cryptographic dependencies
+
+No lockfile in the published crates' trees holds a cryptographic library.
+
+| Package | Where | Why it is listed |
+| ------- | ----- | ---------------- |
+| `getrandom` | `er7/fuzz/Cargo.lock` only | Reads operating system randomness, reached through the fuzzing build tools. Not published |
+
+[`bin/check-cryptography`](../../../bin/check-cryptography) reads
+`Cargo.lock`, `er7/fuzz/Cargo.lock`, and the site's `pnpm-lock.yaml`, and
+fails if one of them holds a package on its list that this table does not
+name. CI runs it. It knows only the names on its list, so a library that is
+not on the list passes: add the name when one is found.
+
+Adding a row is a review, not a formality. Follow the
+[guidance's rules](../index.md#rules): no cryptography of our own, and no
+pinned key exchange groups.
+
+## §16.5 Order of work
+
+| Step | State on 2026-12-04 |
+| ---- | ------------------- |
+| Inventory | This page |
+| Upgrade | Nothing in the code to upgrade. The measured gaps are on other people's servers |
+| Remove pinned curve lists | None found |
+| Measure | §16.3; not CI, not repeated automatically |
+| Re-wrap long-lived keys and backups | Not assessed |
+| Make signatures replaceable | SSH signatures name their algorithm; key rotation for `allowed_signers` is not written down |
+| Move signatures | Waits for Git, the forges, and crates.io |
+| Review | Yearly, next by 2027-12-04, or when a dependency or a signing tool changes |
+
+What is still open is in [tasks.md](../../../tasks.md).
+
+---
+
+HL7®, and FHIR® are the registered trademarks of Health Level Seven
+International and their use of these trademarks does not constitute an
+endorsement by HL7.

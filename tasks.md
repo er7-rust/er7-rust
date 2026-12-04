@@ -32,6 +32,24 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Post-quantum cryptography, 2026-12-04
+
+Guidance: [`spec/post-quantum-cryptography`](spec/post-quantum-cryptography/index.md).
+
+- [x] **Inventory, measurement, and lockfile check** — see the
+      [inventory](spec/post-quantum-cryptography/inventory/index.md);
+      `bin/check-cryptography` runs in CI.
+- [ ] **Decide about `github.com` and `api.github.com`**, which refused
+      `X25519MLKEM768` on 2026-12-04. SSH covers `git`; `gh` and the web
+      still use classical key exchange. Keep tokens short-lived, and measure
+      again.
+- [ ] **Measure `registry.npmjs.org` again**, which negotiated only TLS 1.2.
+- [ ] **Maintainer: assess backups, key storage, and any encrypted-mail key**
+      offered under `SECURITY.md`.
+- [ ] **Write down how to rotate the signing key** while older signed tags
+      still verify.
+- [ ] **Review the inventory by 2027-12-04.**
+
 ### Production readiness review, 2026-11-19
 
 - [x] **Verify coverage reporting against the input tree.** Two D22

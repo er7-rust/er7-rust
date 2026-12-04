@@ -283,6 +283,18 @@ jobs:
           persist-credentials: false
       - run: bin/check-trademarks
 
+  # spec/post-quantum-cryptography/inventory/index.md must name every known
+  # cryptographic package that a lockfile holds.
+  cryptography:
+    name: cryptography inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: bin/check-cryptography
+
   # deny.toml governs advisories, licenses, bans, and sources — checked
   # against both workspaces in this repository: the root one, and
   # er7/fuzz's own [workspace] (its Cargo.toml explains why it is

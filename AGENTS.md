@@ -74,6 +74,10 @@ cargo test --workspace --doc     # nextest skips doctests, so run these too
 (`--run-ignored only` runs them). The `ci` profile (`-P ci`) is the same without
 retries; retries are off by default so a flaky test is never hidden.
 
+After a lockfile change, run `bin/check-cryptography` (or
+`make check-cryptography`): it fails when a known cryptographic package is
+not named in the [inventory](spec/post-quantum-cryptography/inventory/index.md).
+
 ## Benchmarks and fuzzing
 
 All of it lives outside the crates it measures, so `er7` and `er7-redact`

@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Fail when a lockfile holds a cryptographic package the inventory omits.
+
+The inventory is spec/post-quantum-cryptography/inventory/index.md, and a
+package is named there when it appears in backticks. Only the names below are
+known; a cryptographic library missing from these lists is not detected.
+
+Run from anywhere:  bin/check-cryptography [WORKSPACE_ROOT]
+"""
+
+import os
+import re
+import sys
+
+INVENTORY = "spec/post-quantum-cryptography/inventory/index.md"
+
+CARGO_LOCKS = ("Cargo.lock", "er7/fuzz/Cargo.lock")
+PNPM_LOCKS = ("er7-rust.github.io/pnpm-lock.yaml",)
+
+CARGO_NAMES = set("""
+aes aes-gcm age argon2 aws-lc-rs aws-lc-sys bcrypt blake2 blake3 boring
+boring-sys chacha20 chacha20poly1305 curve25519-dalek digest ecdsa ed25519
+ed25519-dalek getrandom hkdf hmac hyper-rustls jsonwebtoken k256 libcrux
+libcrux-ml-dsa libcrux-ml-kem libsodium-sys md-5 ml-dsa ml-kem native-tls
+openssl openssl-sys oqs orion p256 p384 p521 pbkdf2 pgp quinn rand rand_core
+reqwest ring rsa rustls rustls-webpki schannel scrypt security-framework
+sequoia-openpgp sha1 sha2 sha3 signature slh-dsa sodiumoxide sqlx webpki
+webpki-roots x25519-dalek
+""".split())
+
+NPM_NAMES = set("""
+@noble/ciphers @noble/curves @noble/hashes @noble/post-quantum argon2 bcrypt
+bcryptjs crypto-js elliptic jose jsonwebtoken jsrsasign libsodium-wrappers
+node-forge node-rsa openpgp ssh2 tweetnacl
+""".split())
+
+NPM_PREFIXES = ("@hpke/", "@peculiar/")
+
+
+def read(path):
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def cargo_packages(text):
+    return set(re.findall(r'^name = "([^"]+)"', text, re.MULTILINE))
+
+
+def pnpm_packages(text):
+    # Package keys are indented two spaces: `  name@1.2.3:`, quoted if scoped.
+    return set(re.findall(r"^  '?((?:@[^/\s]+/)?[^@\s'/]+)@", text, re.MULTILINE))
+
+
+def main():
+    if len(sys.argv) > 1:
+        root = sys.argv[1]
+    else:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    os.chdir(root)
+
+    named = set(re.findall(r"`([^`\n]+)`", read(INVENTORY)))
+    missing = []
+    for lock in CARGO_LOCKS:
+        found = cargo_packages(read(lock))
+        missing += [(lock, n) for n in sorted(found & CARGO_NAMES) if n not in named]
+    for lock in PNPM_LOCKS:
+        found = pnpm_packages(read(lock))
+        if not found:
+            sys.exit(f"Cryptography check failed: no packages read from {lock}")
+        missing += [
+            (lock, n)
+            for n in sorted(found)
+            if (n in NPM_NAMES or n.startswith(NPM_PREFIXES)) and n not in named
+        ]
+
+    if missing:
+        for lock, name in missing:
+            print(f"{lock}: `{name}` is not named in {INVENTORY}", file=sys.stderr)
+        sys.exit("Cryptography check failed.")
+    print("Cryptography check passed: the inventory names every known package found.")
+
+
+if __name__ == "__main__":
+    main()
