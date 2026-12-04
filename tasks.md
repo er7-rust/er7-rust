@@ -32,6 +32,76 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Codex audit, 2026-12-03 (commit `4b8635f`)
+
+Assessed 2026-12-04; the report was then removed from `docs/audits/`. All
+nine findings hold: 1–3 and 5–8 reproduced through the public API with
+synthetic data, 4 reproduced with a file-size limit (a 301-byte input was left
+at 0 bytes), and 9 confirmed in the source. `cargo test --locked
+--workspace` passed 431 tests, so none of these has a covering test. Nothing
+is fixed yet.
+
+**Advice.** Do 1 and 3 first: each leaves sender text untouched under a
+rejecting policy. Then 2 and 4, which lose data. Ship those four as patch
+releases (`er7`, `er7-redact`) without waiting for the rest. 5–8 can follow;
+9 goes with the next `serde-er7` release. Each fix needs a failing test first,
+the crate spec updated in the same change, and a `CHANGELOG.md` entry.
+Whether to release is the maintainer's decision.
+
+- [ ] **1. High, `er7-redact`: renaming a segment changes how its fields are
+      treated.** `reject_the_rest` calls `is_header()` after
+      `redact_segment_name` has rewritten the name (`src/redact.rs`), and
+      `er7/src/render.rs` also keys off the new name. Reproduced:
+      `reject replace MSH` on `SYNTHETIC LABEL|AAA|BBB` writes
+      `MSHAAAMSH`, so `AAA` survives; `reject clear` empties the name, and
+      a segment with no fields then disappears on reparse. Fix: take the
+      header role from the original name for the whole pass, and give a
+      redacted name a non-empty form that is never `MSH`, `FHS`, `BHS`,
+      `BTS`, or `FTS`, including after the known-value sweep. Test that
+      segment count and field positions survive a reparse.
+- [ ] **2. High, `er7`: both batch readers drop a local segment such as
+      `BTS-LOCAL|1`.** `segment_name` (`src/parse.rs`) stops at the first
+      non-alphanumeric, so the line reads as the `BTS` trailer;
+      `er7::parse` keeps it. Fix: one boundary function that tracks the
+      field separator declared by the latest header, used by
+      `split_messages` and `MessageReader`; keep support for a header that
+      changes delimiters. Test both against `parse`.
+- [ ] **3. High, `er7-redact`: `Policy::append` can switch off a rejecting
+      default.** A `posture` field set to `Reject(Keep)` ranks as strict as
+      any rejection (`src/policy.rs`), and the redactor reads it as accept.
+      Reproduced: `ZZZ|SECRET` survives `all_but_the_header` after the
+      append. Fix: normalize both postures to `Accept` before comparing, and
+      store the normalized value. Test each side of the merge.
+- [ ] **4. High, `er7` CLI: a failed `-o` write destroys the destination.**
+      `write_output` (`src/main.rs`) calls `std::fs::write`. Fix: follow
+      `er7-redact`'s `write_file` (sibling temporary file, then rename;
+      direct write for devices and pipes). Test that the old bytes remain
+      after a failure, not only the exit status.
+- [ ] **5. Medium, `er7-redact`: a saved policy can lose a rule.** A
+      whole-segment rule for a segment named `REJECT` formats as a posture
+      line; reloading gave zero rules, an accepting posture, and no error.
+      Fix: in `writable_path`, write `<unwritable>` for a whole-segment path
+      that matches any directive word, ignoring case. Test the library round
+      trip and `--show-policy` then `--policy`.
+- [ ] **6. Medium, `er7`: `validate()` rejects a later header.**
+      `MSH|^~\&|A` then `BHS|^~\&|B` round-trips, yet fails at `BHS-2`
+      (`src/message.rs`). Fix: treat field 2 of every header as literal,
+      still rejecting line endings, the field separator, and a malformed
+      shape. Test parse, validate, render.
+- [ ] **7. Medium, `er7`: `validate()` accepts a segment that vanishes on
+      reparse** (fieldless, name one space). Fix: reject a segment whose
+      whole rendered line would be dropped as blank. Test that an accepted
+      tree keeps its segment count.
+- [ ] **8. Medium, `er7-redact`: `uncovered` ignores a nonstandard segment
+      name.** A standalone label gives no `--uncovered` row although
+      `reject clear` redacts it. Fix: report a segment-level path, with the
+      redactor's naming and empty/null rules and the shareable label in CLI
+      output; document the row type in the spec.
+- [ ] **9. Low, `serde-er7`: relative `../spec/…` links break in generated
+      rustdoc** (`src/strict.rs`, `message.rs`, `segment.rs`,
+      `separators.rs`). Fix: link to version-matched repository URLs or
+      published pages, and check a generated page's links in the docs build.
+
 ### Post-quantum cryptography, 2026-12-04
 
 Guidance: [`spec/post-quantum-cryptography`](spec/post-quantum-cryptography/index.md).
@@ -447,6 +517,37 @@ Findings were re-checked against the tree on 2026-12-03. Both critical
 findings and the high ones are fixed and shipped in `er7` 0.5.0,
 `serde-er7` 0.6.0, and `er7-redact` 0.7.0 (see `CHANGELOG.md`). What is
 still open, or was decided against:
+
+Checked again 2026-12-04, then the report was removed from `doc/audits/`.
+Run through the public API or the CLIs with synthetic data, these no longer
+reproduce: C-2, H-1 to H-4, H-6, H-7, H-9, M-1 to M-3, M-5, M-7, M-9, M-11,
+and the listed policy-file cases of L-4. M-10's missing rules are in
+`patient_identifiers` (77 rules), and what it leaves out is in spec §5. The
+CI, workflow, Dependabot, skill, and script changes (H-10, H-11, M-14,
+M-15, M-17) were confirmed by reading the files, not by running them in CI,
+and C-1, M-4, M-8, M-12, and M-13 by the source, the documentation, and the
+passing tests. M-6's `value` is fixed; `is_null` takes no delimiters and its
+documentation says so. `bincode`, listed as
+open in the report, is gone. Not every low-severity documentation item was
+re-read, and coverage figures were not re-measured.
+
+- The report marks L-5 partly fixed. Its non-atomic `-o` write is fixed in
+  `er7-redact` only; the `er7` CLI is item 4 of the Codex audit above.
+
+- [ ] **Low: `SECURITY.md` misdescribes what `Error::MissingHeader`
+      carries.** It says the leading ASCII-alphanumeric run of the first
+      line. The code takes the Unicode alphanumeric run, cut to 8 characters
+      (spec §4). Up to 8 characters of sender text, such as the start of a
+      surname, still reach the `er7` CLI's error; `er7-redact` prints none.
+      Say both in `SECURITY.md`.
+
+**Advice on what stays open.** Fix the Codex items first. Then decide H-5,
+together with Codex item 3, since both are about `Policy::append` weakening
+a policy; the safer rule is that appending never moves from `Refuse` to
+`Pass` unless the appended policy says so explicitly. Measure the H-4
+residual in the benchmarks before changing it. Leave the H-7 default
+unlimited until a breaking release, and say in the docs to set it for
+untrusted streams.
 
 - [ ] **Re-run the benchmarks on a quiet machine and update
       `BENCHMARKS.md`** (M-16). The figures predate
