@@ -183,6 +183,10 @@ combined by taking the **stricter** of the two:
 | rejects | accepts | **rejects** — the appended policy cannot turn it off |
 | rejects | rejects | rejects, with the appended policy's action |
 
+A `Reject(Keep)` set through the public field accepts, so both postures are
+normalised to what they do before they are compared, and the normalised one
+is stored.
+
 A policy file that says nothing about its posture accepts by default, and a
 file of extra rules is exactly such a file. If appending adopted its
 posture, adding a rule to a strict policy would silently switch redaction
@@ -280,6 +284,13 @@ anything, or even intend to, just to ask the question. Paths are fully
 qualified and in message order, the same convention
 [`Change::path`](../08-report/index.md) uses, so a row is a valid
 `er7 --query` argument.
+
+**Segment names.** A segment ID that is not the standard three-character
+shape is sender text, which a rejecting posture rewrites. When no rule names
+such a segment, and its name is neither empty nor the explicit null, the
+name is a gap of its own: a path with no field, such as `ZSMITH[1]`, ahead of
+the segment's leaves. `--uncovered` writes its ID as the placeholder D26
+requires.
 
 **Independent of posture.** This reports what no *rule* names, not what
 the policy will eventually do to it. Under an accepting default

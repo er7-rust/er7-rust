@@ -201,6 +201,10 @@ that verifies:
 - every segment name is non-empty and contains no `\r`, `\n`, or field
   separator, and any later header segment with fields keeps
   `separators.field` in field 1;
+- no segment renders as a line of blanks only, which `parse` would drop;
+- field 2 of a later header, which `parse` keeps whole, is either empty or
+  one string with no `\r`, `\n`, or field separator (it may hold the other
+  delimiters);
 - no non-delimiter `Subcomponent::raw` contains `\r`, `\n`, or an unescaped
   structural delimiter (`field`, `component`, `repetition`, or `subcomponent`).
 

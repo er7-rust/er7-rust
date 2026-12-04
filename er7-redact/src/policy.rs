@@ -113,7 +113,19 @@ const UNWRITABLE: &str = "<unwritable>";
 /// `path` as a policy line spells it, if it reads back as itself.
 fn writable_path(path: &Path) -> Option<String> {
     let text = path.to_string();
-    (Path::parse(&text).ok().as_ref() == Some(path) && !text.contains(['\n', '\r'])).then_some(text)
+    // A whole-segment path can spell the first word of a directive.
+    let directive = [
+        ACCEPT,
+        REJECT,
+        UNRECOGNISED,
+        UNRECOGNIZED,
+        KNOWN_VALUES,
+        REMOVED_FALLBACK,
+    ]
+    .iter()
+    .any(|word| text.eq_ignore_ascii_case(word));
+    (!directive && Path::parse(&text).ok().as_ref() == Some(path) && !text.contains(['\n', '\r']))
+        .then_some(text)
 }
 
 /// `action` as a policy line spells it, or [`UNWRITABLE`] where the comment
@@ -901,9 +913,16 @@ impl Policy {
     /// ```
     pub fn append(&mut self, other: Policy) {
         self.rules.extend(other.rules);
-        if other.posture.strictness() >= self.posture.strictness() {
-            self.posture = other.posture;
-        }
+        // The field is public, so either side may spell accepting as
+        // `Reject(Keep)`; normalise before ranking them.
+        let ours = std::mem::replace(&mut self.posture, Posture::Accept);
+        let ours = normalise_posture(ours);
+        let theirs = normalise_posture(other.posture);
+        self.posture = if theirs.strictness() >= ours.strictness() {
+            theirs
+        } else {
+            ours
+        };
         self.unrecognised = other.unrecognised;
         // Only ever turns on, for the same reason the posture can only
         // get stricter (D20, spec §2.6): a file of extra rules that says

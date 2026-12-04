@@ -17,10 +17,6 @@ use crate::{Component, Error, Field, Message, Repetition, Segment, Separators, S
 /// alphanumeric run the sender wrote, so it is not bounded by the input.
 const MAX_FOUND_NAME_CHARS: usize = 8;
 
-/// The four segments that wrap a batch file rather than belong to any one
-/// message: file and batch headers and trailers.
-const BATCH_ENVELOPE: [&str; 4] = ["FHS", "BHS", "BTS", "FTS"];
-
 /// Parse one ER7 message, taking its delimiters from its own header.
 ///
 /// The first segment must be `MSH`, or the `FHS`/`BHS` header of a batch
@@ -153,10 +149,11 @@ pub fn split_messages(text: &str) -> Vec<&str> {
     let text = strip_bom(text);
     let mut messages = Vec::new();
     let mut current = None;
+    let mut boundaries = Boundaries::default();
     for (start, line) in segment_lines(text) {
-        let name = segment_name(line);
-        let envelope = BATCH_ENVELOPE.contains(&name);
-        if (envelope || name == "MSH")
+        let kind = boundaries.classify(line);
+        let envelope = kind == Line::Envelope;
+        if kind != Line::Body
             && let Some(span) = current.take()
         {
             messages.push(&text[span]);
@@ -170,9 +167,71 @@ pub fn split_messages(text: &str) -> Vec<&str> {
     messages
 }
 
-/// True for a batch envelope segment.
-fn is_batch_envelope(line: &str) -> bool {
-    BATCH_ENVELOPE.contains(&segment_name(line))
+/// What one line does to the message being assembled (spec §9.1).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Line {
+    /// An `MSH` header: a new message begins.
+    Message,
+    /// A batch envelope segment: the message in progress ends.
+    Envelope,
+    /// Anything else, including a local segment that only starts like one
+    /// of the names above.
+    Body,
+}
+
+/// The field separators declared so far, which decide where a segment name
+/// ends. Both batch readers classify lines through this.
+#[derive(Default)]
+struct Boundaries {
+    /// From the latest header of any kind.
+    latest: Option<char>,
+    /// From the latest `FHS`, which its `FTS` is written with.
+    file: Option<char>,
+    /// From the latest `BHS`, which its `BTS` is written with.
+    batch: Option<char>,
+}
+
+impl Boundaries {
+    fn classify(&mut self, line: &str) -> Line {
+        let name = segment_name(line);
+        let mut after = line[name.len()..].chars();
+        let separator = after.next();
+        match name {
+            "MSH" | "FHS" | "BHS" => {
+                // A header may declare a separator of its own. Encoding
+                // characters follow it and are never alphanumeric, so an
+                // alphanumeric there means a local name such as
+                // `BTS-LOCAL`.
+                if self.latest.is_some()
+                    && separator != self.latest
+                    && after.next().is_some_and(char::is_alphanumeric)
+                {
+                    return Line::Body;
+                }
+                self.latest = separator.or(self.latest);
+                match name {
+                    "FHS" => self.file = separator,
+                    "BHS" => self.batch = separator,
+                    _ => return Line::Message,
+                }
+                Line::Envelope
+            }
+            "BTS" | "FTS" => {
+                let opened = if name == "FTS" { self.file } else { self.batch };
+                // A bare trailer, or no header yet to say what separates.
+                if line[name.len()..].trim().is_empty()
+                    || self.latest.is_none()
+                    || separator == self.latest
+                    || separator == opened
+                {
+                    Line::Envelope
+                } else {
+                    Line::Body
+                }
+            }
+            _ => Line::Body,
+        }
+    }
 }
 
 /// Read messages one at a time from `reader`, without holding the whole
@@ -227,6 +286,8 @@ pub struct MessageReader<R> {
     /// buffered message, preventing unbounded memory growth on hostile
     /// streams.
     max_message_bytes: Option<usize>,
+    /// The field separators seen so far.
+    boundaries: Boundaries,
 }
 
 impl<R: BufRead> MessageReader<R> {
@@ -239,6 +300,7 @@ impl<R: BufRead> MessageReader<R> {
             first_line: true,
             done_reading: false,
             max_message_bytes: None,
+            boundaries: Boundaries::default(),
         }
     }
 
@@ -304,16 +366,18 @@ impl<R: BufRead> Iterator for MessageReader<R> {
                     return Some(Err(e));
                 }
             };
+            // A pending `MSH` is classified a second time, to the same effect.
+            let kind = self.boundaries.classify(&line);
             match current.take() {
                 // An envelope segment ends whatever came before it and
                 // starts nothing, so the next MSH opens a fresh message.
-                Some(finished) if is_batch_envelope(&line) => return Some(Ok(finished)),
-                None if is_batch_envelope(&line) => {}
+                Some(finished) if kind == Line::Envelope => return Some(Ok(finished)),
+                None if kind == Line::Envelope => {}
                 // Start a message at each MSH, and at the first segment of
                 // the input even when it is not an MSH — `parse` rejects
                 // that one on its own, which is a better report than
                 // silently dropping it here (spec §9.3).
-                Some(finished) if segment_name(&line) == "MSH" => {
+                Some(finished) if kind == Line::Message => {
                     self.pending = Some(line);
                     return Some(Ok(finished));
                 }

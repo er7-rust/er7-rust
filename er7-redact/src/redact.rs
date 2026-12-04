@@ -447,7 +447,8 @@ impl Redactor {
         Ok(pass.report)
     }
 
-    /// Every leaf that carries text and is named by no rule in this
+    /// Every leaf that carries text, and every non-standard segment name,
+    /// that is named by no rule in this
     /// policy — the inverse of redaction: not what changed, but what a
     /// rule never looked at (D22, spec §2.9).
     ///
@@ -511,6 +512,22 @@ impl Redactor {
                 .map(|rule| &rule.path)
                 .filter(|path| matches_segment(path, &segment.name, occurrence))
                 .collect();
+            // The name of a non-standard segment is sender text too, judged
+            // as the rejecting pass judges it.
+            if rules.is_empty()
+                && !is_standard_segment_id(&segment.name)
+                && !segment.name.is_empty()
+                && !is_explicit_null(segment.name == NULL, &message.separators)
+            {
+                gaps.push(Path {
+                    segment: segment.name.clone(),
+                    segment_occurrence: Some(occurrence),
+                    field: None,
+                    repetition: None,
+                    component: None,
+                    subcomponent: None,
+                });
+            }
             let header = segment.is_header();
             for (field, node) in segment.fields.iter().enumerate() {
                 if is_delimiter_field(header, index, field + 1) {
@@ -548,6 +565,10 @@ impl Redactor {
         gaps
     }
 }
+
+/// What a segment name becomes when its replacement cannot be one (D24).
+/// Letters are never delimiters, so it needs no escaping.
+const REDACTED_NAME: &str = "REDACTED";
 
 /// True when a node `er7` calls null really is the explicit null here. Where
 /// `"` is one of the delimiters, `""` is ordinary sender text (spec §4.3).
@@ -740,10 +761,11 @@ impl Pass<'_> {
         at: At,
         action: &Action,
     ) -> Result<(), Error> {
+        // Taken before the name can change: the role is the sender's.
+        let header = segment.is_header();
         if !is_standard_segment_id(&segment.name) && !self.named_segments.contains(&at.index) {
             self.redact_segment_name(segment, at, action)?;
         }
-        let header = segment.is_header();
         for (field_index, node) in segment.fields.iter_mut().enumerate() {
             let field = field_index + 1;
             // D5 again: the posture reaches no further than a rule does.
@@ -807,7 +829,20 @@ impl Pass<'_> {
             if replacement == segment.name {
                 return Ok(());
             }
-            segment.name = er7::escape::escape(&replacement, &self.separators).into_owned();
+            let name = er7::escape::escape(&replacement, &self.separators).into_owned();
+            // A blank name loses a fieldless segment on reparse, and a
+            // header or envelope name changes how the line is read.
+            let name = if name.trim().is_empty()
+                || matches!(name.as_str(), "MSH" | "FHS" | "BHS" | "BTS" | "FTS")
+            {
+                REDACTED_NAME.to_string()
+            } else {
+                name
+            };
+            if name == segment.name {
+                return Ok(());
+            }
+            segment.name = name;
         }
         self.report.changes.push(Change {
             path,
@@ -978,6 +1013,8 @@ impl Pass<'_> {
         if self.known.is_empty() {
             return Ok(());
         }
+        // Taken before the name can change: the role is the sender's.
+        let header = segment.is_header();
         if !is_standard_segment_id(&segment.name)
             && !self.named_segments.contains(&at.index)
             && !segment.name.is_empty()
@@ -986,7 +1023,6 @@ impl Pass<'_> {
         {
             self.redact_segment_name(segment, at, &action)?;
         }
-        let header = segment.is_header();
         for (field_index, node) in segment.fields.iter_mut().enumerate() {
             let field = field_index + 1;
             // D5 again: the sweep reaches no further than a rule does.

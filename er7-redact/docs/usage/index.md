@@ -152,7 +152,9 @@ Either way, `--uncovered` (or `Redactor::uncovered` in Rust,
 [spec §2.9](../../spec/02-redaction-model/index.md)) answers the question
 this section is really asking: it lists every leaf a rule never named, so
 you can check a policy against a real message before trusting it, instead
-of trusting the list on faith.
+of trusting the list on faith. It also lists a non-standard segment name
+that no rule names, as a row with no field (`<segment-label-1>[1]`): the
+name itself may be sender text, such as a line broken off a note.
 
 ```sh
 er7-redact --uncovered message.er7

@@ -24,7 +24,10 @@
 5. `cargo package --locked --list` contains only the intended source,
    specification, documentation, examples, and root package files; then
    `cargo package --locked` builds the exact archive Cargo would publish.
-6. From the green CI run for the release commit, retain
+6. The specification links in `src/` doc comments name this release's tag
+   (`blob/serde-er7-v<version>/`). Update them with the version, which
+   `tests/spec_links.rs` enforces, and push the tag with the release.
+7. From the green CI run for the release commit, retain
    `serde-er7-<version>-x86_64-unknown-linux-gnu.cdx.json` from the
    `cyclonedx-sboms` artifact. Attach it if a GitHub Release is created;
    workspace spec §15 explains its target and assurance boundaries.

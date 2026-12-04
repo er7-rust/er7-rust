@@ -20,8 +20,9 @@
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fmt::Write as _;
+use std::fs::{File, OpenOptions, Permissions};
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use er7::{Message, RenderOptions, Subcomponent, Terminator};
@@ -262,12 +263,83 @@ fn read_input(path: Option<&OsStr>) -> Result<String, Exit> {
 
 fn write_output(path: Option<&OsStr>, text: &str) -> Result<(), Exit> {
     match path {
-        Some(path) => match std::fs::write(path, text) {
+        Some(path) => match write_file(Path::new(path), text) {
             Ok(()) => Ok(()),
             Err(e) => fail(format!("writing {}: {e}", Path::new(path).display())),
         },
         None => write_to(std::io::stdout(), text),
     }
+}
+
+/// Write `--output` so that the destination holds its old text or the new,
+/// never part of either (spec §12.4).
+fn write_file(path: &Path, text: &str) -> std::io::Result<()> {
+    // Resolving a link replaces the file it names and leaves the link.
+    let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    match std::fs::symlink_metadata(&target) {
+        // A device, a pipe, or a dangling link cannot be replaced by a
+        // rename; nor can what `/dev` stands for, such as `/dev/stdout`.
+        Ok(found) if !found.is_file() || target.starts_with("/dev") => {
+            std::fs::write(&target, text)
+        }
+        Ok(found) => {
+            // A rename would replace a read-only file, so ask first.
+            OpenOptions::new().write(true).open(&target)?;
+            replace_file(&target, Some(found.permissions()), text)
+        }
+        Err(_) => replace_file(&target, None, text),
+    }
+}
+
+/// Write a temporary file beside `target`, then rename it over `target`.
+fn replace_file(
+    target: &Path,
+    permissions: Option<Permissions>,
+    text: &str,
+) -> std::io::Result<()> {
+    let (temporary, file) = create_temporary(directory_of(target))?;
+    let replaced = fill(file, permissions, text).and_then(|()| std::fs::rename(&temporary, target));
+    if replaced.is_err() {
+        // The failure worth reporting is the one already in hand.
+        let _ = std::fs::remove_file(&temporary);
+    }
+    replaced
+}
+
+fn directory_of(path: &Path) -> &Path {
+    match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    }
+}
+
+/// A new file in `directory`, under a name nothing else holds.
+fn create_temporary(directory: &Path) -> std::io::Result<(PathBuf, File)> {
+    let mut attempt = 0_u8;
+    loop {
+        let name = format!(".er7-{}-{attempt}.tmp", std::process::id());
+        let candidate = directory.join(name);
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
+            Ok(file) => return Ok((candidate, file)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && attempt < u8::MAX => {
+                attempt = attempt.saturating_add(1);
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+fn fill(mut file: File, permissions: Option<Permissions>, text: &str) -> std::io::Result<()> {
+    // Before the text goes in, so it is never more readable than before.
+    if let Some(permissions) = permissions {
+        file.set_permissions(permissions)?;
+    }
+    file.write_all(text.as_bytes())?;
+    file.sync_all()
 }
 
 fn write_to(mut writer: impl Write, text: &str) -> Result<(), Exit> {
@@ -521,6 +593,54 @@ mod tests {
     fn helper_writer_flushes_successfully() {
         let mut writer = FailingWriter(std::io::ErrorKind::Other);
         writer.flush().unwrap();
+    }
+
+    #[test]
+    fn a_failed_replacement_leaves_no_temporary_file() {
+        let directory = std::env::temp_dir().join(format!("er7-atomic-{}", std::process::id()));
+        let occupied = directory.join("occupied");
+        std::fs::create_dir_all(occupied.join("child")).unwrap();
+        // A name already taken is stepped over, not overwritten.
+        let taken = directory.join(format!(".er7-{}-0.tmp", std::process::id()));
+        std::fs::write(&taken, "mine").unwrap();
+
+        // A file cannot be renamed over a directory.
+        assert!(replace_file(&occupied, None, "text").is_err());
+        assert_eq!(std::fs::read_to_string(&taken).unwrap(), "mine");
+        assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 2);
+
+        // Writing to a directory fails as it always did.
+        assert!(write_file(&occupied, "text").is_err());
+        // A new file is created, and an existing one replaced.
+        let file = directory.join("out.er7");
+        for text in ["first", "second"] {
+            write_file(&file, text).unwrap();
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+        }
+        std::fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn a_bare_file_name_is_written_in_the_current_directory() {
+        assert_eq!(directory_of(Path::new("out.er7")), Path::new("."));
+        assert_eq!(directory_of(Path::new("a/out.er7")), Path::new("a"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_read_only_file_is_refused_and_a_device_is_written_to() {
+        use std::os::unix::fs::PermissionsExt;
+
+        assert!(write_file(Path::new("/dev/null"), "text").is_ok());
+        let locked = std::env::temp_dir().join(format!("er7-locked-{}", std::process::id()));
+        std::fs::write(&locked, "old").unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o400)).unwrap();
+        // A privileged user can write it anyway, and then it is replaced.
+        let writable = OpenOptions::new().write(true).open(&locked).is_ok();
+        assert_eq!(write_file(&locked, "new").is_ok(), writable);
+        let expected = if writable { "new" } else { "old" };
+        assert_eq!(std::fs::read_to_string(&locked).unwrap(), expected);
+        std::fs::remove_file(&locked).unwrap();
     }
 
     #[test]

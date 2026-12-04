@@ -38,17 +38,32 @@ Assessed 2026-12-04; the report was then removed from `docs/audits/`. All
 nine findings hold: 1–3 and 5–8 reproduced through the public API with
 synthetic data, 4 reproduced with a file-size limit (a 301-byte input was left
 at 0 bytes), and 9 confirmed in the source. `cargo test --locked
---workspace` passed 431 tests, so none of these has a covering test. Nothing
-is fixed yet.
+--workspace` passed 431 tests, so none of these had a covering test.
 
-**Advice.** Do 1 and 3 first: each leaves sender text untouched under a
-rejecting policy. Then 2 and 4, which lose data. Ship those four as patch
-releases (`er7`, `er7-redact`) without waiting for the rest. 5–8 can follow;
-9 goes with the next `serde-er7` release. Each fix needs a failing test first,
-the crate spec updated in the same change, and a `CHANGELOG.md` entry.
-Whether to release is the maintainer's decision.
+**Fixed 2026-12-04, not yet committed or released: all nine**, each with a
+test that failed first. For 1–4: `a_redacted_segment_name_keeps_the_segment_and_its_fields`,
+`batch_readers_keep_local_segments_that_begin_like_an_envelope`,
+`appending_a_rejecting_keep_posture_does_not_switch_rejection_off`,
+`a_failed_output_write_leaves_the_destination_alone`. For 5–9:
+`a_rule_that_spells_a_directive_never_reloads_as_one`,
+`validate_accepts_a_later_header_as_parsed`,
+`validate_refuses_a_segment_that_would_be_dropped_as_blank`,
+`uncovered_reports_an_unnamed_nonstandard_segment_name`, and
+`specification_links_in_rustdoc_resolve`. Specs and `CHANGELOG.md` are
+updated. The workspace passes 444 tests, clippy, fmt, strict rustdoc, and
+100% line coverage. The three published crates also pass on Rust 1.98.1;
+fuzzing and the other MSRV toolchain were not run. The entries below describe each defect as it
+was found.
 
-- [ ] **1. High, `er7-redact`: renaming a segment changes how its fields are
+**Advice for the release**, which is the maintainer's decision. 1–4 fix
+leaks and data loss, so release them soon. Choose the version numbers with
+the behaviour changes in view: `er7 -o` now needs a writable directory,
+`validate()` rejects blank-line segments it used to accept, `--uncovered`
+can print a new kind of row, and a redacted segment name can be written as
+`REDACTED`. `serde-er7`'s links name the tag `serde-er7-v0.6.0`; its test
+fails at the next version bump until they are updated.
+
+- [x] **1. High, `er7-redact`: renaming a segment changes how its fields are
       treated.** `reject_the_rest` calls `is_header()` after
       `redact_segment_name` has rewritten the name (`src/redact.rs`), and
       `er7/src/render.rs` also keys off the new name. Reproduced:
@@ -59,45 +74,45 @@ Whether to release is the maintainer's decision.
       redacted name a non-empty form that is never `MSH`, `FHS`, `BHS`,
       `BTS`, or `FTS`, including after the known-value sweep. Test that
       segment count and field positions survive a reparse.
-- [ ] **2. High, `er7`: both batch readers drop a local segment such as
+- [x] **2. High, `er7`: both batch readers drop a local segment such as
       `BTS-LOCAL|1`.** `segment_name` (`src/parse.rs`) stops at the first
       non-alphanumeric, so the line reads as the `BTS` trailer;
       `er7::parse` keeps it. Fix: one boundary function that tracks the
       field separator declared by the latest header, used by
       `split_messages` and `MessageReader`; keep support for a header that
       changes delimiters. Test both against `parse`.
-- [ ] **3. High, `er7-redact`: `Policy::append` can switch off a rejecting
+- [x] **3. High, `er7-redact`: `Policy::append` can switch off a rejecting
       default.** A `posture` field set to `Reject(Keep)` ranks as strict as
       any rejection (`src/policy.rs`), and the redactor reads it as accept.
       Reproduced: `ZZZ|SECRET` survives `all_but_the_header` after the
       append. Fix: normalize both postures to `Accept` before comparing, and
       store the normalized value. Test each side of the merge.
-- [ ] **4. High, `er7` CLI: a failed `-o` write destroys the destination.**
+- [x] **4. High, `er7` CLI: a failed `-o` write destroys the destination.**
       `write_output` (`src/main.rs`) calls `std::fs::write`. Fix: follow
       `er7-redact`'s `write_file` (sibling temporary file, then rename;
       direct write for devices and pipes). Test that the old bytes remain
       after a failure, not only the exit status.
-- [ ] **5. Medium, `er7-redact`: a saved policy can lose a rule.** A
+- [x] **5. Medium, `er7-redact`: a saved policy can lose a rule.** A
       whole-segment rule for a segment named `REJECT` formats as a posture
       line; reloading gave zero rules, an accepting posture, and no error.
       Fix: in `writable_path`, write `<unwritable>` for a whole-segment path
       that matches any directive word, ignoring case. Test the library round
       trip and `--show-policy` then `--policy`.
-- [ ] **6. Medium, `er7`: `validate()` rejects a later header.**
+- [x] **6. Medium, `er7`: `validate()` rejects a later header.**
       `MSH|^~\&|A` then `BHS|^~\&|B` round-trips, yet fails at `BHS-2`
       (`src/message.rs`). Fix: treat field 2 of every header as literal,
       still rejecting line endings, the field separator, and a malformed
       shape. Test parse, validate, render.
-- [ ] **7. Medium, `er7`: `validate()` accepts a segment that vanishes on
+- [x] **7. Medium, `er7`: `validate()` accepts a segment that vanishes on
       reparse** (fieldless, name one space). Fix: reject a segment whose
       whole rendered line would be dropped as blank. Test that an accepted
       tree keeps its segment count.
-- [ ] **8. Medium, `er7-redact`: `uncovered` ignores a nonstandard segment
+- [x] **8. Medium, `er7-redact`: `uncovered` ignores a nonstandard segment
       name.** A standalone label gives no `--uncovered` row although
       `reject clear` redacts it. Fix: report a segment-level path, with the
       redactor's naming and empty/null rules and the shareable label in CLI
       output; document the row type in the spec.
-- [ ] **9. Low, `serde-er7`: relative `../spec/…` links break in generated
+- [x] **9. Low, `serde-er7`: relative `../spec/…` links break in generated
       rustdoc** (`src/strict.rs`, `message.rs`, `segment.rs`,
       `separators.rs`). Fix: link to version-matched repository URLs or
       published pages, and check a generated page's links in the docs build.
@@ -534,12 +549,12 @@ re-read, and coverage figures were not re-measured.
 - The report marks L-5 partly fixed. Its non-atomic `-o` write is fixed in
   `er7-redact` only; the `er7` CLI is item 4 of the Codex audit above.
 
-- [ ] **Low: `SECURITY.md` misdescribes what `Error::MissingHeader`
+- [x] **Low: `SECURITY.md` misdescribes what `Error::MissingHeader`
       carries.** It says the leading ASCII-alphanumeric run of the first
       line. The code takes the Unicode alphanumeric run, cut to 8 characters
       (spec §4). Up to 8 characters of sender text, such as the start of a
       surname, still reach the `er7` CLI's error; `er7-redact` prints none.
-      Say both in `SECURITY.md`.
+      Say both in `SECURITY.md`. Done 2026-12-04.
 
 **Advice on what stays open.** Fix the Codex items first. Then decide H-5,
 together with Codex item 3, since both are about `Policy::append` weakening

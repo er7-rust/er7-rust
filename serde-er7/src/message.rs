@@ -139,7 +139,7 @@ const FIELDS: &[&str] = &["separators", "segments"];
 /// [`crate::segment::SegmentVisitor`] and
 /// [`crate::separators::SeparatorsVisitor`] directly, rather than through
 /// `Segment`'s or `Separators`' own (always-tolerant) `Deserialize` impl —
-/// see [§11.2](../spec/11-strict-mode/index.md) for why an unknown key
+/// see [§11.2](https://github.com/er7-rust/er7-rust/blob/serde-er7-v0.6.0/serde-er7/spec/11-strict-mode/index.md) for why an unknown key
 /// nested inside a segment or the separators object needs to be caught the
 /// same way as one at the top level.
 struct MessageVisitor {
@@ -332,7 +332,7 @@ impl<'de> Deserialize<'de> for Message {
 }
 
 impl<'de> Deserialize<'de> for Strict<Message> {
-    /// See [`Strict`] (rule S13, [§11](../spec/11-strict-mode/index.md)):
+    /// See [`Strict`] (rule S13, [§11](https://github.com/er7-rust/er7-rust/blob/serde-er7-v0.6.0/serde-er7/spec/11-strict-mode/index.md)):
     /// an unrecognized key — at the top level, inside a segment, or inside
     /// the separators object — is a `serde::de::Error::unknown_field`
     /// rather than being ignored.

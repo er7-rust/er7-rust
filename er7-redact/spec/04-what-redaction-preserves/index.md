@@ -94,6 +94,13 @@ separator and the encoding characters (`er7` R8). They are structure, not
 data, and neither a rule nor a posture ever changes them. A rule naming them is
 accepted, applied to nothing, and reported as nothing.
 
+Which fields are delimiters is decided by the segment name **as sent**. A
+rejecting posture or the sweep may rewrite a non-standard name, and that
+changes nothing about how the segment's fields are treated. A rewritten
+name is also never blank and never `MSH`, `FHS`, `BHS`, `BTS`, or `FTS`:
+where the action would produce one, the name is written as `REDACTED`. So
+the segment survives a reparse, with its fields where they were.
+
 A message whose `MSH-1` had been redacted would not parse; a message whose
 `MSH-2` had been redacted would parse into different values. Both are
 worse than the disclosure they would prevent, and neither field carries

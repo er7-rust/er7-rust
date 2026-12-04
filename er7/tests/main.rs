@@ -607,3 +607,121 @@ fn cli_supports_double_dash_raw_tabs_and_empty_msh_2_outline() {
     assert!(outline.contains("MSH-1"), "{outline}");
     assert!(!outline.contains("MSH-2"), "{outline}");
 }
+
+/// R21, R27: an envelope is its exact name before the declared field
+/// separator, so a local segment that only starts like one is kept.
+#[test]
+fn batch_readers_keep_local_segments_that_begin_like_an_envelope() {
+    let read = |text: &str| -> Vec<String> {
+        er7::read_messages(std::io::Cursor::new(text))
+            .map(|message| message.expect("reads"))
+            .collect()
+    };
+    for name in ["BTS-LOCAL", "FTS_X", "BHS-LOCAL", "FHS-LOCAL", "MSH-LOCAL"] {
+        let wire = format!("MSH|^~\\&|A\r{name}|1\rPID|1");
+        assert_eq!(parse(&wire).segments[1].name, name);
+        assert_eq!(er7::split_messages(&wire), [wire.as_str()], "{name}");
+        assert_eq!(read(&wire), [wire.as_str()], "{name}");
+    }
+
+    // Real envelopes still end a message, bare or with their own delimiters,
+    // and a later header may declare a new set.
+    for wire in [
+        "FHS|^~\\&\rBHS|^~\\&\rMSH|^~\\&|A\rBTS|1\rFTS",
+        "FHS#^~\\&\rMSH|^~\\&|A\rFTS#1",
+        "BHS|^~\\&\rMSH|^~\\&|A\rBTS",
+    ] {
+        assert_eq!(er7::split_messages(wire), ["MSH|^~\\&|A"], "{wire}");
+        assert_eq!(read(wire), ["MSH|^~\\&|A"], "{wire}");
+    }
+    let two = "MSH|^~\\&|A\rMSH#^~\\&#B";
+    assert_eq!(er7::split_messages(two), ["MSH|^~\\&|A", "MSH#^~\\&#B"]);
+    assert_eq!(read(two), ["MSH|^~\\&|A", "MSH#^~\\&#B"]);
+
+    // A header with unusable delimiters still starts a message, so that
+    // `parse` reports it instead of it vanishing into the one before.
+    let broken = "MSH|^~\\&|A\rMSH#^^~#B";
+    assert_eq!(er7::split_messages(broken).len(), 2);
+    assert_eq!(read(broken).len(), 2);
+}
+
+/// Spec §12.3: a run that cannot write `--output` leaves the old file whole.
+#[cfg(unix)]
+#[test]
+fn a_failed_output_write_leaves_the_destination_alone() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let directory = std::env::temp_dir().join(format!("er7-output-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&directory);
+    std::fs::create_dir_all(&directory).unwrap();
+    let file = directory.join("message.er7");
+    let original = "MSH|^~\\&|A\nPID|1\n";
+    std::fs::write(&file, original).unwrap();
+    let path = file.to_string_lossy().into_owned();
+    let mode = |mode| std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(mode));
+
+    // The file can be written; its directory cannot take the temporary file.
+    mode(0o500).unwrap();
+    let (ok, _, stderr) = cli_support::cli(
+        env!("CARGO_BIN_EXE_er7"),
+        &["--normalize", "-o", &path, &path],
+        "",
+    );
+    mode(0o700).unwrap();
+    let after = std::fs::read_to_string(&file).unwrap();
+
+    // With the directory writable the same command replaces the file, and
+    // leaves nothing else behind.
+    let (ok_again, _, stderr_again) = cli_support::cli(
+        env!("CARGO_BIN_EXE_er7"),
+        &["--normalize", "-o", &path, &path],
+        "",
+    );
+    let replaced = std::fs::read_to_string(&file).unwrap();
+    let entries = std::fs::read_dir(&directory).unwrap().count();
+    std::fs::remove_dir_all(&directory).unwrap();
+
+    assert!(!ok, "{stderr}");
+    assert_eq!(after, original);
+    assert!(ok_again, "{stderr_again}");
+    assert_eq!(replaced, "MSH|^~\\&|A\rPID|1\r");
+    assert_eq!(entries, 1);
+}
+
+/// Spec §5.6: field 2 of every header is literal, as `parse` stores it.
+#[test]
+fn validate_accepts_a_later_header_as_parsed() {
+    for name in ["MSH", "FHS", "BHS"] {
+        let wire = format!("MSH|^~\\&|A\r{name}|^~\\&|B");
+        let message = parse(&wire);
+        assert_eq!(message.validate().map_err(|e| e.to_string()), Ok(()));
+        assert_eq!(message.to_er7(), wire);
+
+        // Still refused: what would not read back as that one literal.
+        for bad in ["a\rb", "a|b"] {
+            let mut message = message.clone();
+            message.segments[1].fields[1].repetitions[0].components[0].subcomponents[0].raw =
+                bad.into();
+            assert!(message.validate().is_err(), "{bad:?}");
+        }
+        let mut split = message.clone();
+        let repetition = split.segments[1].fields[1].repetitions[0].clone();
+        split.segments[1].fields[1].repetitions.push(repetition);
+        assert!(split.validate().is_err());
+    }
+}
+
+/// Spec §5.6: an accepted tree keeps its segment count through a reparse.
+#[test]
+fn validate_refuses_a_segment_that_would_be_dropped_as_blank() {
+    for name in [" ", "\t", "  \t "] {
+        let mut message = parse("MSH|^~\\&|A\rPID|1");
+        message.segments[1].name = name.into();
+        message.segments[1].fields.clear();
+        assert!(message.validate().is_err(), "{name:?}");
+    }
+    // Blanks beside substantive content stay.
+    let message = parse("MSH|^~\\&|A\r |1");
+    assert!(message.validate().is_ok());
+    assert_eq!(parse(&message.to_er7()).segments.len(), 2);
+}

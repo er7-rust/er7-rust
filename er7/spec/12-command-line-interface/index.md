@@ -107,6 +107,16 @@ and a blank line separates messages.
 
 ## 12.4 Exit codes and diagnostics
 
+**`--output` replaces the file in one step.** The text is written to a
+temporary file in the destination's directory, which is then renamed over
+the destination. A failed run leaves the old file as it was, so `-o` may
+name the input file. The new file keeps the old one's permissions, a
+symbolic link keeps pointing where it did, and a read-only destination is
+still refused. The directory must therefore be writable, the replaced file
+belongs to whoever ran the command, and other hard links keep the old
+content. A destination that is not a regular file (a device, a named pipe)
+is written to directly.
+
 Files and piped input are read as UTF-8. Invalid UTF-8 exits with code 1
 before opening the output file, so an existing destination keeps its bytes.
 The normalizer writes the selected segment terminator to files and pipes

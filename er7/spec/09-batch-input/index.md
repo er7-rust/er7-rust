@@ -40,10 +40,20 @@ it: who sent the batch, how many messages it holds, when it was written. A
 caller who wants the messages does not want them, and a caller who does
 want them can read the raw text.
 
-The name is matched **exactly** — the leading run of letters and digits
-([§4.2](../04-parsing/index.md)) — so a local segment such as `BTSX` is not
-mistaken for a batch trailer. The three-letter prefix alone would not be
-safe.
+The name is matched **exactly**, so a local segment such as `BTSX` or
+`BTS-LOCAL` is not mistaken for a batch trailer. A name starts as the
+leading run of letters and digits
+([§4.2](../04-parsing/index.md)); what follows it decides the rest, using
+the field separators the input has declared. Both readers use these rules:
+
+- A trailer (`BTS`, `FTS`) ends there: nothing but blanks follows, or the
+  next character is the separator of the latest header, or of the `BHS` or
+  `FHS` that the trailer closes. Before any header, the run alone decides.
+- A header (`MSH`, `FHS`, `BHS`) may declare a separator of its own. It is
+  not a header only when its next character differs from the latest
+  separator and a letter or digit follows that character, which encoding
+  characters never are. A header with otherwise unusable delimiters still
+  counts, so that `parse` reports it.
 
 ## 9.3 Why a headerless first line still starts a message
 

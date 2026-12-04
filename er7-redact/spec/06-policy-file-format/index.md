@@ -173,7 +173,10 @@ policy. Two kinds of value have no spelling:
   that action's place (in a rule, a `reject` line, or an `unrecognised`
   line), so a line break can never add a line of its own. A rule whose path
   does not read back as itself (possible only by setting the public path
-  fields) is written as `<unwritable> <unwritable>`;
+  fields) is written as `<unwritable> <unwritable>`. So is a whole-segment
+  rule whose path is the first word of a directive in any case (`accept`,
+  `reject`, `unrecognised`, `unrecognized`, `known-values`, `*`), which
+  would otherwise load as that directive;
 - a caller-supplied action ([§3.8](../03-actions/index.md)).
 
 Neither marker is a keyword, so loading such a file fails. For a

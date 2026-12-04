@@ -973,6 +973,7 @@ impl Message {
         }
 
         for (seg_index, segment) in self.segments.iter().enumerate() {
+            check_not_blank(segment, seg_index, &self.separators)?;
             if segment.name.is_empty()
                 || segment
                     .name
@@ -996,9 +997,15 @@ impl Message {
                 )));
             }
             for (field_index, field) in segment.fields.iter().enumerate() {
-                let is_literal_delimiter = (seg_index == 0 && field_index < 2)
-                    || (seg_index > 0 && segment.is_header() && field_index == 0);
-                if is_literal_delimiter {
+                // Fields 1 and 2 of the first header, and field 1 of a
+                // later one, were checked above.
+                let checked = (seg_index == 0 && field_index < 2)
+                    || (segment.is_header() && field_index == 0);
+                if checked {
+                    continue;
+                }
+                if segment.is_header() && field_index == 1 {
+                    check_later_header_encoding(field, seg_index, &self.separators)?;
                     continue;
                 }
                 for repetition in &field.repetitions {
@@ -1026,6 +1033,39 @@ impl Message {
         }
         Ok(())
     }
+}
+
+/// Refuse a segment whose line `parse` would drop as blank (spec §4.1).
+fn check_not_blank(
+    segment: &Segment,
+    seg_index: usize,
+    separators: &Separators,
+) -> Result<(), ValidationError> {
+    // An empty name is reported as an invalid name instead.
+    if !segment.name.is_empty() && segment.to_er7(separators).trim().is_empty() {
+        return Err(ValidationError::new(format!(
+            "segment {} would be dropped as a blank line",
+            seg_index + 1
+        )));
+    }
+    Ok(())
+}
+
+/// Field 2 of a later header is kept whole by `parse`, so it may hold
+/// delimiters but must be absent or one string on one line.
+fn check_later_header_encoding(
+    field: &Field,
+    seg_index: usize,
+    separators: &Separators,
+) -> Result<(), ValidationError> {
+    let breaks = |c| c == '\r' || c == '\n' || c == separators.field;
+    if !field.repetitions.is_empty() && single_raw(field).is_none_or(|raw| raw.contains(breaks)) {
+        return Err(ValidationError::new(format!(
+            "header segment {} field 2 is not one literal value",
+            seg_index + 1
+        )));
+    }
+    Ok(())
 }
 
 /// If `field` holds exactly one repetition, one component, and one

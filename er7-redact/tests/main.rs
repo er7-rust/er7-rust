@@ -1106,3 +1106,137 @@ fn the_documented_positions_match_the_built_in_policy() {
 
     assert_eq!(documented, policy, "spec §5.1 and Policy disagree");
 }
+
+/// How many fields each segment has.
+fn field_counts(message: &Message) -> Vec<usize> {
+    message.segments.iter().map(|s| s.fields.len()).collect()
+}
+
+/// Spec §4.4: rewriting a segment name never changes how its fields are
+/// treated, and never loses the segment.
+#[test]
+fn a_redacted_segment_name_keeps_the_segment_and_its_fields() {
+    for policy in [
+        "reject clear",
+        "reject replace MSH",
+        "reject replace FHS",
+        "reject replace BTS",
+        "reject mask",
+    ] {
+        for wire in [
+            "MSH|^~\\&\rSYNTHETIC LABEL",
+            "MSH|^~\\&\rSYNTHETIC LABEL|AAA|BBB",
+        ] {
+            let mut message = parse(wire);
+            let before = field_counts(&message);
+            Redactor::new(Policy::parse(policy).unwrap())
+                .redact(&mut message)
+                .unwrap();
+            let output = message.to_er7();
+            assert_eq!(
+                field_counts(&parse(&output)),
+                before,
+                "{policy}: {output:?}"
+            );
+            assert_eq!(
+                er7::split_messages(&output).len(),
+                1,
+                "{policy}: {output:?}"
+            );
+            assert!(
+                !["SYNTHETIC", "AAA", "BBB"]
+                    .iter()
+                    .any(|s| output.contains(s)),
+                "{policy}: {output:?}"
+            );
+            let name = &message.segments[1].name;
+            assert!(!["MSH", "FHS", "BHS", "BTS", "FTS"].contains(&name.as_str()));
+        }
+    }
+}
+
+/// D20: a posture spelled `Reject(Keep)` accepts, on either side of a merge.
+#[test]
+fn appending_a_rejecting_keep_posture_does_not_switch_rejection_off() {
+    let mut keep = Policy::accept_all();
+    keep.posture = er7_redact::Posture::Reject(Action::Keep);
+    let strict = Policy::all_but_the_header();
+    for (first, second) in [
+        (strict.clone(), keep.clone()),
+        (keep.clone(), strict.clone()),
+    ] {
+        let mut policy = first;
+        policy.append(second);
+        assert_eq!(policy.posture, strict.posture);
+        let mut message = parse("MSH|^~\\&|LAB\rZZZ|SECRET");
+        Redactor::new(policy).redact(&mut message).unwrap();
+        assert!(!message.to_er7().contains("SECRET"));
+    }
+    let mut both = keep.clone();
+    both.append(keep);
+    assert_eq!(both.posture, er7_redact::Posture::Accept);
+}
+
+/// Spec §6.5: a rule that would read back as a directive is not written.
+#[test]
+fn a_rule_that_spells_a_directive_never_reloads_as_one() {
+    for name in [
+        "accept",
+        "REJECT",
+        "Unrecognised",
+        "unrecognized",
+        "Known-Values",
+        "*",
+    ] {
+        let Ok(rule) = er7_redact::Rule::new(name, Action::Clear) else {
+            continue;
+        };
+        let mut policy = Policy::accept_all();
+        policy.rules.push(rule);
+        let text = policy.to_string();
+        assert!(Policy::parse(&text).is_err(), "{name}: {text:?}");
+    }
+    let (ok, shown, stderr) = cli(
+        &["--accept-all", "--rule", "REJECT clear", "--show-policy"],
+        "",
+    );
+    assert!(ok, "{stderr}");
+    assert!(shown.contains("<unwritable>"), "{shown}");
+}
+
+/// Spec §4.4: a name already written as the placeholder is not a change.
+#[test]
+fn redacting_a_segment_name_again_reports_nothing_more() {
+    let redactor = Redactor::new(Policy::parse("reject clear").unwrap());
+    let mut message = parse("MSH|^~\\&\rSYNTHETIC LABEL");
+    assert_eq!(redactor.redact(&mut message).unwrap().changes.len(), 1);
+    assert_eq!(redactor.redact(&mut message).unwrap().changes.len(), 0);
+    assert_eq!(message.segments[1].name, "REDACTED");
+}
+
+/// D22: a non-standard segment name that no rule names is a gap of its own.
+#[test]
+fn uncovered_reports_an_unnamed_nonstandard_segment_name() {
+    let wire = "MSH|^~\\&\rSYNTHETIC LABEL";
+    let redactor = Redactor::new(Policy::parse("reject clear").unwrap());
+    let gaps: Vec<String> = redactor
+        .uncovered(&parse(wire))
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(gaps, ["SYNTHETIC LABEL[1]"]);
+
+    let (ok, stdout, stderr) = cli(&["--uncovered"], wire);
+    assert!(ok, "{stderr}");
+    assert_eq!(stdout, "<segment-label-1>[1]\n");
+
+    // Naming the segment covers its name; a standard ID is never a gap.
+    assert_eq!(redactor.uncovered(&parse("MSH|^~\\&\rZZZ")), Vec::new());
+    let named = Policy::accept_all()
+        .with("ZSMITH-1", Action::Clear)
+        .unwrap();
+    assert_eq!(
+        Redactor::new(named).uncovered(&parse("MSH|^~\\&\rZSMITH")),
+        Vec::new()
+    );
+}

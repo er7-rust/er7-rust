@@ -158,10 +158,12 @@ taken on trust:
 **The one thing worth knowing before you log an error.** Error values are
 deliberately narrow, and none of them carries a field value from a message
 body. One variant does carry text taken from the input:
-`er7::Error::MissingHeader` carries the leading ASCII-alphanumeric run of
-the first line, so that the message can say what it found instead of a
-header. Feed a file that is not ER7 at all and that run is that file's
-content. If you log the whole error, you log it.
+`er7::Error::MissingHeader` carries the leading run of letters and digits
+of the first line (Unicode, not only ASCII), cut to 8 characters, so that
+the message can say what it found instead of a header. Feed a file that is
+not ER7 at all and those characters are that file's content, such as the
+start of a surname. If you log the whole error, you log them. The `er7`
+command prints them; the `er7-redact` command does not.
 
 Everything else is bounded: `BadHeader` names delimiter characters from the
 header, `BadPath` quotes the path *you* supplied, and

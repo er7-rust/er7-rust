@@ -15,6 +15,31 @@ raised minimum supported Rust version, which is always a breaking change
 and never lands in a patch
 ([`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md)).
 
+## Unreleased
+
+### Fixed
+
+- `er7-redact`: rewriting a non-standard segment name no longer changes how
+  its fields are redacted and written. `reject replace MSH` could leave a
+  field untouched. A name that would be blank, or a header or envelope name,
+  is now written as `REDACTED`, so `reject clear` no longer drops a segment.
+- `er7-redact`: `Policy::append` no longer switches off a rejecting default
+  when the appended posture is `Reject(Keep)`.
+- `er7`: `split_messages` and `read_messages` no longer drop a local segment
+  such as `BTS-LOCAL|1` as a batch envelope, or split a message at
+  `MSH-LOCAL`.
+- `er7` command: `-o` replaces the file in one step, so a failed write leaves
+  the old content. The destination's directory must now be writable.
+- `er7-redact`: a whole-segment rule that spells a directive, such as one for
+  a segment named `REJECT`, is written as `<unwritable>`, so a saved policy no
+  longer reloads without it.
+- `er7`: `Message::validate` accepts a later header's field 2 as `parse`
+  stores it, and now rejects a segment that would be dropped as a blank line.
+- `er7-redact`: `uncovered` and `--uncovered` now list a non-standard segment
+  name that no rule names, as a path with no field.
+- `serde-er7`: specification links in the generated documentation point at the
+  release's tag instead of at paths that do not exist there.
+
 ## 2026-12-03 — `er7` 0.5.0, `serde-er7` 0.6.0, `er7-redact` 0.7.0
 
 **`er7` is published first**: both siblings now require `er7 = "0.5"`.
