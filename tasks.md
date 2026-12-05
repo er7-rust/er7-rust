@@ -40,7 +40,7 @@ synthetic data, 4 reproduced with a file-size limit (a 301-byte input was left
 at 0 bytes), and 9 confirmed in the source. `cargo test --locked
 --workspace` passed 431 tests, so none of these had a covering test.
 
-**Fixed 2026-12-04, not yet committed or released: all nine**, each with a
+**Fixed 2026-12-04 and released 2026-12-05: all nine**, each with a
 test that failed first. For 1–4: `a_redacted_segment_name_keeps_the_segment_and_its_fields`,
 `batch_readers_keep_local_segments_that_begin_like_an_envelope`,
 `appending_a_rejecting_keep_posture_does_not_switch_rejection_off`,
@@ -63,13 +63,16 @@ covers the batch readers). Spec §9.2 names the two shapes the readers still
 read differently from `parse`. The entries below describe each defect as it
 was found.
 
-**Advice for the release**, which is the maintainer's decision. 1–4 fix
-leaks and data loss, so release them soon. Choose the version numbers with
-the behaviour changes in view: `er7 -o` now needs a writable directory,
-`validate()` rejects blank-line segments it used to accept, `--uncovered`
-can print a new kind of row, and a redacted segment name can be written as
-`REDACTED`. `serde-er7`'s links name the tag `serde-er7-v0.6.0`; its test
-fails at the next version bump until they are updated.
+**Released 2026-12-05** as patch releases, the maintainer's choice:
+`er7` 0.5.1, `serde-er7` 0.6.1, `er7-redact` 0.7.1, published from
+`232b6a5` (runs
+[47469713718](https://github.com/er7-rust/er7-rust/actions/runs/47469713718),
+[47505502520](https://github.com/er7-rust/er7-rust/actions/runs/47505502520),
+[47505505888](https://github.com/er7-rust/er7-rust/actions/runs/47505505888)),
+tagged, visible in the crates.io index, and built on docs.rs. The `release`
+approvals for the last two were submitted by an agent on the maintainer's
+instruction. The site was deployed with `make publish` afterwards.
+`CHANGELOG.md` names the four changes in behaviour.
 
 - [x] **1. High, `er7-redact`: renaming a segment changes how its fields are
       treated.** `reject_the_rest` calls `is_header()` after
