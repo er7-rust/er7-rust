@@ -617,7 +617,18 @@ fn batch_readers_keep_local_segments_that_begin_like_an_envelope() {
             .map(|message| message.expect("reads"))
             .collect()
     };
-    for name in ["BTS-LOCAL", "FTS_X", "BHS-LOCAL", "FHS-LOCAL", "MSH-LOCAL"] {
+    for name in [
+        "BTS-LOCAL",
+        "FTS_X",
+        "BHS-LOCAL",
+        "FHS-LOCAL",
+        "MSH-LOCAL",
+        "MSH--X",
+        "BHS---",
+        "FHS-_",
+        "MSH-.#",
+        "BTS--",
+    ] {
         let wire = format!("MSH|^~\\&|A\r{name}|1\rPID|1");
         assert_eq!(parse(&wire).segments[1].name, name);
         assert_eq!(er7::split_messages(&wire), [wire.as_str()], "{name}");
@@ -634,6 +645,10 @@ fn batch_readers_keep_local_segments_that_begin_like_an_envelope() {
         assert_eq!(er7::split_messages(wire), ["MSH|^~\\&|A"], "{wire}");
         assert_eq!(read(wire), ["MSH|^~\\&|A"], "{wire}");
     }
+    // New delimiters may reuse the old field separator as encoding.
+    let reused = "MSH|^~\\&|A\rMSH#|~\\&#B";
+    assert_eq!(er7::split_messages(reused), ["MSH|^~\\&|A", "MSH#|~\\&#B"]);
+    assert_eq!(read(reused), ["MSH|^~\\&|A", "MSH#|~\\&#B"]);
     let two = "MSH|^~\\&|A\rMSH#^~\\&#B";
     assert_eq!(er7::split_messages(two), ["MSH|^~\\&|A", "MSH#^~\\&#B"]);
     assert_eq!(read(two), ["MSH|^~\\&|A", "MSH#^~\\&#B"]);

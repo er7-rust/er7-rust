@@ -1155,6 +1155,26 @@ fn a_redacted_segment_name_keeps_the_segment_and_its_fields() {
     }
 }
 
+/// Spec §4.4: nor does a replacement that only begins like a header or an
+/// envelope name.
+#[test]
+fn a_redacted_segment_name_never_reads_as_an_envelope() {
+    for replacement in ["BTS ", "MSH-", "FHS--", "BHS_", "FTS."] {
+        let policy = Policy::accept_all().posture(er7_redact::Posture::Reject(Action::Replace(
+            replacement.into(),
+        )));
+        let mut message = parse("MSH|^~\\&\rSYNTHETIC LABEL");
+        Redactor::new(policy).redact(&mut message).unwrap();
+        let output = message.to_er7();
+        assert_eq!(message.segments[1].name, "REDACTED", "{replacement:?}");
+        assert_eq!(
+            er7::split_messages(&output),
+            [output.as_str()],
+            "{replacement:?}"
+        );
+    }
+}
+
 /// D20: a posture spelled `Reject(Keep)` accepts, on either side of a merge.
 #[test]
 fn appending_a_rejecting_keep_posture_does_not_switch_rejection_off() {

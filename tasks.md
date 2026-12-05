@@ -51,8 +51,16 @@ test that failed first. For 1–4: `a_redacted_segment_name_keeps_the_segment_an
 `uncovered_reports_an_unnamed_nonstandard_segment_name`, and
 `specification_links_in_rustdoc_resolve`. Specs and `CHANGELOG.md` are
 updated. The workspace passes 444 tests, clippy, fmt, strict rustdoc, and
-100% line coverage. The three published crates also pass on Rust 1.98.1;
-fuzzing and the other MSRV toolchain were not run. The entries below describe each defect as it
+100% line coverage. The three published crates also pass on Rust 1.98.1.
+
+**Follow-up the same day.** Probing found two gaps left by the first fixes
+of 1 and 2: a local segment such as `MSH--X|1` was still dropped, and a
+custom replacement such as `MSH-` or `BTS ` still made a redacted name read
+as an envelope. Both are fixed, test first. The workspace then passed 445
+tests, clippy, fmt, and strict rustdoc; the published crates passed on Rust
+1.99.1; and the seven fuzz targets ran 45 seconds each with no finding (none
+covers the batch readers). Spec §9.2 names the two shapes the readers still
+read differently from `parse`. The entries below describe each defect as it
 was found.
 
 **Advice for the release**, which is the maintainer's decision. 1–4 fix
@@ -128,7 +136,8 @@ Guidance: [`spec/post-quantum-cryptography`](spec/post-quantum-cryptography/inde
       `X25519MLKEM768` on 2026-12-04. SSH covers `git`; `gh` and the web
       still use classical key exchange. Keep tokens short-lived, and measure
       again.
-- [ ] **Measure `registry.npmjs.org` again**, which negotiated only TLS 1.2.
+- [ ] **Measure `registry.npmjs.org` again**, which negotiated only TLS 1.2
+      (the same again later on 2026-12-04; try another day or network).
 - [ ] **Maintainer: assess backups, key storage, and any encrypted-mail key**
       offered under `SECURITY.md`.
 - [ ] **Write down how to rotate the signing key** while older signed tags

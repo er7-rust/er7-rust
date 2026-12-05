@@ -97,7 +97,8 @@ accepted, applied to nothing, and reported as nothing.
 Which fields are delimiters is decided by the segment name **as sent**. A
 rejecting posture or the sweep may rewrite a non-standard name, and that
 changes nothing about how the segment's fields are treated. A rewritten
-name is also never blank and never `MSH`, `FHS`, `BHS`, `BTS`, or `FTS`:
+name is also never blank, and its leading run of letters and digits is
+never `MSH`, `FHS`, `BHS`, `BTS`, or `FTS`:
 where the action would produce one, the name is written as `REDACTED`. So
 the segment survives a reparse, with its fields where they were.
 

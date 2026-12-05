@@ -49,11 +49,18 @@ the field separators the input has declared. Both readers use these rules:
 - A trailer (`BTS`, `FTS`) ends there: nothing but blanks follows, or the
   next character is the separator of the latest header, or of the `BHS` or
   `FHS` that the trailer closes. Before any header, the run alone decides.
-- A header (`MSH`, `FHS`, `BHS`) may declare a separator of its own. It is
-  not a header only when its next character differs from the latest
-  separator and a letter or digit follows that character, which encoding
-  characters never are. A header with otherwise unusable delimiters still
-  counts, so that `parse` reports it.
+- A header (`MSH`, `FHS`, `BHS`) may declare a separator of its own. When
+  its next character differs from the latest separator, it is a local
+  segment instead if a letter or digit follows that character, which
+  encoding characters never are; or if the line also holds the latest
+  separator and does not declare a usable set with at least one encoding
+  character. Any other line counts as a header, including one with unusable
+  delimiters, so that `parse` reports it.
+
+Two shapes are read differently from `parse`, which would keep them as
+segments of the message: a line that is itself a usable header with new
+delimiters (`MSH-_-|1`), which nothing can tell apart from one, and a local
+name such as `MSH--X` with no field after it.
 
 ## 9.3 Why a headerless first line still starts a message
 

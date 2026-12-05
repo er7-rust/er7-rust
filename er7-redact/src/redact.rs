@@ -832,8 +832,9 @@ impl Pass<'_> {
             let name = er7::escape::escape(&replacement, &self.separators).into_owned();
             // A blank name loses a fieldless segment on reparse, and a
             // header or envelope name changes how the line is read.
+            let run = name.split(|c: char| !c.is_alphanumeric()).next();
             let name = if name.trim().is_empty()
-                || matches!(name.as_str(), "MSH" | "FHS" | "BHS" | "BTS" | "FTS")
+                || matches!(run, Some("MSH" | "FHS" | "BHS" | "BTS" | "FTS"))
             {
                 REDACTED_NAME.to_string()
             } else {

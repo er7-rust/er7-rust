@@ -179,6 +179,24 @@ enum Line {
     Body,
 }
 
+/// True when a line that begins like a header, but is not followed by the
+/// field separator in use, is a local segment rather than a header declaring
+/// a new set (spec §9.2).
+fn is_local(line: &str, latest: char) -> bool {
+    let mut rest = line[segment_name(line).len()..].chars();
+    let Some(separator) = rest.next() else {
+        return false;
+    };
+    // Encoding characters are never alphanumeric.
+    let first = rest.next();
+    if first.is_some_and(char::is_alphanumeric) {
+        return true;
+    }
+    // A line that also splits on the separator in use is a segment of this
+    // message unless it declares a usable set of its own.
+    line.contains(latest) && (first == Some(separator) || Separators::from_header(line).is_err())
+}
+
 /// The field separators declared so far, which decide where a segment name
 /// ends. Both batch readers classify lines through this.
 #[derive(Default)]
@@ -198,13 +216,9 @@ impl Boundaries {
         let separator = after.next();
         match name {
             "MSH" | "FHS" | "BHS" => {
-                // A header may declare a separator of its own. Encoding
-                // characters follow it and are never alphanumeric, so an
-                // alphanumeric there means a local name such as
-                // `BTS-LOCAL`.
-                if self.latest.is_some()
-                    && separator != self.latest
-                    && after.next().is_some_and(char::is_alphanumeric)
+                if self
+                    .latest
+                    .is_some_and(|latest| separator != Some(latest) && is_local(line, latest))
                 {
                     return Line::Body;
                 }
