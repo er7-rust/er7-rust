@@ -109,6 +109,47 @@ key, which was never registered and never claimed to be) — the badge
 tracks the key that was actually current at signing time, not a blanket
 switch.
 
+## Rotating the signing key
+
+Tested 2026-12-05 with throwaway keys (Git 2.56.1, OpenSSH 10.6); not yet
+done with the real key. The aim is that everything signed before the change
+still verifies against [`allowed_signers`](allowed_signers). Never delete or
+replace the old key's line.
+
+1. Generate the new key, passphrase-protected, and register its public half
+   on GitHub as a "Signing Key". `publish.yml` requires GitHub to report the
+   release commit as verified.
+2. **Add the new key, signing with the old one.** Append a second line to
+   `allowed_signers` with the same address and `namespaces="git"`. The old
+   key vouching for the new one is the only link between them.
+3. Point `user.signingkey` at the new key and load it with `ssh-add`.
+4. **Close the old key, signing with the new one.** Add a limit to the old
+   key's line, using the current UTC time, which must be later than the
+   commit from step 2:
+   `namespaces="git",valid-before="YYYYMMDDHHMMSSZ"`. In the same commit,
+   update the fingerprint in the table above and in the `allowed_signers`
+   header.
+5. Check that old and new both verify:
+   `git -c gpg.ssh.allowedSignersFile=allowed_signers tag -v <old tag>` and
+   `git -c gpg.ssh.allowedSignersFile=allowed_signers verify-commit HEAD`.
+6. Leave the old public key registered on GitHub, unless it was compromised.
+7. Update the commit and tag signature rows in
+   [the cryptography inventory](spec/post-quantum-cryptography/inventory/index.md).
+
+**If the old key is lost**, step 2 cannot be done. Sign with the new key and
+announce the change through a route that does not depend on either key.
+
+**If the old key is compromised**, `valid-before` is not enough: Git compares
+it with the committer date, which the signer chooses, so a thief can backdate.
+Remove the key from GitHub, and publish the commit IDs of the tags made
+before the compromise, checked against a copy the thief could not have
+changed. Each published crate records its commit in `.cargo_vcs_info.json`,
+and crates.io does not let a published version be replaced.
+
+**A limit of the check itself:** `publish.yml` reads `allowed_signers` from
+the commit being released. Before approving the first release after any
+change to that file, read its history and confirm who signed each change.
+
 ## What is not here yet
 
 Named rather than quietly omitted, because their absence is itself

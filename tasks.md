@@ -143,8 +143,13 @@ Guidance: [`spec/post-quantum-cryptography`](spec/post-quantum-cryptography/inde
       (the same again later on 2026-12-04; try another day or network).
 - [ ] **Maintainer: assess backups, key storage, and any encrypted-mail key**
       offered under `SECURITY.md`.
-- [ ] **Write down how to rotate the signing key** while older signed tags
-      still verify.
+- [x] **Write down how to rotate the signing key** while older signed tags
+      still verify (2026-12-05: `MAINTAINERS.md`, "Rotating the signing key";
+      tested with throwaway keys).
+- [ ] **`publish.yml` trusts the release commit's own `allowed_signers`.**
+      GitHub must also report the commit verified, but a change to the file is
+      not checked against the previous version. Decide whether to enforce that;
+      until then it is a manual check, stated in `MAINTAINERS.md`.
 - [ ] **Review the inventory by 2027-12-04.**
 
 ### Production readiness review, 2026-11-19

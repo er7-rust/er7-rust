@@ -89,7 +89,7 @@ pinned key exchange groups.
 | Remove pinned curve lists | None found |
 | Measure | §16.3; not CI, not repeated automatically |
 | Re-wrap long-lived keys and backups | Not assessed |
-| Make signatures replaceable | SSH signatures name their algorithm; key rotation for `allowed_signers` is not written down |
+| Make signatures replaceable | SSH signatures name their algorithm; key rotation for `allowed_signers` is written down in [`MAINTAINERS.md`](../../../MAINTAINERS.md#rotating-the-signing-key) |
 | Move signatures | Waits for Git, the forges, and crates.io |
 | Review | Yearly, next by 2027-12-04, or when a dependency or a signing tool changes |
 
