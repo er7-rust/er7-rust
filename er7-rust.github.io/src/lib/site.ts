@@ -24,9 +24,9 @@ export const links = {
  * with a consumer crate that depends on them, not on the workspace).
  */
 export const versions = {
-  er7: '0.5.0',
-  'er7-redact': '0.7.0',
-  'serde-er7': '0.6.0'
+  er7: '0.5.1',
+  'er7-redact': '0.7.1',
+  'serde-er7': '0.6.1'
 } as const;
 
 /** The `er7` version, kept for pages that predate per-crate versions. */

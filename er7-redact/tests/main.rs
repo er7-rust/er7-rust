@@ -360,7 +360,7 @@ fn the_crate_has_one_runtime_dependency() {
     }
     assert_eq!(
         dependencies,
-        [r#"er7 = { path = "../er7", version = "0.5" }"#]
+        [r#"er7 = { path = "../er7", version = "0.5.1" }"#]
     );
 }
 

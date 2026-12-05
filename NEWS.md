@@ -20,6 +20,14 @@ readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 | Rust | Current stable minus two releases; today 1.98 |
 | License | MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0 |
 
+## 2026-12-05 — Fixes from a second audit
+
+Three patch releases: `er7` 0.5.1, `serde-er7` 0.6.1, `er7-redact` 0.7.1.
+They close ways for patient detail to survive redaction under custom rules,
+and ways for a batch reader to drop or split part of a message.
+`cargo update` picks them up. [`CHANGELOG.md`](CHANGELOG.md) lists every
+change, including four in behaviour.
+
 ## 2026-12-03 — A security and privacy audit, acted on
 
 Three releases: `er7` 0.5.0, `serde-er7` 0.6.0, `er7-redact` 0.7.0. An audit

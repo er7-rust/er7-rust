@@ -12,17 +12,17 @@ use crate::{Message, Segment, Separators};
 /// instead of being ignored.
 ///
 /// `T::deserialize` alone stays tolerant of unknown fields, unconditionally
-/// (rule S8, [§5](https://github.com/er7-rust/er7-rust/blob/serde-er7-v0.6.0/serde-er7/spec/05-error-handling/index.md)) — that default
+/// (rule S8, [§5](https://github.com/er7-rust/er7-rust/blob/serde-er7-v0.6.1/serde-er7/spec/05-error-handling/index.md)) — that default
 /// does not change. `Strict<T>` is a separate, additive entry point for a
 /// caller who wants the opposite for one particular call, such as
 /// validating a hand-written JSON fixture for typos. See
-/// [§11](https://github.com/er7-rust/er7-rust/blob/serde-er7-v0.6.0/serde-er7/spec/11-strict-mode/index.md) (rule S13) for the full
+/// [§11](https://github.com/er7-rust/er7-rust/blob/serde-er7-v0.6.1/serde-er7/spec/11-strict-mode/index.md) (rule S13) for the full
 /// rationale, including why this is a distinct type rather than a flag on
 /// the existing one.
 ///
 /// A `Deserialize` implementation exists for `Strict<Message>`,
 /// `Strict<Segment>`, and `Strict<Separators>` — the three object-shaped
-/// types in [§2](https://github.com/er7-rust/er7-rust/blob/serde-er7-v0.6.0/serde-er7/spec/02-wire-shapes/index.md)'s table. `Field`,
+/// types in [§2](https://github.com/er7-rust/er7-rust/blob/serde-er7-v0.6.1/serde-er7/spec/02-wire-shapes/index.md)'s table. `Field`,
 /// `Repetition`, `Component`, and `Subcomponent` serialize as bare arrays
 /// or strings (S4), where "unknown field" has no meaning, so there is no
 /// `Strict<Field>`; `Terminator` already rejects an unrecognized variant
@@ -32,7 +32,7 @@ use crate::{Message, Segment, Separators};
 /// inside each segment it contains and inside its separators object, not
 /// only at the top level.
 ///
-/// Like every wrapper type in this crate ([§6](https://github.com/er7-rust/er7-rust/blob/serde-er7-v0.6.0/serde-er7/spec/06-ergonomics/index.md),
+/// Like every wrapper type in this crate ([§6](https://github.com/er7-rust/er7-rust/blob/serde-er7-v0.6.1/serde-er7/spec/06-ergonomics/index.md),
 /// rule S11), `Strict<T>` implements `Deref`, `DerefMut`, and `From` both
 /// ways, plus a `Serialize` impl that delegates to `T`'s own — strictness
 /// is a deserialize-only concept, but a `Strict<T>` should still be usable

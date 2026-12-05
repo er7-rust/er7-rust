@@ -242,7 +242,7 @@ impl<'de> Deserialize<'de> for Separators {
 }
 
 impl<'de> Deserialize<'de> for Strict<Separators> {
-    /// See [`Strict`] (rule S13, [§11](https://github.com/er7-rust/er7-rust/blob/serde-er7-v0.6.0/serde-er7/spec/11-strict-mode/index.md)):
+    /// See [`Strict`] (rule S13, [§11](https://github.com/er7-rust/er7-rust/blob/serde-er7-v0.6.1/serde-er7/spec/11-strict-mode/index.md)):
     /// an unrecognized key is a `serde::de::Error::unknown_field` rather
     /// than being ignored.
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>

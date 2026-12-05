@@ -15,7 +15,14 @@ raised minimum supported Rust version, which is always a breaking change
 and never lands in a patch
 ([`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md)).
 
-## Unreleased
+## 2026-12-05 — `er7` 0.5.1, `serde-er7` 0.6.1, `er7-redact` 0.7.1
+
+**`er7` is published first**: `er7-redact` now requires `er7 = "0.5.1"`.
+
+Fixes for the 2026-12-03 audit. Four change behaviour a caller might rely
+on: `er7 -o` needs a writable directory, `validate()` rejects segments that
+would be dropped as blank, `uncovered` can list a new kind of path, and a
+redacted segment name can be written as `REDACTED`.
 
 ### Fixed
 

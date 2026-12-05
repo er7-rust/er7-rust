@@ -27,7 +27,7 @@
     },
     {
       name: 'rust-hl7',
-      latest: '0.5.0',
+      latest: '0.5.1',
       published: '2021-09',
       downloads: '14,777',
       url: 'https://github.com/wokket/rust-hl7',

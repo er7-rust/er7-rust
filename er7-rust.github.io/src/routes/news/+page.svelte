@@ -50,6 +50,21 @@ Henderson. https://er7-rust.github.io`;
 </section>
 
 <section class="section">
+  <h2 class="section-heading-eyebrow">2026-12-05 · er7 0.5.1 · er7-redact 0.7.1 · serde-er7 0.6.1</h2>
+  <h2 class="section-heading">Fixes from a second audit</h2>
+  <div class="prose">
+    <p>
+      Patch releases that close ways for patient detail to survive redaction under custom rules, and
+      ways for a batch reader to drop or split part of a message. <code>cargo update</code> picks them
+      up. Four changes alter behaviour: <code>er7 -o</code> needs a writable directory,
+      <code>validate()</code> rejects segments that would be dropped as blank,
+      <code>uncovered</code> can list a new kind of path, and a redacted segment name can be written
+      as <code>REDACTED</code>.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading-eyebrow">2026-12-03 · er7 0.5.0 · er7-redact 0.7.0 · serde-er7 0.6.0</h2>
   <h2 class="section-heading">A security and privacy audit, acted on</h2>
   <div class="prose">

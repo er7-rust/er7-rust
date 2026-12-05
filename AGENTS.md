@@ -11,7 +11,8 @@ workspace `Cargo.toml` and one `Cargo.lock`.
 | [`serde-er7`](serde-er7/) | Serialize and deserialize ER7 message trees with Serde | [`serde-er7/AGENTS.md`](serde-er7/AGENTS.md) |
 
 `er7-redact` and `serde-er7` depend on `er7` via a path dependency
-(`{ path = "../er7", version = "0.5" }`), so a change to `er7` in this
+(`{ path = "../er7", version = "0.5" }`, or the later patch a sibling
+relies on), so a change to `er7` in this
 workspace is picked up by its siblings immediately, without publishing.
 
 Three directories here are **not** crates:
