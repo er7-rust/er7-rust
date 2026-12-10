@@ -34,13 +34,13 @@ enforces it. A rule with no test is a bug in this table.
 | R18 | `rejects_malformed_paths` | `src/path.rs` |
 | R19 | `queries_repetitions_and_occurrences`, `reads_values_by_path` | `src/message.rs`, `tests/main.rs` |
 | R20 | `a_missing_position_yields_no_value`, `header_queries_respect_every_position` | `src/message.rs` |
-| R21 | `splits_a_batch_file`, `does_not_mistake_a_local_segment_for_an_envelope`, `keeps_a_headerless_first_message_for_parse_to_reject` | `src/parse.rs` |
+| R21 | `splits_a_batch_file`, `does_not_mistake_a_local_segment_for_an_envelope`, `keeps_a_headerless_first_message_for_parse_to_reject`, `batch_readers_retire_trailer_delimiters_when_envelopes_close` | `src/parse.rs`, `tests/main.rs` |
 | R22 | `reads_the_msh_conveniences`, `msh_conveniences_are_none_when_absent` | `src/message.rs` |
 | R23 | `only_a_missing_or_broken_header_is_an_error`, `cli_reports_errors_on_stderr` | `tests/main.rs` |
 | R24 | *by review* — enforced by [`AGENTS/safety.md`](../../AGENTS/safety.md), not by a test; there is no way to assert the absence of a feature | — |
 | R25 | `the_crate_has_no_runtime_dependencies` | `tests/main.rs` |
 | R26 | `first_value_reads_a_leaf_scoped_to_one_segment` | `src/message.rs` |
-| R27 | `reads_messages_one_at_a_time_from_a_bufread`, `read_messages_matches_split_messages_on_every_batch_shape`, `interrupted_reads_preserve_the_partial_message`, `the_first_eof_finishes_the_batch`, `an_io_error_ends_the_iteration_for_good`, `invalid_utf8_is_reported_as_an_io_error` | `src/parse.rs` |
+| R27 | `reads_messages_one_at_a_time_from_a_bufread`, `read_messages_matches_split_messages_on_every_batch_shape`, `interrupted_reads_preserve_the_partial_message`, `the_first_eof_finishes_the_batch`, `an_io_error_ends_the_iteration_for_good`, `invalid_utf8_is_reported_as_an_io_error`, `batch_readers_retire_trailer_delimiters_when_envelopes_close` | `src/parse.rs`, `tests/main.rs` |
 
 The table is **checked by `cargo test`**, not only by review:
 `every_rule_has_a_coverage_row` in `tests/main.rs` reads this file

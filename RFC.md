@@ -32,10 +32,10 @@ maintainer rather than on outside feedback live in
 | Email <joel@joelparkerhenderson.com> | Anything you would rather not put in an issue tracker, including anything about your own environment |
 | A pull request against the relevant `spec/` section | If you already know what the text should say |
 
-**Never send a real message.** Redact it first — `er7-redact message.er7`
-does exactly this, and `er7-redact --report message.er7` prints paths and
-actions with no values at all. [`CONTRIBUTING.md`](CONTRIBUTING.md) leads
-with this, and it applies here too.
+**Never send a real message, even redacted.** If a bug or question comes
+from real input, recreate the relevant structure with invented synthetic
+values first. [`CONTRIBUTING.md`](CONTRIBUTING.md) leads with this, and it
+applies here too.
 
 You do not have to answer all of it, or any of it in order. One paragraph
 about one question is a real contribution.
@@ -44,7 +44,7 @@ about one question is a real contribution.
 
 **Most useful, in order:**
 
-1. **"Here is a message shape you get wrong."** Redacted, minimal,
+1. **"Here is a message shape you get wrong."** Synthetic, minimal,
    reproducible. This is the single most valuable thing anyone can send.
 2. **"We evaluated this and chose something else, because X."** A lost
    evaluation with a reason is worth more than a won one without.
@@ -112,8 +112,8 @@ before 1.0.0, and expensive after. Spec:
 ### Q4. What does the built-in redaction policy miss?
 
 `er7-redact`'s default policy covers the patient identifiers in `PID`,
-`NK1`, `PV1`, `GT1`, and `IN1`. It is a starting point and says so; it is
-not a compliance certification and never will be.
+`NK1`, `PV1`, `GT1`, `IN1`, `IN2`, and `MRG`. It is a starting point and
+says so; it is not a compliance certification and never will be.
 
 **What we want to know:** what did you have to add? What did it redact that
 you needed to keep? Did `--all-but-the-header` turn out to be the posture

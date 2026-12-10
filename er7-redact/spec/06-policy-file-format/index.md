@@ -171,7 +171,11 @@ policy. Two kinds of value have no spelling:
   whitespace, and replacement text that contains `#` or a line break, or
   that starts or ends with whitespace. `Display` writes `<unwritable>` in
   that action's place (in a rule, a `reject` line, or an `unrecognised`
-  line), so a line break can never add a line of its own. A rule whose path
+  line), so a line break can never add a line of its own. Assigning
+  `Unrecognised::Apply(Action::Keep)` directly to `Policy::unrecognised`
+  (where `Redactor::unrecognised` fails closed with `Error::NoReplacement`)
+  also has no file spelling that preserves its fail-closed meaning and
+  writes `unrecognised  <unwritable>`. A rule whose path
   does not read back as itself (possible only by setting the public path
   fields) is written as `<unwritable> <unwritable>`. So is a whole-segment
   rule whose path is the first word of a directive in any case (`accept`,

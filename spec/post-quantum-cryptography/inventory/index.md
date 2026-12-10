@@ -51,7 +51,7 @@ OpenSSH 10.6p2. A result holds for that day and that network path.
 | `codefloe.com` | Negotiated | `sntrup761x25519-sha512@openssh.com` |
 | `crates.io`, `index.crates.io`, `static.crates.io` | Negotiated | |
 | `static.rust-lang.org`, `docs.rs`, `er7-rust.github.io` | Negotiated | |
-| `registry.npmjs.org` | Refused; negotiated TLS 1.2 | |
+| `registry.npmjs.org` | Refused; negotiated TLS 1.2 (re-checked 2026-12-07: same) | |
 
 To measure one host again:
 

@@ -80,6 +80,7 @@ Consequences:
 | Route | Covers | Traces to |
 | ----- | ------ | --------- |
 | `/` | What ER7 is, the positional problem, the three design properties, install | crate §1.5, §2 |
+| `/getting-started/` | Onboarding: 5-minute guide, crate selector, HL7 v2 for Rust developers, and glossary | workspace `docs/` |
 | `/format/` | Hierarchy, delimiters, empty/null, escapes overview, batch files, MLLP, why ER7 persists | crate §2 |
 | `/paths/` | Path grammar, the four levels, occurrence indices, repetition special case, the four query methods | crate §8 |
 | `/escapes/` | The full sequence table, why half stay literal, decoding, encoding, the tokenizer, the scoping divergence | crate §6, §18.2 |
@@ -93,10 +94,10 @@ Consequences:
 | `/comparison/` | How `er7` compares to interface engines, HAPI, other Rust HL7 crates, and hand-rolled parsing, and when to choose one of those instead | workspace `COMPARISONS.md` |
 | `/benchmarks/` | Measured parsing, writing, escaping, and querying figures: machine, toolchain, confidence intervals, and how not to read them | workspace `BENCHMARKS.md` |
 
-The first six rows are `er7`'s own documentation; `er7` is the one
+The first six rows after `/getting-started/` are `er7`'s own documentation; `er7` is the one
 subproject whose material is spread over several routes, because it is the
 one every other page assumes. Every other subproject gets one route, shaped
-by §3.3. The last three rows are workspace-level content with no single
+by §3.3. The `/getting-started/` and last three rows are workspace-level content with no single
 owning crate, added after `/about/` covered a version of "install" that a
 dedicated route later superseded (§3.1.1 covers what §3.1 does not: the
 governance and outreach routes that trace to a root document rather than

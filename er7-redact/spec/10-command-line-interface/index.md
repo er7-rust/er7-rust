@@ -269,6 +269,8 @@ positions the policy names (D8). A script that needs to know should use
 
 A closed output pipe (`er7-redact … | head -3`) exits 0 rather than
 reporting a broken-pipe error, which is what every other Unix filter does.
+Writing to standard output flushes the stream before exiting and reports any
+flush error (exit 1), except `BrokenPipe` (exit 0).
 
 ## 10.5 Stability
 

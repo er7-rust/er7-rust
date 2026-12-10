@@ -138,7 +138,9 @@ the CLI level. Scripts that need to distinguish should test for empty
 output.
 
 A closed output pipe (`er7 … | head -3`) exits 0 rather than reporting a
-broken-pipe error, which is what every other Unix filter does.
+broken-pipe error, which is what every other Unix filter does. Writing to
+standard output flushes the stream before exiting and reports any flush error
+(exit 1), except `BrokenPipe` (exit 0).
 
 ## 12.5 Stability
 

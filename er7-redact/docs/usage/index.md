@@ -2,7 +2,7 @@
 
 # Usage
 
-A walk-through, from a message you cannot share to one you can. The
+A walk-through using synthetic fixtures. The
 normative rules are in [`spec/`](../../spec/index.md); this page explains
 and illustrates them.
 
@@ -27,15 +27,19 @@ rule names, plus repeats of their values elsewhere while the known-value
 sweep is on (§8). Everything else passes through unchanged: free text in
 `NTE-3` or `OBX-5`, a site's own `Z` segments, an identifier in a field no
 rule names. That holds unless the policy rejects by default (§5). Before
-sharing a redacted message, read what is left with
-`er7-redact --uncovered message.er7` (§7).
+relying on a redaction inside your trust boundary, read what is left with
+`er7-redact --uncovered samples/adt_a08.er7` (§7).
 
-On the command line, the same thing:
+On the command line, start with a synthetic fixture:
 
 ```sh
-er7-redact message.er7 > redacted.er7
-er7-redact --report message.er7        # what would change, and nothing else
+er7-redact samples/adt_a08.er7 > redacted.er7
+er7-redact --report samples/adt_a08.er7   # what would change, and nothing else
 ```
+
+For a bug first observed in real input, recreate the relevant structure
+with invented values before posting it to an issue or committing a test —
+never attach or commit a redacted real message.
 
 ## 2. What just happened
 

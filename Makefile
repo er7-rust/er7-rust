@@ -12,6 +12,7 @@ SITE := er7-rust.github.io
 help:
 	@echo 'check-trademarks  enforce the HL7 fair-use rules across the tree'
 	@echo 'check-cryptography  require the inventory to name cryptographic packages'
+	@echo 'check-site-examples compile and run site Rust examples against packaged crates'
 	@echo 'test-coverage    require 100% published-source line coverage'
 	@echo 'ci-minimum-supported-rust-version  check the two supported older Rust minors'
 	@echo 'github-pages  push the monorepo, then publish the site (publish: same thing)'
@@ -29,6 +30,11 @@ check-trademarks:
 .PHONY: check-cryptography
 check-cryptography:
 	@bin/check-cryptography
+
+# Compile and run every Rust snippet on the site against packaged crates.
+.PHONY: check-site-examples
+check-site-examples:
+	@bin/check-site-examples
 
 # Merged executable-line coverage across the published crates. Requires
 # cargo-llvm-cov and the llvm-tools-preview rustup component; CI installs both.

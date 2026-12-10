@@ -14,16 +14,16 @@ enforces it. A rule with no test is a bug in this table.
 
 | Rule | Test | File |
 | ---- | ---- | ---- |
-| D1 | `preserves_the_shape`, `every_sample_keeps_its_shape`, `a_cleared_field_reads_back_as_an_empty_one` | `src/redact.rs`, `tests/main.rs` |
+| D1 | `preserves_the_shape`, `every_sample_keeps_its_shape`, `a_cleared_field_reads_back_as_an_empty_one`, `a_rewritten_segment_name_never_collides_with_existing_or_rule_paths`, `clearing_the_last_visible_value_preserves_a_whitespace_delimited_segment` | `src/redact.rs`, `tests/main.rs` |
 | D2 | `does_not_create_a_position` | `src/redact.rs` |
 | D3 | `leaves_an_empty_leaf_empty`, `a_null_rule_leaves_empty_positions_empty` | `src/redact.rs` |
 | D4 | `leaves_an_explicit_null_alone`, `two_quotes_are_text_when_quote_is_a_delimiter` | `src/redact.rs` |
 | D5 | `never_touches_the_delimiter_fields` | `src/redact.rs` |
-| D6 | `null_collapses_the_named_position` | `src/redact.rs` |
+| D6 | `null_collapses_the_named_position`, `null_does_not_collapse_a_container_of_only_empty_and_null_leaves` | `src/redact.rs`, `tests/main.rs` |
 | D7 | `applies_rules_in_order` | `src/redact.rs` |
 | D8 | `a_rule_that_matches_nothing_does_nothing` | `src/redact.rs` |
 | D9 | `rejecting_by_default_covers_what_no_rule_named`, `a_segment_wide_accept_is_not_narrowed` | `src/redact.rs` |
-| D10 | `every_action_but_pseudonym_is_idempotent`, `a_second_pass_changes_nothing_with_the_sweep_on` | `src/action.rs`, `src/redact.rs` |
+| D10 | `every_action_but_pseudonym_is_idempotent`, `a_second_pass_changes_nothing_with_the_sweep_on`, `a_rewritten_segment_name_never_collides_with_existing_or_rule_paths` | `src/action.rs`, `src/redact.rs`, `tests/main.rs` |
 | D11 | `replacement_text_cannot_break_the_message` | `tests/main.rs` |
 | D12 | `pseudonyms_are_stable_and_keyed`, `pseudonyms_link_across_messages` | `src/pseudonym.rs`, `tests/main.rs` |
 | D13 | `a_report_carries_no_values` | `src/redact.rs` |
@@ -31,7 +31,7 @@ enforces it. A rule with no test is a bug in this table.
 | D15 | `reports_a_bad_policy_line`, `cli_reports_errors_on_stderr` | `src/policy.rs`, `tests/main.rs` |
 | D16 | `the_crate_has_one_runtime_dependency` | `tests/main.rs` |
 | D17 | `an_untouched_message_round_trips` | `tests/main.rs` |
-| D18 | `a_policy_round_trips_through_display`, `parses_every_action`, `the_sample_policy_exercises_every_action`, `an_empty_action_says_one_is_missing`, `an_unwritable_value_never_loads_back_as_something_else` | `src/policy.rs`, `src/action.rs`, `tests/main.rs` |
+| D18 | `a_policy_round_trips_through_display`, `parses_every_action`, `the_sample_policy_exercises_every_action`, `an_empty_action_says_one_is_missing`, `an_unwritable_value_never_loads_back_as_something_else`, `saving_an_unrecognised_keep_action_writes_unwritable` | `src/policy.rs`, `src/action.rs`, `tests/main.rs` |
 | D19 | `reject_beats_accept_for_the_same_field`, `reject_segment_beats_a_narrower_accept` | `src/redact.rs` |
 | D20 | `appending_never_weakens_the_defaults`, `cli_follows_the_first_policy_files_known_values_line` | `src/policy.rs`, `tests/main.rs` |
 | D21 | `an_unrecognised_payload_follows_the_policy`, `cli_masks_an_unrecognised_payload` | `src/redact.rs`, `tests/main.rs` |

@@ -48,7 +48,8 @@ assert_eq!(message.to_er7(), text);`;
     byte-for-byte round trip and zero dependencies.
   </p>
   <div class="button-row">
-    <a class="button button-primary" href="/format/">What is ER7?</a>
+    <a class="button button-primary" href="/getting-started/">Getting started</a>
+    <a class="button button-secondary" href="/format/">What is ER7?</a>
     <a class="button button-secondary" href={links.docs}>API documentation</a>
     <a class="button button-secondary" href={links.repository}>Source</a>
   </div>

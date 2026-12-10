@@ -8,7 +8,7 @@
     { item: 'er7::parse', sig: 'fn(&str) -> Result<Message, Error>', note: 'needs an MSH/FHS/BHS header' },
     { item: 'er7::parse_with', sig: 'fn(&str, Separators) -> Message', note: 'headerless fragment; cannot fail' },
     { item: 'er7::split_messages', sig: 'fn(&str) -> Vec<&str>', note: 'batch input; slices borrow' },
-    { item: 'er7::read_messages', sig: 'fn<R: BufRead>(R) -> MessageReader<R>', note: 'streamed one message at a time, without holding the whole input' }
+    { item: 'er7::read_messages', sig: 'fn<R: BufRead>(R) -> MessageReader<R>', note: 'streamed one message at a time; call with_max_message_bytes on untrusted streams' }
   ];
 
   const messageMethods = [
@@ -207,6 +207,12 @@ Subcomponent { raw: String }`;
       <code>repetition</code>, <code>component</code>, <code>subcomponent</code>:
       <code>Option&lt;usize&gt;</code>. Implements <code>FromStr</code>, <code>Display</code>,
       <code>Hash</code>.
+    </dd>
+    <dt>MessageReader&lt;R&gt;</dt>
+    <dd>
+      Returned by <code>er7::read_messages</code>. Method
+      <code>with_max_message_bytes(usize)</code> bounds line and message size on untrusted streams
+      (the default is unlimited).
     </dd>
   </dl>
 </section>

@@ -79,10 +79,11 @@
   <h2 class="section-heading">What it is</h2>
   <div class="prose">
     <p>
-      A bug report arrives with a real message attached, and somebody has to turn it into something
-      that can be committed to a repository, pasted into a ticket, or fed to a test suite.
+      An integration team needs to strip patient detail from HL7&reg; v2 messages inside its own
+      trust boundary &mdash; for staging feeds, internal troubleshooting, or structural inspection.
       <code>er7-redact</code> does that: a <strong>policy</strong> of HL7 paths and actions, applied
-      to a message, plus a report of every position it changed.
+      to a message, plus a report of every position it changed. Public bug reports, repositories,
+      and shared test suites still require synthetic fixtures rather than redacted real records.
     </p>
     <p>
       The design constraint is that the redacted message has to survive everything that was going to
@@ -133,12 +134,18 @@
 <section class="section" id="tutorial">
   <h2 class="section-heading">
     <span class="section-heading-eyebrow">Tutorial</span>
-    From a message you cannot share to one you can
+    Redact a synthetic fixture, step by step
   </h2>
 
   <h3>1. Redact with the built-in policy</h3>
-  <pre><code>{`er7-redact message.er7 > redacted.er7`}</code></pre>
+  <pre><code>{`er7-redact samples/adt_a08.er7 > redacted.er7`}</code></pre>
   <div class="prose">
+    <p>
+      <strong>Start from synthetic data.</strong> Run examples on an invented fixture such as
+      <code>samples/adt_a08.er7</code>. For a bug first observed in real input, recreate the
+      relevant structure with invented values before posting or committing it; never share or commit
+      a redacted real message.
+    </p>
     <p>Or, in Rust:</p>
   </div>
   <pre><code>{`use er7_redact::{Policy, Redactor};
@@ -150,21 +157,23 @@ println!("{}", message.to_er7());`}</code></pre>
   <div class="prose">
     <p>
       The built-in policy names 77 positions across <code>PID</code>, <code>NK1</code>,
-      <code>PV1</code>, <code>GT1</code>, and <code>IN1</code> — the fields that carry a patient
-      identifier in every HL7 v2 release from 2.3 to 2.9.
+      <code>PV1</code>, <code>GT1</code>, <code>IN1</code>, <code>IN2</code>, and
+      <code>MRG</code> &mdash; the fields that carry a patient identifier across HL7 v2 releases
+      (see the
+      <a href={`${crate.repository}/spec/05-built-in-policies/index.md`}>normative policy table</a>).
     </p>
     <p>
       <strong>What this covers.</strong> Redaction is positional. It changes the positions a rule
       names, plus repeats of their values elsewhere while the known-value sweep is on. Everything
       else passes through unchanged: free text in <code>NTE-3</code> or <code>OBX-5</code>, a site's
       own <code>Z</code> segments, an identifier in a field no rule names. That holds unless the
-      policy rejects by default. Before sharing, read what is left with
-      <code>er7-redact --uncovered message.er7</code>.
+      policy rejects by default. Before relying on a redaction inside your trust boundary, read what
+      is left with <code>er7-redact --uncovered samples/adt_a08.er7</code>.
     </p>
   </div>
 
-  <h3>2. Check what it did, before sharing anything</h3>
-  <pre><code>{`er7-redact --report message.er7`}</code></pre>
+  <h3>2. Check what it did</h3>
+  <pre><code>{`er7-redact --report samples/adt_a08.er7`}</code></pre>
   <pre><code>{`PID[1]-3[1].1.1  pseudonym
 PID[1]-5[1].1.1  replace REDACTED
 PID[1]-5[1].2.1  replace REDACTED

@@ -15,6 +15,28 @@ raised minimum supported Rust version, which is always a breaking change
 and never lands in a patch
 ([`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md)).
 
+## Unreleased
+
+### Fixed
+
+- `er7-redact`: `Action::Null` on a field, repetition, or component now
+  collapses only when at least one descendant leaf carries text; containers
+  holding only empty and explicit-null leaves are left untouched.
+- `er7-redact`: `Policy::Display` now writes `unrecognised  <unwritable>` when
+  `Policy::unrecognised` is `Unrecognised::Apply(Action::Keep)`, matching its
+  fail-closed `Error::NoReplacement` runtime behavior.
+- `er7-redact`: rewriting a non-standard segment name never collides with an
+  original segment ID, a standard three-character segment ID, or a segment ID
+  named by a rule (selecting `REDACTED`, `REDACTED2`, … on collision), and a
+  segment whose rendered line becomes blank after redacting its fields is
+  preserved with a safe placeholder name so it never vanishes on reparse.
+- `er7`: `split_messages` and `read_messages` retire closed `FHS`/`BHS`/`MSH`
+  separators when consuming `BTS` and `FTS` trailers or opening a new header, so
+  subsequent standalone messages keep local segments such as `BTS!LOCAL`.
+- `er7` and `er7-redact` commands: flush standard output before returning
+  success so buffered CR-terminated write errors are reported (exit 1) while
+  keeping `BrokenPipe` as exit 0.
+
 ## 2026-12-05 — `er7` 0.5.1, `serde-er7` 0.6.1, `er7-redact` 0.7.1
 
 **`er7` is published first**: `er7-redact` now requires `er7 = "0.5.1"`.

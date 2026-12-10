@@ -63,11 +63,16 @@ jobs:
       - name: free preinstalled runner bloat
         run: |
           df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/powershell \
-            /usr/local/lib/node_modules 2>/dev/null || true
-          docker image prune -af >/dev/null 2>&1 || true
-          df -h /
+          avail_kb=$(df -Pk / | awk 'NR==2 {print $4}')
+          if [ "$avail_kb" -lt 20971520 ]; then
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+              /opt/hostedtoolcache/CodeQL /usr/local/share/powershell \
+              /usr/local/lib/node_modules 2>/dev/null || true
+            docker image prune -af >/dev/null 2>&1 || true
+            df -h /
+          else
+            echo "skipping disk cleanup: ${avail_kb} KiB free (>= 20 GiB)"
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -107,8 +112,15 @@ jobs:
         with:
           toolchain: stable
           components: llvm-tools-preview
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cargo/bin/cargo-llvm-cov
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-llvm-cov-0.9.1
       - name: install the pinned coverage driver
-        run: cargo +stable install cargo-llvm-cov --version 0.9.1 --locked
+        run: |
+          if [ "$(cargo +stable llvm-cov --version 2>/dev/null || true)" != "cargo-llvm-cov 0.9.1" ]; then
+            cargo +stable install cargo-llvm-cov --version 0.9.1 --locked --force
+          fi
       - run: bin/test-coverage-selftest
       - run: bin/test-coverage
 
@@ -136,8 +148,17 @@ jobs:
       - run: cargo +stable package --locked -p er7 -p er7-redact -p serde-er7
       - name: build a consumer against the packaged crates
         run: bin/check-packaged-consumer
+      - name: compile and run site Rust examples against packaged crates
+        run: bin/check-site-examples
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cargo/bin/cargo-cyclonedx
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-cyclonedx-0.5.10
       - name: install the pinned SBOM generator
-        run: cargo +stable install cargo-cyclonedx --version 0.5.10 --locked
+        run: |
+          if [ "$(cargo +stable cyclonedx --version 2>/dev/null || true)" != "cargo-cyclonedx 0.5.10" ]; then
+            cargo +stable install cargo-cyclonedx --version 0.5.10 --locked --force
+          fi
       - name: generate and check CycloneDX SBOMs
         run: bin/generate-sboms
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -179,11 +200,16 @@ jobs:
       - name: free preinstalled runner bloat
         run: |
           df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/powershell \
-            /usr/local/lib/node_modules 2>/dev/null || true
-          docker image prune -af >/dev/null 2>&1 || true
-          df -h /
+          avail_kb=$(df -Pk / | awk 'NR==2 {print $4}')
+          if [ "$avail_kb" -lt 20971520 ]; then
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+              /opt/hostedtoolcache/CodeQL /usr/local/share/powershell \
+              /usr/local/lib/node_modules 2>/dev/null || true
+            docker image prune -af >/dev/null 2>&1 || true
+            df -h /
+          else
+            echo "skipping disk cleanup: ${avail_kb} KiB free (>= 20 GiB)"
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -222,11 +248,16 @@ jobs:
       - name: free preinstalled runner bloat
         run: |
           df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/powershell \
-            /usr/local/lib/node_modules 2>/dev/null || true
-          docker image prune -af >/dev/null 2>&1 || true
-          df -h /
+          avail_kb=$(df -Pk / | awk 'NR==2 {print $4}')
+          if [ "$avail_kb" -lt 20971520 ]; then
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+              /opt/hostedtoolcache/CodeQL /usr/local/share/powershell \
+              /usr/local/lib/node_modules 2>/dev/null || true
+            docker image prune -af >/dev/null 2>&1 || true
+            df -h /
+          else
+            echo "skipping disk cleanup: ${avail_kb} KiB free (>= 20 GiB)"
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -261,13 +292,43 @@ jobs:
       - name: run each target briefly
         working-directory: er7/fuzz
         run: |
-          for target in $(cargo +nightly fuzz list); do
-            echo "::group::$target"
+          mkdir -p logs
+          targets=$(cargo +nightly fuzz list)
+          group1=""
+          group2=""
+          i=0
+          for target in $targets; do
             mkdir -p "corpus/$target"
-            cargo +nightly fuzz run "$target" "corpus/$target" -- \
-              -max_total_time=20 -rss_limit_mb=4096 -timeout=10
+            if [ $((i % 2)) -eq 0 ]; then
+              group1="$group1 $target"
+            else
+              group2="$group2 $target"
+            fi
+            i=$((i + 1))
+          done
+          run_group() {
+            status=0
+            for target in $1; do
+              if ! cargo +nightly fuzz run "$target" "corpus/$target" -- \
+                -max_total_time=20 -rss_limit_mb=4096 -timeout=10 >"logs/$target.log" 2>&1; then
+                status=1
+              fi
+            done
+            return "$status"
+          }
+          run_group "$group1" &
+          pid1=$!
+          run_group "$group2" &
+          pid2=$!
+          rc=0
+          wait "$pid1" || rc=1
+          wait "$pid2" || rc=1
+          for target in $targets; do
+            echo "::group::$target"
+            cat "logs/$target.log"
             echo "::endgroup::"
           done
+          exit "$rc"
 
   # Rules T1, T2, and T3 of spec/hl7-trademarks-fair-use/index.md,
   # across every page in the tree. No Rust build here, so no disk-headroom
@@ -332,7 +393,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 11
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
           cache: pnpm

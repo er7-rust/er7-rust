@@ -1260,3 +1260,209 @@ fn uncovered_reports_an_unnamed_nonstandard_segment_name() {
         Vec::new()
     );
 }
+
+/// D6: a container holding only empty and explicit-null leaves has no text to
+/// collapse, so `null` leaves it untouched at every depth.
+#[test]
+fn null_does_not_collapse_a_container_of_only_empty_and_null_leaves() {
+    for (rule, unchanged, collapsed, positive) in [
+        (
+            "ZXX-1 null",
+            "MSH|^~\\&\rZXX|\"\"^",
+            "MSH|^~\\&\rZXX|\"\"^y",
+            "MSH|^~\\&\rZXX|\"\"",
+        ),
+        (
+            "ZXX-1[1] null",
+            "MSH|^~\\&\rZXX|\"\"^~x",
+            "MSH|^~\\&\rZXX|\"\"^y~x",
+            "MSH|^~\\&\rZXX|\"\"~x",
+        ),
+        (
+            "ZXX-1.1 null",
+            "MSH|^~\\&\rZXX|\"\"&^x",
+            "MSH|^~\\&\rZXX|\"\"&y^x",
+            "MSH|^~\\&\rZXX|\"\"^x",
+        ),
+    ] {
+        let policy = Policy::accept_all()
+            .with(rule.split_whitespace().next().unwrap(), Action::Null)
+            .unwrap();
+        let redactor = Redactor::new(policy);
+
+        let mut message = parse(unchanged);
+        let report = redactor.redact(&mut message).unwrap();
+        assert_eq!(message.to_er7(), unchanged, "{rule}");
+        assert!(report.is_empty(), "{rule}: {report}");
+
+        let mut message = parse(collapsed);
+        let report = redactor.redact(&mut message).unwrap();
+        assert_eq!(message.to_er7(), positive, "{rule}");
+        assert_eq!(report.len(), 1, "{rule}: {report}");
+    }
+}
+
+/// D18: `Unrecognised::Apply(Action::Keep)` set via the public field writes
+/// `<unwritable>` rather than reloading as `Unrecognised::Pass`.
+#[test]
+fn saving_an_unrecognised_keep_action_writes_unwritable() {
+    let mut policy = Policy::reject_all();
+    policy.unrecognised = er7_redact::Unrecognised::Apply(Action::Keep);
+    assert!(matches!(
+        Redactor::new(policy.clone()).unrecognised("SAMPLE"),
+        Err(er7_redact::Error::NoReplacement { ref action }) if action == "keep"
+    ));
+    let saved = policy.to_string();
+    assert!(saved.contains("unrecognised  <unwritable>"), "{saved}");
+    assert!(Policy::parse(&saved).is_err(), "{saved}");
+
+    let normalized =
+        Policy::reject_all().on_unrecognised(er7_redact::Unrecognised::Apply(Action::Keep));
+    let reloaded = Policy::parse(&normalized.to_string()).unwrap();
+    assert_eq!(
+        Redactor::new(reloaded)
+            .unrecognised("SAMPLE")
+            .unwrap()
+            .as_deref(),
+        Some("SAMPLE")
+    );
+}
+
+/// D1, D10: rewriting a non-standard segment name never collides with an
+/// original segment ID, a standard segment ID, or a rule-named segment ID.
+#[test]
+fn a_rewritten_segment_name_never_collides_with_existing_or_rule_paths() {
+    let policy = Policy::parse("PID keep\nreject replace PID").unwrap();
+    let redactor = Redactor::new(policy);
+    let mut message = parse("MSH|^~\\&\rZLOCAL|first\rPID|original");
+    let report = redactor.redact(&mut message).unwrap();
+    assert_eq!(message.segments.len(), 3);
+    assert_eq!(message.segments[1].name, "REDACTED");
+    assert_eq!(
+        message.query("PID[1]-1").unwrap().as_deref(),
+        Some("original")
+    );
+    assert!(!report.is_empty());
+    assert!(redactor.redact(&mut message).unwrap().is_empty());
+
+    let policy = Policy::parse("REDACTED-1 replace TOKEN\nreject replace REDACTED").unwrap();
+    let redactor = Redactor::new(policy);
+    let mut message = parse("MSH|^~\\&\rLOCAL|sample");
+    redactor.redact(&mut message).unwrap();
+    let once = message.to_er7();
+    assert_eq!(once, "MSH|^~\\&\rREDACTED2|REDACTED");
+    let second = redactor.redact(&mut message).unwrap();
+    assert_eq!(message.to_er7(), once);
+    assert!(second.is_empty());
+
+    let policy =
+        Policy::parse("REDACTED-1 replace TOKEN\nREDACTED2-1 replace TOKEN\nreject clear").unwrap();
+    let redactor = Redactor::new(policy);
+    let mut message = parse("MSH|^~\\&\rLOCAL|sample");
+    redactor.redact(&mut message).unwrap();
+    assert_eq!(message.to_er7(), "MSH|^~\\&\rREDACTED3|");
+    assert!(redactor.redact(&mut message).unwrap().is_empty());
+
+    for (rule_text, wire, kept_id) in [
+        (
+            "reject replace CUSTOMSEG",
+            "MSH|^~\\&\rZLOCAL|first\rCUSTOMSEG|second",
+            "CUSTOMSEG",
+        ),
+        (
+            "reject replace REDACTED",
+            "MSH|^~\\&\rZLOCAL|first\rREDACTED|second",
+            "REDACTED",
+        ),
+    ] {
+        let redactor = Redactor::new(Policy::parse(rule_text).unwrap());
+        let mut message = parse(wire);
+        redactor.redact(&mut message).unwrap();
+        assert_ne!(message.segments[1].name, kept_id);
+        assert_eq!(message.segments[2].name, kept_id);
+        assert!(redactor.redact(&mut message).unwrap().is_empty());
+    }
+
+    let redactor = Redactor::new(Policy::parse("reject clear").unwrap());
+    let mut message = parse("MSH|^~\\&\rLOCAL1|a\rLOCAL2|b");
+    redactor.redact(&mut message).unwrap();
+    assert_eq!(message.segments[1].name, "REDACTED");
+    assert_eq!(message.segments[2].name, "REDACTED");
+    assert!(redactor.redact(&mut message).unwrap().is_empty());
+
+    let sweep_policy = Policy::accept_all().with("PID-1", Action::Clear).unwrap();
+    let redactor = Redactor::new(sweep_policy);
+    let mut message = parse("MSH|^~\\&\rPID|SAMPLE\rREDACTED|keep\rZ_SAMPLE|x");
+    redactor.redact(&mut message).unwrap();
+    assert_eq!(message.segments[2].name, "REDACTED");
+    assert_eq!(message.segments[3].name, "REDACTED2");
+    assert_eq!(
+        message.query("REDACTED[1]-1").unwrap().as_deref(),
+        Some("keep")
+    );
+}
+
+/// D1: clearing the last visible value in a whitespace-named segment with a
+/// whitespace field separator keeps the segment from vanishing on reparse.
+#[test]
+fn clearing_the_last_visible_value_preserves_a_whitespace_delimited_segment() {
+    for (policy, wire) in [
+        (
+            Policy::accept_all().with("PID-1", Action::Clear).unwrap(),
+            "MSH ^~\\& A\rPID SAMPLE\r\t SAMPLE",
+        ),
+        (
+            Policy::parse("PID-1 clear\nreject clear").unwrap(),
+            "MSH ^~\\& A\rPID SAMPLE\r SAMPLE",
+        ),
+    ] {
+        let redactor = Redactor::new(policy);
+        let mut message = parse(wire);
+        let before = field_counts(&message);
+        let report = redactor.redact(&mut message).unwrap();
+        let output = message.to_er7();
+        assert!(!output.contains("SAMPLE"), "{output:?}");
+        let reparsed = parse(&output);
+        assert_eq!(reparsed.segments.len(), 3, "{output:?}");
+        assert_eq!(field_counts(&reparsed), before, "{output:?}");
+        assert!(message.validate().is_ok());
+        assert!(
+            report
+                .changes
+                .iter()
+                .any(|c| c.path.field.is_none() && c.action == Action::redacted()),
+            "{report}"
+        );
+        assert!(redactor.redact(&mut message).unwrap().is_empty());
+    }
+}
+
+/// Spec §10.4: CR-terminated stdout flushes before returning success.
+#[cfg(unix)]
+#[test]
+fn cli_reports_a_failed_stdout_flush_on_cr_output() {
+    let directory = cli_support::TestDirectory::new();
+    let input = directory.path().join("in.er7");
+    let output = directory.path().join("out.er7");
+    std::fs::write(&input, "MSH|^~\\&|A").unwrap();
+    let status = std::process::Command::new("sh")
+        .args([
+            "-c",
+            "trap '' XFSZ; ulimit -f 0; exec \"$1\" \"$2\" >\"$3\"",
+            "sh",
+            env!("CARGO_BIN_EXE_er7-redact"),
+        ])
+        .arg(&input)
+        .arg(&output)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&status.stderr);
+    assert!(
+        !status.status.success(),
+        "expected failure, stderr={stderr:?}"
+    );
+    assert!(
+        stderr.contains("writing to standard output"),
+        "expected write diagnostic, got {stderr:?}"
+    );
+}

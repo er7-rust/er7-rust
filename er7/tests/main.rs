@@ -740,3 +740,67 @@ fn validate_refuses_a_segment_that_would_be_dropped_as_blank() {
     assert!(message.validate().is_ok());
     assert_eq!(parse(&message.to_er7()).segments.len(), 2);
 }
+
+/// R21, R27: closing an envelope retires its delimiters so a later message
+/// does not treat a local segment with that name and delimiter as a trailer.
+#[test]
+fn batch_readers_retire_trailer_delimiters_when_envelopes_close() {
+    let read = |text: &str| -> Vec<String> {
+        er7::read_messages(std::io::Cursor::new(text))
+            .map(|message| message.expect("reads"))
+            .collect()
+    };
+    for (wire, expected) in [
+        (
+            "BHS!^~\\&!B\rMSH|^~\\&|A\rBTS!1\rMSH|^~\\&|B\rBTS!LOCAL|x",
+            vec!["MSH|^~\\&|A", "MSH|^~\\&|B\rBTS!LOCAL|x"],
+        ),
+        (
+            "FHS#^~\\&\rBHS!^~\\&\rMSH|^~\\&|A\rFTS#1\rMSH|^~\\&|B\rBTS!LOCAL|x\rFTS#LOCAL|y",
+            vec!["MSH|^~\\&|A", "MSH|^~\\&|B\rBTS!LOCAL|x\rFTS#LOCAL|y"],
+        ),
+        (
+            "FHS#^~\\&\rBHS!^~\\&\rMSH|^~\\&|A\rBTS!1\rBHS$^~\\&\rMSH|^~\\&|B\rBTS!LOCAL|x\rBTS$1\rFTS#2",
+            vec!["MSH|^~\\&|A", "MSH|^~\\&|B\rBTS!LOCAL|x"],
+        ),
+        ("BHS!^~\\&!B\rBTS!0\rMSH||A!B", vec!["MSH||A!B"]),
+    ] {
+        let split = er7::split_messages(wire);
+        assert_eq!(split, expected, "{wire:?}");
+        let streamed = read(wire);
+        assert_eq!(streamed, expected, "{wire:?}");
+        let parsed_split: Vec<Message> = split.iter().map(|s| parse(s)).collect();
+        let parsed_stream: Vec<Message> = streamed.iter().map(|s| parse(s)).collect();
+        assert_eq!(parsed_stream, parsed_split, "{wire:?}");
+    }
+}
+
+/// Spec §12.4: CR-terminated stdout flushes before returning success.
+#[cfg(unix)]
+#[test]
+fn cli_reports_a_failed_stdout_flush_on_cr_output() {
+    let directory = cli_support::TestDirectory::new();
+    let input = directory.path().join("in.er7");
+    let output = directory.path().join("out.er7");
+    std::fs::write(&input, "MSH|^~\\&|A").unwrap();
+    let status = std::process::Command::new("sh")
+        .args([
+            "-c",
+            "trap '' XFSZ; ulimit -f 0; exec \"$1\" --normalize \"$2\" >\"$3\"",
+            "sh",
+            env!("CARGO_BIN_EXE_er7"),
+        ])
+        .arg(&input)
+        .arg(&output)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&status.stderr);
+    assert!(
+        !status.status.success(),
+        "expected failure, stderr={stderr:?}"
+    );
+    assert!(
+        stderr.contains("writing to standard output"),
+        "expected write diagnostic, got {stderr:?}"
+    );
+}

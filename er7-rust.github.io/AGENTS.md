@@ -251,7 +251,7 @@ dates, facility names, and identifier formats.
 
 - **A component library.** This site consumes Lily; it does not implement
   or ship components.
-- **A markdown pipeline, a CMS, or a blog.** Twenty-one hand-written pages
+- **A markdown pipeline, a CMS, or a blog.** Twenty-two hand-written pages
   do not need one.
 - **Client-side search, analytics, or any third-party script.** The site
   ships no tracking and makes no third-party requests.

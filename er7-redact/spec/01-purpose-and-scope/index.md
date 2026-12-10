@@ -17,9 +17,11 @@ library is the contract; the CLI
 ([§10](../10-command-line-interface/index.md)) is a thin presentation layer
 over it and adds no behaviour of its own.
 
-The motivating job: a bug report arrives with a real message attached, and
-somebody has to turn it into something that can be committed to a
-repository, pasted into a ticket, or fed to a test suite.
+The motivating job: removing patient detail from ER7 messages inside a
+team's trust boundary — for staging feeds, internal troubleshooting, or
+structural inspection — without distorting their shape. Public repositories,
+issue trackers, and test suites still require synthetic fixtures rather than
+redacted real messages.
 
 ## 1.2 In scope
 

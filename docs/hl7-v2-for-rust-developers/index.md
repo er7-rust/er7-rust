@@ -137,7 +137,9 @@ Some(Patient { id: Some("444333222"), family: Some("EVERYWOMAN"), given: Some("E
 A file can hold many messages, either concatenated or wrapped in
 `FHS`/`BHS` batch envelopes. `er7::split_messages(&text)` splits a string
 you already hold. `er7::read_messages(reader)` reads them one at a time from
-any `BufRead`, so a large file never has to fit in memory.
+any `BufRead`, so a large file never has to fit in memory. On untrusted
+streams, call `.with_max_message_bytes(limit)` on `MessageReader` to cap
+line and message size (the default is unlimited).
 
 ## Where next
 

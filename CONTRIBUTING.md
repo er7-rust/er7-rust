@@ -23,29 +23,31 @@ crate's own `AGENTS.md`.
 HL7® v2 messages are clinical records, and an issue tracker is public and
 permanent. A message pasted into one cannot be unpasted.
 
-Redact the values and keep the structure:
+Recreate the structure with invented values instead:
 
 ```
 MSH|^~\&|LAB|ACME|EHR|CLINIC|20260814080000||ORU^R01|MSG00042|P|2.5
-PID|1||REDACTED^^^ACME&1.2.3.4&ISO^MR||REDACTED^REDACTED||REDACTED|F
+PID|1||PATID1234^^^ACME&1.2.3.4&ISO^MR||EVERYWOMAN^EVE||19610615|F
 OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F
 ```
 
 Structure is what reproduces a parsing bug: the delimiters, the field
 positions, the repetition separators, the component depth. Names,
-identifiers, dates of birth, and addresses are not. Replace them and the
-report still works.
+identifiers, dates of birth, and addresses are not. Start from one of the
+repository's synthetic fixtures (such as `er7/samples/adt_a08.er7`) and
+change only the delimiter, field position, or invented value that shows the
+problem. Never attach a redacted real message to an issue or pull request.
 
-This repository ships the tool for exactly this:
+Inside your own trust boundary, `er7-redact --report` prints only paths
+and actions with no values, which can help you inspect structure before
+building a synthetic reproduction:
 
 ```sh
-er7-redact message.er7            # a redacted message, same shape
 er7-redact --report message.er7   # paths and actions, and no values at all
 ```
 
-The `--report` output carries no values, so it is the safest thing to
-attach. If a bug genuinely depends on a specific byte sequence in a value —
-an unusual escape, a non-ASCII character set — describe the byte sequence
+If a bug genuinely depends on a specific byte sequence in a value — an
+unusual escape, a non-ASCII character set — describe the byte sequence
 rather than the record it appeared in.
 
 The rule that binds this project's own files is

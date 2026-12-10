@@ -5,11 +5,11 @@
 Three crates, one layer each. Start at the top and stop at the first "yes".
 
 ```text
-Do you need HL7® v2 messages without patient detail
-(test fixtures, bug reports, vendor tickets, demos)?
+Do you need HL7® v2 messages with patient detail stripped for internal
+troubleshooting, staging feeds, or structural checks?
 ├── yes → er7-redact   (and er7, to parse)
 └── no
-    Do you need a message as JSON, YAML, bincode, or
+    Do you need a message as JSON, YAML, postcard, or
     another Serde format (an API, a queue, a document store)?
     ├── yes → serde-er7  (and er7, to parse)
     └── no

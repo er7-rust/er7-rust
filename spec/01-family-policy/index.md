@@ -203,11 +203,12 @@ That is also why the packaging is one invocation. Until the new `er7` is
 published, crates.io does not have the version the siblings require, and
 packaging a sibling alone fails to resolve it. Packaging all three together
 lets Cargo verify each sibling against the packaged `er7`.
-`bin/check-packaged-consumer` then unpacks the three archives and builds a
-throwaway crate against them, with `er7` patched to the packaged one, so the
-siblings' normalized manifests are tested against the minimum core version
-they declare. It checks the MSH-2 header decision and a round trip through
-each crate.
+`bin/check-packaged-consumer` then unpacks the three archives and builds both
+a combined consumer against the packaged `er7` and an isolated consumer per
+sibling (`er7-redact`, `serde-er7`) pinned to that sibling's declared
+minimum `er7` version, asserting the resolved `er7` version in `Cargo.lock`
+before running each smoke test. It checks the MSH-2 header decision and a
+round trip through each crate.
 
 The release order follows: **publish `er7` first**. The publish workflow
 packages one crate at a time, so it refuses a sibling until the `er7` it

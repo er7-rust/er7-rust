@@ -160,7 +160,7 @@ EVERYWOMAN
 555-0100~555-0199
 ```
 
-## 5. Share it without the patient (bonus)
+## 5. Redact patient identifiers (bonus)
 
 ```sh
 cargo install er7-redact
@@ -186,9 +186,12 @@ PID[1]-13[2].1.1  clear
 ```
 
 The built-in policy is a starting point, not a compliance certification.
-It changes only the positions it names, so read
-[the redaction guide](../../er7-redact/docs/usage/index.md) before sharing
-a real message.
+It changes only the positions it names and leaves free text or local
+segments alone, so read
+[the redaction guide](../../er7-redact/docs/usage/index.md) before relying
+on it inside your trust boundary. For public issues or committed tests,
+always construct synthetic fixtures rather than sharing redacted real
+messages.
 
 ## Next
 

@@ -32,6 +32,146 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Handoff, 2026-12-08
+
+**State, checked against the remotes, crates.io, and the deployed site:**
+`origin/main` at `00b55fc` across forges, CI green; `er7` 0.5.1, `serde-er7`
+0.6.1, and `er7-redact` 0.7.1 published on crates.io from `232b6a5` and
+tagged; deployed site current for those releases. Local `HEAD` is at
+`15f3663` (1 commit ahead of `origin/main`, adding
+`docs/audits/codex/2026-12-07.md`), and all 2026-12-07/08 remediation, CI,
+docs, site, and script changes (including removal of
+`docs/audits/codex/2026-12-07.md` and `## Unreleased` entries in
+`CHANGELOG.md`) are uncommitted in the working tree with crate versions
+left untouched.
+
+**Done since 2026-12-04:** the cryptography inventory and its lockfile check;
+the nine 2026-12-03 Codex audit findings and two follow-up gaps; the three
+patch releases; the signing-key rotation procedure; and on 2026-12-07/08 the
+nine findings of the second Codex audit, the CI speedup work, onboarding docs
+on the site (`/getting-started/`), `bin/check-site-examples`, registry-first
+`bin/check-packaged-consumer` checks, H-7 streaming-limit documentation, and
+re-measuring `registry.npmjs.org`.
+
+**Verified evidence on this working tree:** `cargo fmt --check`, `cargo
+clippy --locked --workspace --all-targets -- -D warnings`, `cargo test
+--locked --workspace`, strict `cargo rustdoc` (`-D warnings -D
+missing-docs`) for all three publishable crates, `bin/check-trademarks`,
+`bin/check-cryptography`, `bin/test-coverage-selftest`, `bin/test-coverage`
+(100.00%, 6,591/6,591 merged LCOV lines: `er7` 2,490, `er7-redact` 3,103,
+`serde-er7` 998), and `bash -n` across all 34 `run:` blocks in
+`.github/workflows/ci.yml` passed before the final Python helper script
+refinements (no Rust, `.md`, or `.svelte` files changed afterward); afterward,
+`pnpm --dir er7-rust.github.io check` (0 errors, 0 warnings), `pnpm --dir
+er7-rust.github.io build` (22 routes prerendered), `cargo package --locked
+--allow-dirty -p er7 -p er7-redact -p serde-er7`,
+`bin/check-packaged-consumer` (`current` `0.5.1`, registry `min-er7-redact`
+`0.5.1`, registry `min-serde-er7` `0.5.0` all `ok`), and
+`bin/check-site-examples` (`ok (2 programs, 15 snippets)` across 8 routes)
+all passed.
+
+**Immediate next step on resume:** review and commit or squash the
+working-tree changes with `15f3663`, push to verify the hosted CI speedup
+item below, and run `make publish` for `er7-rust.github.io` when ready to
+deploy `/getting-started/` and the updated site pages.
+
+**Waiting on the maintainer** (details in the sections below):
+
+- Decide: `Policy::append` and `unrecognised` (H-5); whether `publish.yml`
+  should check `allowed_signers` changes against the previous version;
+  GitHub's classical TLS key exchange.
+- Assess backups, key storage, and any encrypted-mail key.
+- Find a second security responder.
+
+**Waiting on conditions:** benchmarks need a quiet machine (M-16); debug
+launch checks need VS Code and Windows.
+
+**Note on Dependabot branches:** `er7-rust.github.io/package.json` on `main`
+is already at `@sveltejs/kit ^3.4.1` and `vite ^8.4.1` (SvelteKit 3 migration
+completed 2026-11-20); the two October remote Dependabot branches
+(`sveltejs/kit-3.0.0`, `vite-8.3.3`) are superseded stale branches.
+On 2026-12-10, Dependabot PRs #10 and #11 (`actions/setup-node` 7.2.0, pinned
+to `8fccf151`) were applied by hand and closed; the site moved to
+`@sveltejs/kit` 3.5.2 and `vite` 8.4.2; private vulnerability reporting
+was switched on for `er7-rust.github.io` (it was already on here).
+
+- [ ] **TypeScript 7 for the site.** `pnpm outdated` reports `typescript`
+      7.0.2 against the pinned `^6.0.3`. A major bump: confirm
+      `svelte-check` supports it, then run `pnpm check` and `pnpm build`.
+
+### Codex audit, 2026-12-07 (commit `00b55fc`)
+
+Assessed and fixed 2026-12-07; the report (`docs/audits/codex/2026-12-07.md`)
+was then folded here and removed. All nine findings held and are fixed
+below, with regression tests written first and specs updated:
+
+- [x] **1. High, `er7-redact`: `Action::Null` could broaden a component clear
+      to the entire field.** `null_does_not_collapse_a_container_of_only_empty_and_null_leaves`
+      verifies field, repetition, and component containers holding only empty
+      and explicit-null leaves stay untouched while positive cases collapse.
+- [x] **2. High, `er7-redact`: saving `Unrecognised::Apply(Action::Keep)`
+      reloaded as `Pass`.** `Unrecognised::Display` now writes `<unwritable>`,
+      pinned by `saving_an_unrecognised_keep_action_writes_unwritable`.
+- [x] **3. High, `er7` and `er7-redact` CLIs: buffered stdout could lose
+      CR-terminated output on exit 0.** `write_to` now flushes stdout and
+      applies `BrokenPipe` handling to both write and flush, pinned by
+      `cli_reports_a_failed_stdout_flush_on_cr_output` and `FailingWriter`
+      flush tests in both binaries.
+- [x] **4. Medium, `er7-redact`: rewritten segment names could collide with
+      existing or rule-named paths.** `placeholder_segment_name` avoids
+      standard 3-character IDs, original IDs, and rule-named IDs (`REDACTED`,
+      `REDACTED2`, …), pinned by
+      `a_rewritten_segment_name_never_collides_with_existing_or_rule_paths`.
+- [x] **5. Medium, `er7`: batch readers kept using a closed batch's trailer
+      delimiter.** `Boundaries` now tracks and retires open `FHS`, `BHS`, and
+      `MSH` scopes when consuming `BTS` and `FTS` trailers or new headers,
+      pinned by `batch_readers_retire_trailer_delimiters_when_envelopes_close`.
+- [x] **6. Medium, `er7-redact`: clearing the last visible value in a
+      whitespace-named segment erased it on reparse.** `redact_in_place`
+      assigns a safe placeholder segment name when a previously non-blank
+      segment renders blank, pinned by
+      `clearing_the_last_visible_value_preserves_a_whitespace_delimited_segment`.
+- [x] **7. Medium, workspace: `bin/check-packaged-consumer` missed the
+      minimum `er7` version for `serde-er7`.** Rewrote
+      `bin/check-packaged-consumer` to run both the combined current consumer
+      and isolated `er7-redact` and `serde-er7` consumers pinned to each
+      sibling's declared minimum `er7` version, asserting the resolved `er7`
+      version and `registry+` source in `Cargo.lock` whenever that floor is
+      already on crates.io (falling back to `[patch.crates-io]` only for an
+      unpublished pre-release version bump). Verified `packaged consumer
+      (current): ok` (`0.5.1`), `packaged consumer (er7-redact min er7 0.5.1):
+      ok` (registry), and `packaged consumer (serde-er7 min er7 0.5.0): ok`
+      (registry).
+- [x] **8. Medium, site & docs: redaction tutorial invited committing a
+      redacted real message.** Updated `er7-rust.github.io/src/routes/er7-redact/+page.svelte`
+      and aligned `er7-redact/docs/usage/index.md`, `er7-redact/spec/01-purpose-and-scope/index.md`,
+      `CONTRIBUTING.md`, `RFC.md`, `docs/getting-started/index.md`, and
+      `docs/which-crate/index.md` to start from synthetic fixtures and direct
+      contributors to recreate real bugs with invented values.
+- [x] **9. Low, site: tutorial omitted `IN2` and `MRG` from the 77-position
+      built-in policy summary.** Updated `/er7-redact/` (and `RFC.md`,
+      `er7-redact-bench/benches/er7-redact.rs`) to list all seven segment types
+      and link to the normative spec table.
+
+### Test automation & CI performance, 2026-12-07
+
+From `docs/audits/codex/testing.md` (folded here and removed). Implemented in
+`.github/workflows/ci.yml` on 2026-12-07 and validated across all 34 `bash -n`
+run blocks:
+
+- [x] **Conditional runner disk cleanup.** `checks`, `msrv`, and `fuzz` skip
+      `rm -rf` / `docker image prune` when root already has >= 20 GiB free.
+- [x] **Parallel fuzz smoke workers.** `fuzz` runs the 7 targets across two
+      worker groups with per-target corpora and logs, failing if any target
+      fails.
+- [x] **Cached pinned tool binaries.** `coverage` caches `cargo-llvm-cov 0.9.1`
+      and `packages` caches `cargo-cyclonedx 0.5.10`, verifying the installed
+      version before reusing.
+- [ ] **Verify hosted CI speedup after the next push.** Compare five
+      successful runs against the 2026-12-07 baseline (median 4m 51s elapsed,
+      fuzz 288 s, coverage 64 s, package 85 s) and confirm per-target fuzz
+      execution counts remain comparable.
+
 ### Codex audit, 2026-12-03 (commit `4b8635f`)
 
 Assessed 2026-12-04; the report was then removed from `docs/audits/`. All
@@ -139,8 +279,11 @@ Guidance: [`spec/post-quantum-cryptography`](spec/post-quantum-cryptography/inde
       `X25519MLKEM768` on 2026-12-04. SSH covers `git`; `gh` and the web
       still use classical key exchange. Keep tokens short-lived, and measure
       again.
-- [ ] **Measure `registry.npmjs.org` again**, which negotiated only TLS 1.2
-      (the same again later on 2026-12-04; try another day or network).
+- [x] **Measure `registry.npmjs.org` again**, which negotiated only TLS 1.2
+      (the same again later on 2026-12-04, and again on 2026-12-07:
+      `X25519MLKEM768` with TLS 1.3 returned alert 70 `protocol version` and
+      default handshake negotiated TLS 1.2 / `ECDHE-ECDSA-CHACHA20-POLY1305`;
+      recorded in the cryptography inventory §16.3).
 - [ ] **Maintainer: assess backups, key storage, and any encrypted-mail key**
       offered under `SECURITY.md`.
 - [x] **Write down how to rotate the signing key** while older signed tags
@@ -283,7 +426,9 @@ this file, so check before starting one.
       `which-crate`, `hl7-v2-for-rust-developers` (with a typed-view example
       that was run), and a Rust-oriented `glossary`. A new `er7` FAQ entry
       covers reading and adding repetitions; custom delimiters were already
-      covered. Linked from the root README. Not yet on the site. Original:
+      covered. Linked from the root README. Added to the site at
+      `/getting-started/` on 2026-12-07 (checked by `pnpm check`, `pnpm build`,
+      and `bin/check-site-examples`). Original:
       "parse your first message in 5 minutes" tutorial;
       HL7® v2 primer for Rust developers; "which crate do I need?" decision
       tree; FAQ on repeating fields and custom delimiters; Rust-oriented
@@ -401,7 +546,17 @@ first. File references are to the audited checkout.
       core version covering the header decision and a round trip, in
       `.github/workflows/ci.yml`/`publish.yml`. Keep the archive-build job
       and independent releases.
-- [x] **Before next site deploy: site mixes three release states.** Done
+- [x] **Onboarding docs on site & CI check for site examples** (done 2026-12-07):
+      added `/getting-started/` presenting all four `docs/` onboarding pages on
+      `er7-rust.github.io`, and added `bin/check-site-examples` (wired into
+      `.github/workflows/ci.yml` `packages` job and `Makefile`) to extract and
+      run all site Rust examples against the packaged crates; verified with
+      `pnpm check` (0 errors and 0 warnings), `pnpm build` (22 routes
+      prerendered), and `bin/check-site-examples` (`site examples: ok (2
+      programs, 15 snippets)` across 8 routes). (Original partial
+      close-out from 2026-11-27: `src/lib/site.ts` `versions` map, tutorial
+      crate-dependency note, `pnpm check`/`build`; re-checked 2026-12-07.)
+      Original note: **Before next site deploy: site mixes three release states.** Done
       2026-11-27. `src/lib/site.ts` has a `versions` map (er7 0.4.0,
       er7-redact 0.6.0, serde-er7 0.5.0); the install, er7-redact and
       serde-er7 pages show them, and the redaction tutorial says `er7` must
@@ -589,8 +744,11 @@ untrusted streams.
       as deliberate; a stricter rule needs a spec decision.
 - [ ] **Values sharing a first word are all compared at each occurrence** of
       it in the known-value sweep (H-4 residual).
-- [ ] **Streaming limit is opt-in** (H-7):
-      `MessageReader::with_max_message_bytes`; the default stays unlimited.
+- [x] **Streaming limit is opt-in (docs guidance added 2026-12-07)** (H-7):
+      `MessageReader::with_max_message_bytes`; the default stays unlimited
+      until a breaking release, and `er7/docs/usage/index.md`,
+      `docs/hl7-v2-for-rust-developers/index.md`, `/getting-started/`, and
+      `/api/` now advise calling it on untrusted streams.
 - Declined: `CODEOWNERS` keeps an email address (M-18, deliberate); a
   signed-tag match in `publish.yml` (M-14; the signed commit is checked
   against GitHub and `allowed_signers`).

@@ -75,8 +75,11 @@ leaves an empty `PID-5` empty.
 `Action::Null` is no exception: a `null` rule naming a field, a
 repetition, a component, or a subcomponent that holds no text writes
 nothing and reports nothing. Writing `""` there would tell a receiver to
-delete a stored value the sender never mentioned. A node that holds text
-anywhere beneath it is collapsed as [§3.4](../03-actions/index.md) says.
+delete a stored value the sender never mentioned. A container holds text for
+`Action::Null` only when at least one leaf beneath it is neither empty nor
+an explicit null; a container holding only empty and explicit-null leaves is
+left untouched, and any container that holds text anywhere beneath it is
+collapsed as [§3.4](../03-actions/index.md) says.
 
 A leaf spelled `""` is the explicit null **only where `"` is not one of the
 message's delimiters**. Where it is (as the escape character, say), the
@@ -97,10 +100,18 @@ accepted, applied to nothing, and reported as nothing.
 Which fields are delimiters is decided by the segment name **as sent**. A
 rejecting posture or the sweep may rewrite a non-standard name, and that
 changes nothing about how the segment's fields are treated. A rewritten
-name is also never blank, and its leading run of letters and digits is
-never `MSH`, `FHS`, `BHS`, `BTS`, or `FTS`:
-where the action would produce one, the name is written as `REDACTED`. So
-the segment survives a reparse, with its fields where they were.
+name is never blank, never has the standard three-character segment ID shape
+(`[A-Z][A-Z0-9]{2}`), never names an ID used by any rule in the policy or
+present in the original message, and its leading run of letters and digits
+is never `MSH`, `FHS`, `BHS`, `BTS`, or `FTS`: where the action would
+produce one, the name uses the first unused placeholder in `REDACTED`,
+`REDACTED2`, `REDACTED3`, …, skipping rule-named IDs and untouched
+surviving segment IDs. If redacting a segment's fields leaves the entire
+rendered segment line blank (for example, a whitespace or empty segment
+name under a whitespace field separator), its name is replaced with that
+safe placeholder and recorded in the report so the segment never vanishes
+on reparse (D1). So the segment survives a reparse, with its fields where
+they were.
 
 A message whose `MSH-1` had been redacted would not parse; a message whose
 `MSH-2` had been redacted would parse into different values. Both are

@@ -86,6 +86,7 @@ export type NavLink = { href: string; label: string };
 /** Main navigation, in reading order. */
 export const navLinks: NavLink[] = [
   { href: '/', label: 'Home' },
+  { href: '/getting-started/', label: 'Getting started' },
   { href: '/install/', label: 'Install' },
   { href: '/format/', label: 'ER7 format' },
   { href: '/paths/', label: 'Paths' },

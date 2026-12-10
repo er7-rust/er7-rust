@@ -590,7 +590,10 @@ fn fill(mut file: File, permissions: Option<Permissions>, text: &str) -> std::io
 }
 
 fn write_to(mut writer: impl Write, text: &str) -> Result<(), Exit> {
-    match writer.write_all(text.as_bytes()) {
+    match writer
+        .write_all(text.as_bytes())
+        .and_then(|()| writer.flush())
+    {
         Ok(()) => Ok(()),
         // A closed pipe is how `head` says it has seen enough.
         Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
@@ -677,15 +680,24 @@ mod tests {
     use super::*;
     use er7_redact::Action;
 
-    struct FailingWriter(std::io::ErrorKind);
+    struct FailingWriter {
+        on_write: Option<std::io::ErrorKind>,
+        on_flush: Option<std::io::ErrorKind>,
+    }
 
     impl Write for FailingWriter {
-        fn write(&mut self, _buffer: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::Error::from(self.0))
+        fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
+            match self.on_write {
+                Some(kind) => Err(std::io::Error::from(kind)),
+                None => Ok(buffer.len()),
+            }
         }
 
         fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
+            match self.on_flush {
+                Some(kind) => Err(std::io::Error::from(kind)),
+                None => Ok(()),
+            }
         }
     }
 
@@ -717,14 +729,60 @@ mod tests {
 
     #[test]
     fn output_treats_closed_pipes_as_success() {
-        assert!(write_to(FailingWriter(std::io::ErrorKind::BrokenPipe), "text").is_ok());
+        assert!(
+            write_to(
+                FailingWriter {
+                    on_write: Some(std::io::ErrorKind::BrokenPipe),
+                    on_flush: None,
+                },
+                "text",
+            )
+            .is_ok()
+        );
+        assert!(
+            write_to(
+                FailingWriter {
+                    on_write: None,
+                    on_flush: Some(std::io::ErrorKind::BrokenPipe),
+                },
+                "text",
+            )
+            .is_ok()
+        );
     }
 
     #[test]
-    fn output_reports_other_write_failures() {
-        let error = write_to(FailingWriter(std::io::ErrorKind::PermissionDenied), "text")
-            .expect_err("permission errors must be reported");
+    fn output_reports_other_write_and_flush_failures() {
+        let error = write_to(
+            FailingWriter {
+                on_write: Some(std::io::ErrorKind::PermissionDenied),
+                on_flush: None,
+            },
+            "text",
+        )
+        .expect_err("permission errors must be reported");
         assert!(matches!(error, Exit::Failed(message) if message.contains("standard output")));
+
+        let error = write_to(
+            FailingWriter {
+                on_write: None,
+                on_flush: Some(std::io::ErrorKind::WriteZero),
+            },
+            "text",
+        )
+        .expect_err("flush errors must be reported");
+        assert!(matches!(error, Exit::Failed(message) if message.contains("standard output")));
+
+        assert!(
+            write_to(
+                FailingWriter {
+                    on_write: None,
+                    on_flush: None,
+                },
+                "text",
+            )
+            .is_ok()
+        );
     }
 
     #[test]
@@ -777,12 +835,6 @@ mod tests {
                    writes nothing, so the payload cannot be redacted"
                     && !message.contains("SECRET")
         ));
-    }
-
-    #[test]
-    fn helper_writer_flushes_successfully() {
-        let mut writer = FailingWriter(std::io::ErrorKind::Other);
-        writer.flush().unwrap();
     }
 
     #[test]

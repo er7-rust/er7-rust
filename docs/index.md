@@ -3,8 +3,9 @@
 # Onboarding
 
 Where to start if you are new to these crates, to HL7® v2, or to both. Each
-page is short and links onward. The crates' own `docs/` directories and
-specifications go deeper.
+page is short and links onward; the published web version is at
+<https://er7-rust.github.io/getting-started/>. The crates' own `docs/`
+directories and specifications go deeper.
 
 | Page | Read it when |
 | ---- | ------------ |

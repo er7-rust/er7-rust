@@ -19,8 +19,9 @@ use er7_redact::{Policy, Redactor};
 use std::hint::black_box;
 
 /// The HL7® v2 reference `ADT^A08` example — the same shape every sample
-/// and doc-test in this workspace already uses. Carries the identifiers a
-/// redaction policy actually targets: `PID`, `NK1`, `PV1`, `GT1`, `IN1`.
+/// and doc-test in this workspace already uses. Carries five of the seven
+/// segments the built-in redaction policy targets: `PID`, `NK1`, `PV1`,
+/// `GT1`, and `IN1` (`IN2` and `MRG` are covered too).
 fn adt_a08() -> String {
     "MSH|^~\\&|ADT1|MCM|LABADT|MCM|20260815140000||ADT^A08^ADT_A01|MSG00001|P|2.5\r\
      EVN|A08|20260815140000\r\

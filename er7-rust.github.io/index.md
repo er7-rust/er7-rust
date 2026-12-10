@@ -42,6 +42,7 @@ clean.
 | Route | What it covers |
 | ----- | -------------- |
 | `/` | What ER7 is, the problem it poses, and what the crate does about it |
+| `/getting-started/` | Onboarding: 5-minute guide, crate selector, HL7 v2 for Rust developers, and glossary |
 | `/install/` | Installing all three crates and both binaries, building from source, verifying the install |
 | `/format/` | The ER7 format itself: hierarchy, delimiters, the explicit null, batch files |
 | `/paths/` | HL7 path notation — `PID-5.1`, `OBX[2]-5`, `PID-13[2].1` |

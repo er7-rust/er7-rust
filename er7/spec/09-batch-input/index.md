@@ -47,12 +47,16 @@ leading run of letters and digits
 the field separators the input has declared. Both readers use these rules:
 
 - A trailer (`BTS`, `FTS`) ends there: nothing but blanks follows, or the
-  next character is the separator of the latest header, or of the `BHS` or
-  `FHS` that the trailer closes. Before any header, the run alone decides.
+  next character is the active separator or the separator of the open `BHS`
+  or `FHS` that the trailer closes. Before any header, the run alone decides.
+  Consuming an envelope retires any state it closes: `BTS` retires the open
+  message and `BHS`, `FTS` retires the open message, any nested `BHS`, and
+  `FHS`, `BHS` retires the open message, and `FHS` retires the open message
+  and `BHS`.
 - A header (`MSH`, `FHS`, `BHS`) may declare a separator of its own. When
-  its next character differs from the latest separator, it is a local
+  its next character differs from the active separator, it is a local
   segment instead if a letter or digit follows that character, which
-  encoding characters never are; or if the line also holds the latest
+  encoding characters never are; or if the line also holds the active
   separator and does not declare a usable set with at least one encoding
   character. Any other line counts as a header, including one with unusable
   delimiters, so that `parse` reports it.

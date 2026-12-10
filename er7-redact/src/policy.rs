@@ -328,6 +328,11 @@ impl fmt::Display for Unrecognised {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Unrecognised::Pass => write!(f, "pass"),
+            // `Apply(Keep)` set via the public field fails closed at runtime
+            // (`Error::NoReplacement`), whereas `unrecognised keep` in a file
+            // normalises to `Pass`. Write `<unwritable>` so saving never
+            // weakens it on reload (spec §6.5).
+            Unrecognised::Apply(Action::Keep) => write!(f, "{UNWRITABLE}"),
             Unrecognised::Apply(action) => write!(f, "{}", file_action(action)),
             Unrecognised::Refuse => write!(f, "refuse"),
         }

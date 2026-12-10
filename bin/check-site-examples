@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""Compile and run every Rust code example on the website against packaged crates.
+
+Checks that:
+1. `er7-rust.github.io/src/lib/site.ts` versions match the workspace Cargo.toml versions.
+2. Every Rust code example across the site's routes compiles and runs cleanly
+   against the packaged archives in `target/package/*.crate`.
+"""
+
+from __future__ import annotations
+
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import tarfile
+import tomllib
+
+WORKSPACE = pathlib.Path(__file__).resolve().parent.parent
+SITE_DIR = WORKSPACE / "er7-rust.github.io"
+ROUTES_DIR = SITE_DIR / "src/routes"
+
+EXPECTED_ROUTES_WITH_RUST = {
+    "/",
+    "/getting-started/",
+    "/install/",
+    "/paths/",
+    "/escapes/",
+    "/er7-redact/",
+    "/serde-er7/",
+    "/ecosystem/",
+}
+
+
+def read_cargo_version(crate: str) -> str:
+    data = tomllib.loads((WORKSPACE / crate / "Cargo.toml").read_text(encoding="utf-8"))
+    return data["package"]["version"]
+
+
+def check_site_versions() -> dict[str, str]:
+    site_ts = (SITE_DIR / "src/lib/site.ts").read_text(encoding="utf-8")
+    block = re.search(r"export const versions\s*=\s*\{(?P<body>.*?)\}\s*as const;", site_ts, re.S)
+    if not block:
+        raise SystemExit("could not locate versions map in er7-rust.github.io/src/lib/site.ts")
+    found: dict[str, str] = {}
+    for m in re.finditer(r"['\"]?([a-z0-9-]+)['\"]?\s*:\s*['\"]([^'\"]+)['\"]", block.group("body")):
+        found[m.group(1)] = m.group(2)
+
+    expected = {crate: read_cargo_version(crate) for crate in ("er7", "er7-redact", "serde-er7")}
+    if found != expected:
+        raise SystemExit(
+            f"site.ts versions {found} disagree with Cargo.toml versions {expected}"
+        )
+    return expected
+
+
+def decode_js_template(raw: str) -> str:
+    out: list[str] = []
+    i = 0
+    while i < len(raw):
+        ch = raw[i]
+        if ch == "\\" and i + 1 < len(raw):
+            nxt = raw[i + 1]
+            if nxt == "\\":
+                out.append("\\")
+                i += 2
+                continue
+            if nxt == "`":
+                out.append("`")
+                i += 2
+                continue
+            if nxt == "$":
+                out.append("$")
+                i += 2
+                continue
+            if nxt == "r":
+                out.append("\r")
+                i += 2
+                continue
+            if nxt == "n":
+                out.append("\n")
+                i += 2
+                continue
+            if nxt == "t":
+                out.append("\t")
+                i += 2
+                continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def parse_script_consts(svelte_text: str) -> dict[str, str]:
+    consts: dict[str, str] = {}
+    script = re.search(r"<script[^>]*>(.*?)</script>", svelte_text, re.S)
+    if not script:
+        return consts
+    body = script.group(1)
+    # Match `const name = `...`;` template literals in <script>.
+    i = 0
+    while True:
+        m = re.search(r"\bconst\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*`", body[i:])
+        if not m:
+            break
+        name = m.group(1)
+        pos = i + m.end()
+        buf: list[str] = []
+        while pos < len(body):
+            if body[pos] == "\\" and pos + 1 < len(body):
+                buf.append(body[pos : pos + 2])
+                pos += 2
+                continue
+            if body[pos] == "`":
+                break
+            buf.append(body[pos])
+            pos += 1
+        consts[name] = decode_js_template("".join(buf))
+        i = pos + 1
+    return consts
+
+
+def extract_code_blocks(svelte_text: str) -> list[str]:
+    consts = parse_script_consts(svelte_text)
+    blocks: list[str] = []
+    for m in re.finditer(r"<pre><code>(.*?)</code></pre>", svelte_text, re.S):
+        inner = m.group(1).strip()
+        if inner.startswith("{`") and inner.endswith("`}"):
+            blocks.append(decode_js_template(inner[2:-2]))
+        elif inner.startswith("{") and inner.endswith("}"):
+            ident = inner[1:-1].strip()
+            if ident in consts:
+                blocks.append(consts[ident])
+        else:
+            blocks.append(inner)
+    return blocks
+
+
+def is_rust_snippet(code: str) -> bool:
+    stripped = code.strip()
+    if not stripped:
+        return False
+    # Ignore pure wire samples, CLI commands, JSON/XML, grammar, or ASCII art.
+    rust_markers = (
+        "assert_eq!(",
+        "use er7",
+        "use er7_redact",
+        "use serde_er7",
+        "let ",
+        "fn main(",
+        "er7::parse(",
+        "serde_json::",
+    )
+    return any(marker in stripped for marker in rust_markers)
+
+
+def is_complete_program(code: str) -> bool:
+    return "fn main(" in code
+
+
+def route_for(page_path: pathlib.Path) -> str:
+    rel = page_path.parent.relative_to(ROUTES_DIR)
+    if str(rel) == ".":
+        return "/"
+    return f"/{rel.as_posix()}/"
+
+
+def indent_block(code: str, spaces: int = 8) -> str:
+    pad = " " * spaces
+    return "\n".join(f"{pad}{line}" if line else "" for line in code.splitlines())
+
+
+def main() -> None:
+    os.chdir(WORKSPACE)
+    versions = check_site_versions()
+
+    stage = WORKSPACE / "target/site-examples"
+    if stage.exists():
+        shutil.rmtree(stage)
+    packages_dir = stage / "packages"
+    (stage / "src").mkdir(parents=True, exist_ok=True)
+    packages_dir.mkdir(parents=True, exist_ok=True)
+
+    for crate, ver in versions.items():
+        archive = WORKSPACE / f"target/package/{crate}-{ver}.crate"
+        if not archive.is_file():
+            raise SystemExit(
+                f"missing {archive}: run cargo package -p er7 -p er7-redact -p serde-er7 first"
+            )
+        with tarfile.open(archive, "r:gz") as tf:
+            tf.extractall(packages_dir, filter="data")
+
+    fixture_text = None
+    snippets: list[tuple[str, str]] = []
+    routes_seen: set[str] = set()
+
+    for page_path in sorted(ROUTES_DIR.rglob("+page.svelte")):
+        route = route_for(page_path)
+        svelte_text = page_path.read_text(encoding="utf-8")
+        consts = parse_script_consts(svelte_text)
+        if route == "/getting-started/" and "fixtureMessage" in consts:
+            fixture_text = consts["fixtureMessage"]
+
+        rust_blocks = [b for b in extract_code_blocks(svelte_text) if is_rust_snippet(b)]
+        if rust_blocks:
+            routes_seen.add(route)
+            if route == "/serde-er7/" and len(rust_blocks) >= 3:
+                snippets.append((route, "\n\n".join(rust_blocks[:3])))
+                for block in rust_blocks[3:]:
+                    snippets.append((route, block))
+            else:
+                for block in rust_blocks:
+                    snippets.append((route, block))
+
+    missing_routes = EXPECTED_ROUTES_WITH_RUST - routes_seen
+    if missing_routes:
+        raise SystemExit(f"expected Rust examples on routes {sorted(missing_routes)}, found none")
+    if fixture_text is None:
+        raise SystemExit("could not extract fixtureMessage from /getting-started/+page.svelte")
+
+    (stage / "message.er7").write_text(fixture_text + "\n", encoding="utf-8")
+
+    cargo_toml = f"""[package]
+name = "site-examples"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+er7 = "={versions['er7']}"
+er7-redact = {{ path = "packages/er7-redact-{versions['er7-redact']}" }}
+serde-er7 = {{ path = "packages/serde-er7-{versions['serde-er7']}" }}
+serde_json = "1"
+
+[patch.crates-io]
+er7 = {{ path = "packages/er7-{versions['er7']}" }}
+"""
+    (stage / "Cargo.toml").write_text(cargo_toml, encoding="utf-8")
+
+    # Assemble a runner that executes every snippet, including the standalone
+    # `fn main` programs from /getting-started/.
+    modules: list[str] = []
+    calls: list[str] = []
+    prog_index = 0
+    frag_index = 0
+
+    for route, code in snippets:
+        if is_complete_program(code):
+            prog_index += 1
+            mod_name = f"program_{prog_index}"
+            modules.append(f"mod {mod_name} {{\n{code}\n    pub fn run() -> Result<(), Box<dyn std::error::Error>> {{ main() }}\n}}")
+            calls.append(f"    {mod_name}::run()?; // from {route}")
+            continue
+
+        frag_index += 1
+        if route == "/paths/" and "OBX[2]-5" in code and "OBX-5" in code:
+            sample_text = (
+                '"MSH|^~\\\\&|LAB|ACME\\r'
+                'PID|1||444333222||EVERYWOMAN^EVE||||||||555-1111~555-2222\\r'
+                'OBX|1|NM|2093-3^Cholesterol^LN||187\\r'
+                'OBX|2|NM|2571-8^Triglycerides^LN||102\\r'
+                'OBX|3|ST|X^Note^L||"'
+            )
+        elif route == "/ecosystem/":
+            sample_text = '"MSH|^~\\\\&|LAB\\rPID|1||241900||TEST^FOUAZ"'
+        else:
+            sample_text = (
+                '"MSH|^~\\\\&|LAB|ACME|EHR|CLINIC|20260815081500||ORU^R01^ORU_R01|MSG00042|P|2.5\\r'
+                'PID|1||444333222^^^ACME&1.2.840.114398.1.100&ISO^MR||EVERYWOMAN^EVE^E||19620320|F|555-1111||12 ELM ST||555-1111~555-2222\\r'
+                'OBX|1|NM|2093-3^Cholesterol^LN||187\\r'
+                'OBX|2|NM|2571-8^Triglycerides^LN||102\\r'
+                'OBX|3|ST|X^Note^L"'
+            )
+
+        prelude_lines = [
+            "use er7_redact::{Action, Policy};",
+            f"let text = {sample_text};",
+            "let separators = er7::Separators::default();",
+            "let message = er7::parse(text)?;",
+            "let messages = [er7::parse(\"MSH|^~\\\\&|LAB\\rPID|1||9||SMITH^JOHN\")?, er7::parse(\"MSH|^~\\\\&|LAB\\rPID|1||9||JONES^EVE\")?];",
+            'let json = r#"{"separators":{"field":"|","component":"^","repetition":"~","escape":"\\\\","subcomponent":"&","truncation":null},"segments":[{"name":"MSH","fields":[[[["|"]]],[[["^~\\\\&"]]],[[["LAB"]]],[[["ACME"]]]]},{"name":"PID","fields":[[[["1"]]],[],[[["444333222"],[""],[""],["ACME"],["MR"]]],[],[[["SMITH"],["EVE"],["E"]]]]}]}"#;',
+        ]
+
+        fn_name = f"snippet_{frag_index}"
+        body = "\n".join(
+            [
+                f"fn {fn_name}() -> Result<(), Box<dyn std::error::Error>> {{",
+                *[f"    {line}" for line in prelude_lines],
+                "    {",
+                indent_block(code, 8),
+                "    }",
+                "    Ok(())",
+                "}",
+            ]
+        )
+        modules.append(body)
+        calls.append(f"    {fn_name}()?; // from {route}")
+
+    main_rs = "\n\n".join(
+        [
+            "#![allow(unused_variables, unused_imports, dead_code)]",
+            *modules,
+            "fn main() -> Result<(), Box<dyn std::error::Error>> {",
+            *calls,
+            f'    println!("site examples: ok ({prog_index} programs, {frag_index} snippets)");',
+            "    Ok(())",
+            "}",
+        ]
+    )
+    (stage / "src/main.rs").write_text(main_rs + "\n", encoding="utf-8")
+
+    subprocess.run(
+        ["cargo", "run", "--quiet", "--manifest-path", str(stage / "Cargo.toml")],
+        cwd=stage,
+        check=True,
+    )
+
+
+if __name__ == "__main__":
+    main()

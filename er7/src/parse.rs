@@ -201,43 +201,72 @@ fn is_local(line: &str, latest: char) -> bool {
 /// ends. Both batch readers classify lines through this.
 #[derive(Default)]
 struct Boundaries {
-    /// From the latest header of any kind.
-    latest: Option<char>,
-    /// From the latest `FHS`, which its `FTS` is written with.
+    /// From the currently open `FHS`, which its `FTS` is written with.
     file: Option<char>,
-    /// From the latest `BHS`, which its `BTS` is written with.
+    /// From the currently open `BHS`, which its `BTS` is written with.
     batch: Option<char>,
+    /// From the currently open `MSH`.
+    message: Option<char>,
 }
 
 impl Boundaries {
+    fn active(&self) -> Option<char> {
+        self.message.or(self.batch).or(self.file)
+    }
+
     fn classify(&mut self, line: &str) -> Line {
         let name = segment_name(line);
         let mut after = line[name.len()..].chars();
         let separator = after.next();
+        let active = self.active();
         match name {
             "MSH" | "FHS" | "BHS" => {
-                if self
-                    .latest
-                    .is_some_and(|latest| separator != Some(latest) && is_local(line, latest))
+                if active
+                    .is_some_and(|current| separator != Some(current) && is_local(line, current))
                 {
                     return Line::Body;
                 }
-                self.latest = separator.or(self.latest);
                 match name {
-                    "FHS" => self.file = separator,
-                    "BHS" => self.batch = separator,
-                    _ => return Line::Message,
+                    "FHS" => {
+                        self.file = separator;
+                        self.batch = None;
+                        self.message = None;
+                        Line::Envelope
+                    }
+                    "BHS" => {
+                        self.batch = separator;
+                        self.message = None;
+                        Line::Envelope
+                    }
+                    _ => {
+                        self.message = separator.or(self.message);
+                        Line::Message
+                    }
                 }
-                Line::Envelope
             }
-            "BTS" | "FTS" => {
-                let opened = if name == "FTS" { self.file } else { self.batch };
+            "BTS" => {
                 // A bare trailer, or no header yet to say what separates.
                 if line[name.len()..].trim().is_empty()
-                    || self.latest.is_none()
-                    || separator == self.latest
-                    || separator == opened
+                    || active.is_none()
+                    || separator == active
+                    || separator == self.batch
                 {
+                    self.batch = None;
+                    self.message = None;
+                    Line::Envelope
+                } else {
+                    Line::Body
+                }
+            }
+            "FTS" => {
+                if line[name.len()..].trim().is_empty()
+                    || active.is_none()
+                    || separator == active
+                    || separator == self.file
+                {
+                    self.file = None;
+                    self.batch = None;
+                    self.message = None;
                     Line::Envelope
                 } else {
                     Line::Body

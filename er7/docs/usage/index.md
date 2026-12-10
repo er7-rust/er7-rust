@@ -303,7 +303,10 @@ cutting a batch costs nothing beyond a `Vec` of spans; `read_messages`
 copies each message into an owned `String`, because nothing in a
 `BufRead`'s internal buffer survives past the next read. Pick
 `split_messages` when the whole file is already in memory, and
-`read_messages` when it should not be.
+`read_messages` when it should not be. For untrusted streams, call
+`.with_max_message_bytes(limit)` on the returned `MessageReader` so a
+missing newline or oversized message cannot grow memory without bound; the
+default is unlimited.
 
 ## 10. Unusual delimiters
 
