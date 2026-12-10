@@ -95,6 +95,19 @@ to `8fccf151`) were applied by hand and closed; the site moved to
 `@sveltejs/kit` 3.5.2 and `vite` 8.4.2; private vulnerability reporting
 was switched on for `er7-rust.github.io` (it was already on here).
 
+- [ ] **Blocker, 2026-12-10: `cargo deny` fails on RUSTSEC-2026-0649 and
+      RUSTSEC-2026-0650** (`serde_json` 1.0.156; fixed in 1.0.157), and
+      `serde`/`serde_core`/`serde_derive` 1.0.229 are yanked (1.0.230 is
+      out). `serde_json` comes in only as a dev or bench dependency
+      (`criterion`, `tinytemplate`, `serde-er7` tests); `serde` is a
+      runtime dependency of `serde-er7`. The fixed versions are younger than
+      `registry.global-min-publish-age = "2 days"`, so `cargo update`
+      holds them back. Once they are 2 days old (or the maintainer approves
+      a one-off override), run `cargo update -p serde_json -p serde`, the
+      four checks, `cargo deny check`, and push. The patch releases (`er7`
+      0.5.2, `er7-redact` 0.7.2; `serde-er7` has no unreleased change) and
+      `make publish` for the site wait on this, because `publish.yml`
+      requires a passing `ci.yml` run on the release commit.
 - [ ] **TypeScript 7 for the site.** `pnpm outdated` reports `typescript`
       7.0.2 against the pinned `^6.0.3`. A major bump: confirm
       `svelte-check` supports it, then run `pnpm check` and `pnpm build`.
@@ -167,7 +180,10 @@ run blocks:
 - [x] **Cached pinned tool binaries.** `coverage` caches `cargo-llvm-cov 0.9.1`
       and `packages` caches `cargo-cyclonedx 0.5.10`, verifying the installed
       version before reusing.
-- [ ] **Verify hosted CI speedup after the next push.** Compare five
+- [ ] **Verify hosted CI speedup after the next push.** First run after
+      the push (run 48519671635, 2026-12-10): 2m20s elapsed, fuzz 136 s,
+      coverage 70 s, package 89 s (cargo deny failed on new advisories,
+      not on the speedup work). Compare five
       successful runs against the 2026-12-07 baseline (median 4m 51s elapsed,
       fuzz 288 s, coverage 64 s, package 85 s) and confirm per-target fuzz
       execution counts remain comparable.
