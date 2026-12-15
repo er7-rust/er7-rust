@@ -50,6 +50,19 @@ Henderson. https://er7-rust.github.io`;
 </section>
 
 <section class="section">
+  <h2 class="section-heading-eyebrow">2026-12-15 · er7 0.5.2 · er7-redact 0.7.2</h2>
+  <h2 class="section-heading">Batch boundaries and redaction fixes</h2>
+  <div class="prose">
+    <p>
+      The batch reader keeps local segments that could be mistaken for trailers after a batch
+      closed. The redactor preserves segment numbering when it replaces a label and leaves
+      groups of empty and explicit-null values intact. Both commands now report failures
+      when flushing buffered output.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading-eyebrow">2026-12-05 · er7 0.5.1 · er7-redact 0.7.1 · serde-er7 0.6.1</h2>
   <h2 class="section-heading">Fixes from a second audit</h2>
   <div class="prose">

@@ -20,6 +20,14 @@ readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 | Rust | Current stable minus two releases; today 1.98 |
 | License | MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0 |
 
+## 2026-12-15 — Batch boundaries and redaction fixes
+
+`er7` 0.5.2 keeps a local segment that could be mistaken for a trailer
+after a batch closed. `er7-redact` 0.7.2 preserves segment numbering when
+it replaces a label and leaves groups of empty and explicit-null values
+intact. Both commands now report failures when flushing buffered output.
+See the [changelog](CHANGELOG.md) for the full list.
+
 ## 2026-12-05 — Fixes from a second audit
 
 Three patch releases: `er7` 0.5.1, `serde-er7` 0.6.1, `er7-redact` 0.7.1.

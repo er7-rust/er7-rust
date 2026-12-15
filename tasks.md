@@ -36,10 +36,8 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
 
 The December 7 audit fixes, site onboarding, and CI changes landed in
 `08d21f5`. The checkout was clean at `8abbb05` before this follow-up.
-Crate versions remain at `er7` 0.5.1, `serde-er7` 0.6.1, and `er7-redact`
-0.7.1. The last three hosted runs reviewed (48519671635, 48520399123,
-and Dependabot run 49345135857) failed. The last run failed only
-`cargo deny`.
+The three hosted runs before this follow-up (48519671635, 48520399123,
+and Dependabot run 49345135857) failed. The last failed only `cargo deny`.
 
 - [x] **Resolve the December 10 dependency blocker locally.**
       `cargo update -p serde_json -p serde` respected the two-day minimum
@@ -59,10 +57,12 @@ and Dependabot run 49345135857) failed. The last run failed only
       resolution alone can no longer select the local archive. The
       packaged consumer passed for local 0.5.1 and registry 0.5.1
       (`er7-redact`) and 0.5.0 (`serde-er7`).
-- [ ] **Verify hosted CI on the follow-up commit.** The proposed patch
-      releases (`er7` 0.5.2 and `er7-redact` 0.7.2) and site publication
-      remain pending. `publish.yml` requires passing CI on the release
-      commit. The five-run timing comparison below is still open.
+- [x] **Verify hosted CI on the follow-up commit.** All ten jobs passed
+      on `e5ce3bc` in [run 49429921176](https://github.com/er7-rust/er7-rust/actions/runs/49429921176).
+- [ ] **Publish the approved patches and site.** Release `er7` 0.5.2 first.
+      The `er7-redact` 0.7.2 CLI depends on that version's batch fix.
+      Leave `serde-er7` at 0.6.1. Record the protected workflow runs
+      and Pages deployment after verifying them.
 - [ ] **TypeScript 7 for the site.** On December 15, `pnpm view` returned
       7.0.2 as latest. Installed `svelte-check` 4.7.9 accepts TypeScript
       5 or 6. The latest checker (4.8.0) and installed SvelteKit 3.5.2
@@ -163,7 +163,9 @@ run blocks:
 - [ ] **Verify hosted CI speedup after the next push.** First run after
       the push (run 48519671635, 2026-12-10): 2m20s elapsed, fuzz 136 s,
       coverage 70 s, package 89 s (cargo deny failed on new advisories,
-      not on the speedup work). Compare five
+      not on the speedup work). First successful run 49429921176 on
+      2026-12-15 took 143 s elapsed, fuzz 140 s, coverage 29 s, and
+      packages 111 s. Compare five
       successful runs against the 2026-12-07 baseline (median 4m 51s elapsed,
       fuzz 288 s, coverage 64 s, package 85 s) and confirm per-target fuzz
       execution counts remain comparable.

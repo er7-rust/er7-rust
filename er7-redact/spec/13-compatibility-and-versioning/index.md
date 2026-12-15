@@ -57,11 +57,11 @@ the release notes.
 
 ## 13.4 Dependency on `er7`
 
-`Cargo.toml` depends on `er7` by path (`{ path = "../er7", version = "0.5.1" }`)
-so the workspace picks up local changes to `er7` immediately; the
-`version` requirement is `"0"` while `er7` is pre-1.0, moving to `"1"` when
-it releases, and is what governs compatibility once this crate is
-published on its own. Types from `er7` — `Message`, `Path`, `Error` —
+`Cargo.toml` depends on `er7` by path (`{ path = "../er7", version = "0.5.2" }`)
+so the workspace picks up local changes to `er7` immediately. The published
+crate requires at least 0.5.2 within the 0.5 series because its CLI uses
+`split_messages` and needs the fix for closed batch delimiters.
+Types from `er7` — `Message`, `Path`, `Error` —
 appear in this crate's public API, so an `er7` major version is a major
 version here too.
 

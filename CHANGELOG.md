@@ -15,7 +15,11 @@ raised minimum supported Rust version, which is always a breaking change
 and never lands in a patch
 ([`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md)).
 
-## Unreleased
+## 2026-12-15 — `er7` 0.5.2 and `er7-redact` 0.7.2
+
+The built-in policy still names 77 positions. The pseudonym function is
+unchanged. The `er7-redact` command uses the batch reader fix in `er7`
+0.5.2, now its minimum dependency.
 
 ### Fixed
 
@@ -25,7 +29,7 @@ and never lands in a patch
 - `er7-redact`: `Policy::Display` now writes `unrecognised  <unwritable>` when
   `Policy::unrecognised` is `Unrecognised::Apply(Action::Keep)`, matching its
   fail-closed `Error::NoReplacement` runtime behavior.
-- `er7-redact`: rewriting a non-standard segment name never collides with an
+- `er7-redact`: rewriting a non-standard segment name never collides with a
   surviving segment ID, a standard three-character segment ID, or a segment ID
   named by a rule. Placeholder selection accounts for labels kept by custom
   actions, known-value matches, and explicit nulls. A segment whose rendered
