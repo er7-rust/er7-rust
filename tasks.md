@@ -59,10 +59,18 @@ and Dependabot run 49345135857) failed. The last failed only `cargo deny`.
       (`er7-redact`) and 0.5.0 (`serde-er7`).
 - [x] **Verify hosted CI on the follow-up commit.** All ten jobs passed
       on `e5ce3bc` in [run 49429921176](https://github.com/er7-rust/er7-rust/actions/runs/49429921176).
-- [ ] **Publish the approved patches and site.** Release `er7` 0.5.2 first.
-      The `er7-redact` 0.7.2 CLI depends on that version's batch fix.
-      Leave `serde-er7` at 0.6.1. Record the protected workflow runs
-      and Pages deployment after verifying them.
+- [x] **Publish the approved patches and site.** Both signed tags point
+      to `895830b`, which passed [CI](https://github.com/er7-rust/er7-rust/actions/runs/49430714027).
+      The protected workflows published
+      [`er7` 0.5.2](https://github.com/er7-rust/er7-rust/actions/runs/49431233356)
+      first, then [`er7-redact` 0.7.2](https://github.com/er7-rust/er7-rust/actions/runs/49432214381).
+      The maintainer approved both releases and directed the agent to
+      submit the second deployment approval. `serde-er7` remains at 0.6.1.
+      Verified both registry checksums, archived source files, commit IDs,
+      CycloneDX inventories, and versioned docs.rs pages. The
+      [Pages deployment](https://github.com/er7-rust/er7-rust.github.io/actions/runs/49435936858)
+      published subtree `1cf19bb`. The live news and redaction pages show
+      both versions.
 - [ ] **TypeScript 7 for the site.** On December 15, `pnpm view` returned
       7.0.2 as latest. Installed `svelte-check` 4.7.9 accepts TypeScript
       5 or 6. The latest checker (4.8.0) and installed SvelteKit 3.5.2
@@ -165,7 +173,8 @@ run blocks:
       coverage 70 s, package 89 s (cargo deny failed on new advisories,
       not on the speedup work). First successful run 49429921176 on
       2026-12-15 took 143 s elapsed, fuzz 140 s, coverage 29 s, and
-      packages 111 s. Compare five
+      packages 111 s. Release run 49430714027 took 158 s elapsed,
+      fuzz 153 s, coverage 22 s, and packages 85 s. Compare five
       successful runs against the 2026-12-07 baseline (median 4m 51s elapsed,
       fuzz 288 s, coverage 64 s, package 85 s) and confirm per-target fuzz
       execution counts remain comparable.
