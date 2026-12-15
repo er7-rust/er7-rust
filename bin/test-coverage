@@ -18,6 +18,11 @@ else
     trap 'rm -f "$tmp_report"' EXIT HUP INT TERM
     report=$tmp_report
     cd "$root"
+    if [ -x "${HOME:-}/.cargo/bin/cargo" ]; then
+        PATH="$HOME/.cargo/bin:$PATH"
+        export PATH
+    fi
+    unset RUSTC_WRAPPER CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER
     cargo llvm-cov \
         --locked \
         --workspace \

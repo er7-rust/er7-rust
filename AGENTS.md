@@ -97,7 +97,7 @@ the crate it measures. Full figures for both are
 [`BENCHMARKS.md`](BENCHMARKS.md).
 
 ```sh
-cd er7 && cargo +nightly fuzz list                # seven targets; see er7/spec §13.6
+cd er7 && cargo +nightly fuzz list                # eight targets; see er7/spec §13.6
 cd er7 && cargo +nightly fuzz run parse_roundtrip -- -max_total_time=60
 ```
 

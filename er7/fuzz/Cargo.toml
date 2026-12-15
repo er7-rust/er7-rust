@@ -70,6 +70,13 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "batch_readers"
+path = "fuzz_targets/batch_readers.rs"
+test = false
+doc = false
+bench = false
+
 [profile.dev]
 debug = "line-tables-only"
 split-debuginfo = "unpacked"

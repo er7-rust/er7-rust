@@ -79,7 +79,7 @@
       <span class="stat-label">numbered behavioural rules</span>
     </div>
     <div class="stat">
-      <span class="stat-value">134</span>
+      <span class="stat-value">191</span>
       <span class="stat-label">unit, integration, and doc tests</span>
     </div>
     <div class="stat">

@@ -43,6 +43,7 @@ Options:
   -m, --message <N>        Use only the Nth message of the input
   -r, --raw                Show text as sent, without decoding escapes
   -t, --terminator <KIND>  Segment terminator to write: cr (default), lf, crlf
+      --max-bytes <BYTES>  Refuse input larger than BYTES bytes
   -o, --output <FILE>      Write to FILE instead of standard output
   -h, --help               Print help
   -V, --version            Print version
@@ -87,8 +88,18 @@ struct Cli {
     raw: bool,
     which: Option<usize>,
     terminator: Terminator,
+    max_bytes: Option<u64>,
     input: Option<OsString>,
     output: Option<OsString>,
+}
+
+fn parse_max_bytes(text: &str) -> Result<u64, Exit> {
+    match text.parse::<u64>() {
+        Ok(n) if n >= 1 => Ok(n),
+        _ => fail(format!(
+            "--max-bytes wants a positive byte count, not {text:?}"
+        )),
+    }
 }
 
 fn set_input(input: &mut Option<OsString>, path: OsString) -> Result<(), Exit> {
@@ -117,6 +128,7 @@ fn parse_args() -> Result<Parsed, Exit> {
     let mut raw = false;
     let mut which: Option<usize> = None;
     let mut terminator = Terminator::Cr;
+    let mut max_bytes: Option<u64> = None;
     let mut input: Option<OsString> = None;
     let mut output: Option<OsString> = None;
 
@@ -163,6 +175,12 @@ fn parse_args() -> Result<Parsed, Exit> {
                     _ => return fail(format!("--terminator wants cr, lf, or crlf, not {text:?}")),
                 }
             }
+            "--max-bytes" => {
+                max_bytes = Some(parse_max_bytes(&utf8(
+                    "--max-bytes",
+                    value("--max-bytes")?,
+                )?)?);
+            }
             // Guarded like any other input argument: without the check, a
             // second input given as "-" would silently replace the first
             // and read standard input instead of the named file.
@@ -197,6 +215,7 @@ fn parse_args() -> Result<Parsed, Exit> {
         raw,
         which,
         terminator,
+        max_bytes,
         input,
         output,
     }))
@@ -208,7 +227,7 @@ fn run() -> Result<(), Exit> {
         Parsed::Run(cli) => cli,
     };
 
-    let text = read_input(cli.input.as_deref())?;
+    let text = read_input(cli.input.as_deref(), cli.max_bytes)?;
     let sources = er7::split_messages(&text);
     if sources.is_empty() {
         return fail("input contains no HL7 segments");
@@ -245,16 +264,30 @@ fn run() -> Result<(), Exit> {
     write_output(cli.output.as_deref(), &rendered)
 }
 
-fn read_input(path: Option<&OsStr>) -> Result<String, Exit> {
-    match path.filter(|&path| path != "-") {
-        None => {
-            let mut buffer = String::new();
-            match std::io::stdin().read_to_string(&mut buffer) {
-                Ok(_) => Ok(buffer),
-                Err(e) => fail(format!("reading standard input: {e}")),
-            }
+fn read_bounded(mut reader: impl Read, max_bytes: Option<u64>) -> std::io::Result<String> {
+    let mut bytes = Vec::new();
+    if let Some(limit) = max_bytes {
+        reader.by_ref().take(limit).read_to_end(&mut bytes)?;
+        let mut extra = [0_u8; 1];
+        if reader.read(&mut extra)? != 0 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("input exceeds --max-bytes {limit}"),
+            ));
         }
-        Some(path) => match std::fs::read_to_string(path) {
+    } else {
+        reader.read_to_end(&mut bytes)?;
+    }
+    String::from_utf8(bytes).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+}
+
+fn read_input(path: Option<&OsStr>, max_bytes: Option<u64>) -> Result<String, Exit> {
+    match path.filter(|&path| path != "-") {
+        None => match read_bounded(std::io::stdin().lock(), max_bytes) {
+            Ok(text) => Ok(text),
+            Err(e) => fail(format!("reading standard input: {e}")),
+        },
+        Some(path) => match File::open(path).and_then(|file| read_bounded(file, max_bytes)) {
             Ok(text) => Ok(text),
             Err(e) => fail(format!("reading {}: {e}", Path::new(path).display())),
         },
@@ -319,16 +352,18 @@ fn create_temporary(directory: &Path) -> std::io::Result<(PathBuf, File)> {
     loop {
         let name = format!(".er7-{}-{attempt}.tmp", std::process::id());
         let candidate = directory.join(name);
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&candidate)
-        {
-            Ok(file) => return Ok((candidate, file)),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && attempt < u8::MAX => {
-                attempt = attempt.saturating_add(1);
+        match (
+            OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&candidate),
+            attempt.checked_add(1),
+        ) {
+            (Ok(file), _) => return Ok((candidate, file)),
+            (Err(e), Some(next)) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                attempt = next;
             }
-            Err(e) => return Err(e),
+            (Err(e), _) => return Err(e),
         }
     }
 }
@@ -710,5 +745,26 @@ mod tests {
         assert!(!heading.contains('\x1b'), "{heading:?}");
         assert!(heading.contains("\\nPID-5.1 FAKE\\u{1b}[2K"), "{heading:?}");
         assert_eq!(for_display("a\rb\nc\td\x1b"), "a\\rb\\nc\\td\\u{1b}");
+    }
+
+    #[test]
+    fn read_bounded_enforces_limits_and_reports_io_errors() {
+        struct FailingReader;
+        impl Read for FailingReader {
+            fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+                Err(std::io::Error::other("read failed"))
+            }
+        }
+
+        assert_eq!(
+            read_bounded(std::io::Cursor::new(b"MSH|"), Some(4)).unwrap(),
+            "MSH|"
+        );
+        let err = read_bounded(std::io::Cursor::new(b"MSH||"), Some(4)).unwrap_err();
+        assert!(err.to_string().contains("input exceeds --max-bytes 4"));
+        assert!(read_bounded(FailingReader, None).is_err());
+        assert!(read_bounded(FailingReader, Some(4)).is_err());
+        assert!(read_bounded(b"MSH|".chain(FailingReader), Some(4)).is_err());
+        assert!(read_bounded(std::io::Cursor::new(b"\xff"), None).is_err());
     }
 }

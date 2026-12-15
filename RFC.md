@@ -201,8 +201,10 @@ or do you have a workload where it matters — and if so, what shape is it?
 Batch files in the hundreds of megabytes are the case we know about and
 have not solved.
 
-**What an answer changes:** a streaming reader for large batch files is on
-the roadmap and unscheduled. Real demand would schedule it. Spec:
+**What an answer changes:** a streaming reader for large batch files
+(`er7::read_messages` / `MessageReader`) shipped alongside `er7-redact-bench`
+for benchmarking redaction throughput (`BENCHMARKS.md`). Real workload reports
+now shape optimization priorities rather than basic availability. Spec:
 [`er7` §16.1](er7/spec/16-roadmap/index.md), and
 [`BENCHMARKS.md`](BENCHMARKS.md).
 
@@ -247,17 +249,17 @@ make it.
 
 **What we want to know:** if you have taken a data set through a Safe
 Harbor or expert-determination review, what did the reviewer actually
-ask for? Is a per-identifier coverage table the right shape, or did you
-need something else — a per-message inventory of positions that carry
-text and are named by no rule (the "redaction check" on the roadmap), a
-dates story (`PV1-44/45`, `EVN`, date shifting), or a `Clear`-by-default
-variant of the identifier policy for data leaving a trust boundary?
+ask for? Is a per-identifier coverage table the right shape? A per-message
+inventory of populated positions named by no rule (`Redactor::uncovered` /
+`--uncovered`, rule D22) shipped in `er7-redact` 0.5.0; we still want to
+know whether reviewers ask for a dates story (`PV1-44/45`, `EVN`, date
+shifting) or a `Clear`-by-default variant of the identifier policy for
+data leaving a trust boundary.
 
 **What an answer changes:** whether the curated policy grows the missing
-date rules, whether the
-[redaction check (§14.5)](er7-redact/spec/14-roadmap/index.md) gets
-scheduled, and what PHI.md's accounting should look like for a reviewer
-rather than for a maintainer.
+date rules, whether `--uncovered` needs additional reporting views, and what
+PHI.md's accounting should look like for a reviewer rather than for a
+maintainer.
 
 ## What happens to your answer
 
@@ -279,7 +281,8 @@ rather than for a maintainer.
 Said in advance so nobody wastes their time:
 
 - **A real patient message.** It will be deleted, not used, and the report
-  it came with may have to be deleted too. Redact first.
+  it came with may have to be deleted too. Send synthetic examples only —
+  never a real message, even redacted.
 - **"Add HL7® FHIR® standard support."** Different standard, different
   project. See [`COMPARISONS.md`](COMPARISONS.md).
 - **"Make it validate messages."** Deliberately out of scope at this layer;
@@ -303,7 +306,7 @@ precisely so it can be argued with rather than repeated:
 | -------- | ----------- |
 | The crate stops at the encoding: no dictionary, no validation, no transport | [`er7` §18.1](er7/spec/18-open-questions-and-divergences/index.md) |
 | Escape sequences are decoded in every field | [`er7` §18.2](er7/spec/18-open-questions-and-divergences/index.md) |
-| Redaction never collapses a field to a single value | [`er7-redact` §16.1](er7-redact/spec/16-open-questions-and-declined-decisions/index.md) |
+| Only `Action::Null` (D6) collapses a field; `Clear`, `Replace`, `Mask`, and `Pseudonym` preserve leaf structure | [`er7-redact` §16.1](er7-redact/spec/16-open-questions-and-declined-decisions/index.md) |
 | No pattern matching for identifiers — it false-positives on lab values | [`er7-redact` §16.2](er7-redact/spec/16-open-questions-and-declined-decisions/index.md) |
 | The postures are **accept** and **reject**, not allow and deny | [`er7-redact` §16.8](er7-redact/spec/16-open-questions-and-declined-decisions/index.md) |
 | Serde lives in its own crate rather than behind a feature flag | [`serde-er7` §3](serde-er7/spec/03-dependencies-and-format-agnosticism/index.md) |

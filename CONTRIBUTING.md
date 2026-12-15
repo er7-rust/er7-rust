@@ -172,8 +172,11 @@ see [`.vscode/README.md`](.vscode/README.md).
 
 ## The most useful contribution
 
-**A message shape this crate gets wrong.** Not a hypothetical one — one
-that a real system actually sent you, redacted before you send it on.
+**A message shape this crate gets wrong.** Not a hypothetical one — a
+minimal synthetic message constructed to reproduce a shape that a real
+system actually sent you. Never send a real message, even redacted; if you
+need to inspect a failing record's structure locally without copying its
+values, `er7-redact --report` lists only paths and actions.
 
 The three crates are small and their behaviour is specified. What they have
 never had is a corpus of what senders in the field actually emit: the

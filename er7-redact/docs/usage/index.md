@@ -37,6 +37,9 @@ er7-redact samples/adt_a08.er7 > redacted.er7
 er7-redact --report samples/adt_a08.er7   # what would change, and nothing else
 ```
 
+Pass `--max-bytes <BYTES>` to cap input size when piping untrusted streams
+(spec [§10](../../spec/10-command-line-interface/index.md)).
+
 For a bug first observed in real input, recreate the relevant structure
 with invented values before posting it to an issue or committing a test —
 never attach or commit a redacted real message.

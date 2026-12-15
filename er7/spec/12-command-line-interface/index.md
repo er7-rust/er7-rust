@@ -22,9 +22,9 @@ reads standard input; `--` ends option parsing so a filename beginning with
 one, `-` included, is an error rather than a silent replacement of the first.
 
 Arguments are taken as the operating system supplies them. `FILE` and the
-`--output` path need not be UTF-8. The values of `--query`, `--message`, and
-`--terminator` must be, and a non-UTF-8 value is an ordinary error (§12.4),
-as is an unrecognized argument that starts with `-`.
+`--output` path need not be UTF-8. The values of `--query`, `--message`,
+`--max-bytes`, and `--terminator` must be, and a non-UTF-8 value is an
+ordinary error (§12.4), as is an unrecognized argument that starts with `-`.
 Input is split per [§9](../09-batch-input/index.md), and
 **every message is parsed before anything is written**, so a malformed
 message late in a batch fails the run rather than producing half an output.
@@ -36,6 +36,7 @@ message late in a batch fails the run rather than producing half an output.
 | `-m, --message <N>` | use only the Nth message of the input, counting from 1 |
 | `-r, --raw` | show text as sent, without decoding escape sequences |
 | `-t, --terminator <KIND>` | segment terminator to write: `cr` (default), `lf`, `crlf` |
+| `--max-bytes <BYTES>` | refuse input larger than `BYTES` bytes (a positive integer) |
 | `-o, --output <FILE>` | write to `FILE` instead of standard output |
 | `-h, --help` | print usage |
 | `-V, --version` | print the version |
@@ -117,10 +118,13 @@ belongs to whoever ran the command, and other hard links keep the old
 content. A destination that is not a regular file (a device, a named pipe)
 is written to directly.
 
-Files and piped input are read as UTF-8. Invalid UTF-8 exits with code 1
-before opening the output file, so an existing destination keeps its bytes.
-The normalizer writes the selected segment terminator to files and pipes
-on every platform.
+Files and piped input are read as UTF-8. When `--max-bytes <BYTES>` is set,
+the command reads at most `BYTES + 1` bytes so an oversized file or stream
+fails immediately without allocating the remainder of the input. Invalid
+UTF-8, a `0` or non-integer `--max-bytes`, or an input exceeding `BYTES`
+bytes exits with code 1 before opening the output file, so an existing
+destination keeps its bytes. The normalizer writes the selected segment
+terminator to files and pipes on every platform.
 
 | Code | Meaning |
 | ---- | ------- |

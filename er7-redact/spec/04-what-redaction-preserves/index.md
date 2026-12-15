@@ -100,11 +100,16 @@ header's field 2 is ordinary sender text, as [§2.6](../02-redaction-model/index
 describes.
 
 The segment name **as sent** determines how its fields are treated.
-A rejecting posture or the sweep may rewrite a non-standard name.
-A replacement needs a placeholder if it is blank, has the standard
-three-character shape (`[A-Z][A-Z0-9]{2}`), or matches a rule's segment
-ID or any original segment ID. The same applies if its leading run of
-letters and digits is `MSH`, `FHS`, `BHS`, `BTS`, or `FTS`.
+A rejecting posture or the sweep decodes escape sequences in a non-standard
+name before looking up known values or applying an action, compares the
+action's output against that decoded text so an unchanged value writes
+and reports nothing (D10, D23), and re-escapes any replacement before
+storing it ([§3.2](../03-actions/index.md)). A replacement needs a
+placeholder if it is blank, starts with a UTF-8 byte order mark
+(`'\u{feff}'`), has the standard three-character shape (`[A-Z][A-Z0-9]{2}`),
+or matches a rule's segment ID or any original segment ID. The same
+applies if its leading run of letters and digits is `MSH`, `FHS`, `BHS`,
+`BTS`, or `FTS`.
 
 Choose the first placeholder in `REDACTED`, `REDACTED2`, `REDACTED3`, …
 that no rule names and no segment retains. This includes names left

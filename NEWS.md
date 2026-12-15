@@ -20,6 +20,15 @@ readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 | Rust | Current stable minus two releases; today 1.98 |
 | License | MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0 |
 
+## 2026-12-15 — Bounded CLI input, escaped segment-name redaction, and batch-reader fixes
+
+Three patch releases: `er7` 0.5.3, `er7-redact` 0.7.3, and `serde-er7` 0.6.2.
+Both command-line tools add `--max-bytes <BYTES>` to cap input size before
+buffering, `er7` retires closed message separators on a bare `MSH` header and
+adds the `batch_readers` fuzz target, and `er7-redact` decodes escape sequences
+when redacting non-standard segment names and assigns safe placeholders for
+BOM-prefixed replacements. See the [changelog](CHANGELOG.md) for the full list.
+
 ## 2026-12-15 — Batch boundaries and redaction fixes
 
 `er7` 0.5.2 keeps a local segment that could be mistaken for a trailer

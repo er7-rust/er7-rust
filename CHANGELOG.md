@@ -15,6 +15,36 @@ raised minimum supported Rust version, which is always a breaking change
 and never lands in a patch
 ([`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md)).
 
+## 2026-12-15 — `er7` 0.5.3, `serde-er7` 0.6.2, and `er7-redact` 0.7.3
+
+**`er7` is published first**: `er7-redact` now requires `er7 = "0.5.3"`.
+`serde-er7` 0.6.2 is a synchronized patch release updating its rustdoc spec
+tag links with no wire-shape or API changes.
+
+### Added
+
+- `er7` and `er7-redact` commands (2026-12-15): `--max-bytes <BYTES>` caps the
+  number of bytes read from `FILE` or standard input, stopping at `BYTES + 1`
+  bytes and exiting 1 before modifying `-o` (`er7` §12.1/§12.4, `er7-redact`
+  §10.1/§10.4).
+- `er7` (2026-12-15): added the `batch_readers` fuzz target in `er7/fuzz/`
+  (eight targets total), deterministic generated property tests, and CLI golden
+  snapshot tests across `er7` and `er7-redact`.
+
+### Fixed
+
+- `er7-redact` (2026-12-15): segment-name redaction under a rejecting posture
+  or the known-value sweep decodes ER7 escapes before matching or applying
+  actions, compares against decoded text so a second pass is idempotent
+  (`D10`, `D23`), and assigns a safe placeholder when a replacement starts with
+  a UTF-8 byte order mark (`'\u{feff}'`, `D1`, §4.4).
+- `er7` (2026-12-15): `split_messages` and `read_messages` retire the previous
+  message's field separator when opening a bare `MSH` segment, and
+  `MessageReader::next` classifies buffered `MSH` boundaries once (`R21`,
+  `R27`, §9.2).
+- `er7` and `er7-redact` commands (2026-12-15): temporary-file creation uses
+  checked addition (`checked_add`) rather than saturating arithmetic.
+
 ## 2026-12-15 — `er7` 0.5.2 and `er7-redact` 0.7.2
 
 The built-in policy still names 77 positions. The pseudonym function is

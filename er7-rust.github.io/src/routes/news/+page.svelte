@@ -50,6 +50,20 @@ Henderson. https://er7-rust.github.io`;
 </section>
 
 <section class="section">
+  <h2 class="section-heading-eyebrow">2026-12-15 · er7 0.5.3 · er7-redact 0.7.3 · serde-er7 0.6.2</h2>
+  <h2 class="section-heading">Bounded CLI input, segment-name escapes, and batch-reader fixes</h2>
+  <div class="prose">
+    <p>
+      Both command-line tools now accept <code>--max-bytes &lt;BYTES&gt;</code> to refuse oversized
+      inputs before buffering them. <code>er7</code> retires closed separators when opening a bare
+      <code>MSH</code> header and adds the <code>batch_readers</code> fuzz target, and
+      <code>er7-redact</code> decodes escapes on non-standard segment names and uses safe
+      placeholders for BOM-prefixed replacements.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading-eyebrow">2026-12-15 · er7 0.5.2 · er7-redact 0.7.2</h2>
   <h2 class="section-heading">Batch boundaries and redaction fixes</h2>
   <div class="prose">

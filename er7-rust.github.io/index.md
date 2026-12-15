@@ -83,6 +83,8 @@ src/routes/+layout.ts     prerender = true, trailingSlash = 'always'
 src/routes/*/+page.svelte One page per route
 static/assets/style.css   Lily Design System base + er7 additions
 static/assets/themes/     light.css, dark.css — the ThemePicker's catalog
+static/llms.txt           Published site map for LLMs (symlinked at llms.txt)
+static/llms.json          Structured twin of llms.txt (symlinked at llms.json)
 static/.nojekyll          Tells Pages not to run Jekyll over the output
 static/sitemap.xml        Kept in step with the routes table above
 .github/workflows/        Build, type-check, deploy

@@ -38,8 +38,8 @@ policy behind that posture is
 A useful report contains:
 
 1. **Which crate and version** — `er7`, `er7-redact`, or `serde-er7`.
-2. **A synthetic input that reproduces it.** Redacted, never real. See
-   [below](#never-send-a-real-message).
+2. **A synthetic input that reproduces it.** Synthetic, never real — not
+   even redacted. See [below](#never-send-a-real-message).
 3. **What happens, and what should happen instead.**
 4. **The impact you think it has**, in your own words. You do not need to
    be right; you need to be specific.
@@ -149,7 +149,7 @@ taken on trust:
 | **No build scripts.** Nothing runs at compile time | There is no `build.rs` in any crate |
 | **Library code performs no I/O at all** — no filesystem, no network, no process spawning, no environment reads, no logging, no telemetry | `grep -rn "std::fs\|std::net\|std::env\|std::process" er7/src er7-redact/src serde-er7/src` matches only `main.rs` |
 | **The command-line tools read only what you name** — a file argument or standard input — and write only to standard output or `-o` | `er7/src/main.rs`, `er7-redact/src/main.rs`. No configuration file is searched for and no environment variable is consulted. |
-| **Fuzzed on the untrusted-input surface** | `er7/fuzz/`: `parse_roundtrip`, `parse_with_total`, `escape_roundtrip`, `query_paths`, `malformed_header`, `escape_custom_delimiters`, `repeating_fields` — seven targets |
+| **Fuzzed on the untrusted-input surface** | `er7/fuzz/`: `parse_roundtrip`, `parse_with_total`, `escape_roundtrip`, `query_paths`, `malformed_header`, `escape_custom_delimiters`, `repeating_fields`, `batch_readers` — eight targets |
 | **Every dependency's license and every advisory against it is checked**, on push and again every Monday whether or not anything pushed | `deny.toml`; run `cargo deny check` from the root and from `er7/fuzz/`, or read the `deny` job in `.github/workflows/ci.yml` and `.github/workflows/audit.yml` |
 | **The code that ships is built from the package archive**, not only from the richer workspace checkout | Run `cargo package --locked -p er7 -p er7-redact -p serde-er7` together with `bin/check-packaged-consumer`; the `packages` CI job packages all three together and verifies each archive against its workspace/registry dependencies (family-policy §1.6) |
 | **Each release dependency graph has a checked, machine-readable inventory**, separate from benchmark and fuzz dependencies | The `packages` CI job retains three package-scoped and one fuzz-scoped CycloneDX 1.7 JSON documents. `bin/check-sboms` compares every component list with Cargo's target-filtered normal/build graph; see spec §15. This is an SBOM, not provenance or a vulnerability scan. |
@@ -191,16 +191,41 @@ If you are threat-modelling a deployment, this is the whole of it:
 
 There is no fourth. Nothing here listens, connects, or persists.
 
+## Allocation and complexity bounds
+
+Library entry points (`er7::parse`, `er7::parse_with`, `Message::to_er7`,
+`er7::escape::escape`, `er7::escape::unescape`, and `er7::split_messages`)
+are single-pass linear scans with no backtracking. Tree size is bounded
+by the caller's input bytes: `er7::parse` takes `&str` and leaves buffer
+limits to the caller, while streaming callers can bound each line and
+message via `er7::read_messages(reader).with_max_message_bytes(limit)`.
+
+In `er7-redact`, default policies with `search_known_values` enabled scan
+uncovered leaves against collected values keyed by lowercase first word;
+disable it with `Policy::search_known_values(false)` (or use a rejecting
+posture) if a policy needs strictly constant per-leaf work regardless of
+repeated terms. Pseudonym keys (`Action::Pseudonym`) are fixed 64-bit FNV-1a
+tags and are documented as deterministic correlation tokens rather than
+cryptographic hashes ([`er7-redact` §7](er7-redact/spec/07-pseudonyms/index.md)).
+
+Both CLI tools accept `--max-bytes <BYTES>` to stop reading and fail
+before allocating memory past an explicit byte limit on untrusted pipes or
+files.
+
 ## Never send a real message
 
 An HL7® v2 message is a clinical record. A vulnerability report is still a
 report, and a real message in one is a data breach regardless of intent.
 
-Redact before you send — the tool is in this repository:
+Do not send a real message, even after redaction. Construct a fresh
+synthetic example from scratch using fictional tokens such as
+`EVERYWOMAN^EVE` and `MSG00042` that reproduce the same structure. If it
+helps you inspect shape locally without reading values, run `er7-redact`
+only on your own machine:
 
 ```sh
-er7-redact message.er7            # a redacted message, same shape
-er7-redact --report message.er7   # paths and actions, and no values at all
+er7-redact --report message.er7      # inspect paths and actions locally
+er7-redact --uncovered message.er7   # inspect uncovered positions locally
 ```
 
 Structure is what reproduces a parsing bug: delimiters, field positions,
@@ -210,8 +235,8 @@ sequence in a value, describe the byte sequence rather than the record it
 appeared in.
 
 A real message sent to this project will be deleted rather than used, and
-the report it arrived with may have to be deleted with it. That helps
-nobody, so redact first.
+the report it arrived with may have to be deleted with it. Send synthetic
+reproductions only.
 
 ## Disclosure
 

@@ -39,13 +39,23 @@
       ]
     },
     {
+      "title": "Onboarding docs",
+      "links": [
+        { "title": "docs/index.md", "url": "docs/index.md", "description": "Index of onboarding guides for new Rust and HL7 v2 users." },
+        { "title": "docs/getting-started/index.md", "url": "docs/getting-started/index.md", "description": "Five-minute walkthrough — pick a crate, parse, query, edit, and round-trip a message." },
+        { "title": "docs/which-crate/index.md", "url": "docs/which-crate/index.md", "description": "Crate selector covering `er7`, `er7-redact`, `serde-er7`, and sibling dictionary crates." },
+        { "title": "docs/hl7-v2-for-rust-developers/index.md", "url": "docs/hl7-v2-for-rust-developers/index.md", "description": "HL7 v2 and ER7 encoding concepts explained for Rust engineers." },
+        { "title": "docs/glossary/index.md", "url": "docs/glossary/index.md", "description": "Glossary of HL7 v2, ER7, and crate-family terms." }
+      ]
+    },
+    {
       "title": "Project documents",
       "links": [
         { "title": "SECURITY.md", "url": "SECURITY.md", "description": "How to report a vulnerability, what is in scope, what is honestly promised." },
         { "title": "GOVERNANCE.md", "url": "GOVERNANCE.md", "description": "Who decides, and what constrains them." },
         { "title": "MAINTAINERS.md", "url": "MAINTAINERS.md", "description": "The maintainer roster and the stated bus factor." },
         { "title": "CONTRIBUTING.md", "url": "CONTRIBUTING.md", "description": "How to help with time, code, or money." },
-        { "title": "CODE_OF_CONDUCT.md", "url": "CODE_OF_CONDUCT.md", "description": "The community standard, Contributor Covenant 2.1." },
+        { "title": "CODE_OF_CONDUCT.md", "url": "CODE_OF_CONDUCT.md", "description": "The community standard, Contributor Covenant 3.0." },
         { "title": "RFC.md", "url": "RFC.md", "description": "The specific feedback this project is asking for." },
         { "title": "AI_STATEMENT.md", "url": "AI_STATEMENT.md", "description": "How AI tools are used to develop these crates, and what oversight bounds the work." },
         { "title": "PHI.md", "url": "PHI.md", "description": "A privacy officer's Q&A on what er7-redact does and does not cover." },

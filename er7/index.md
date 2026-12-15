@@ -89,11 +89,12 @@ er7 --raw --query OBX-5 samples/oru_r01.er7
 # Rewrite as canonical ER7, with line feeds so a terminal can show it
 er7 --normalize --terminator lf samples/oru_r01.er7
 
-# Read a batch file, take its second message
-cat samples/batch.er7 | er7 --message 2
+# Read a batch file, take its second message, cap input size
+cat samples/batch.er7 | er7 --max-bytes 65536 --message 2
 ```
 
-`er7 --help` lists the rest. The full contract is
+`er7 --help` lists the rest, including `--max-bytes <BYTES>` to refuse
+oversized streams before buffering them. The full contract is
 [spec §12](spec/12-command-line-interface/index.md).
 
 ## Library

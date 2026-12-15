@@ -52,7 +52,9 @@ the field separators the input has declared. Both readers use these rules:
   Consuming an envelope retires any state it closes: `BTS` retires the open
   message and `BHS`, `FTS` retires the open message, any nested `BHS`, and
   `FHS`, `BHS` retires the open message, and `FHS` retires the open message
-  and `BHS`.
+  and `BHS`. Opening a message with `MSH` likewise replaces the previous
+  message's separator with the new header's own, retiring it to none when
+  `MSH` is bare.
 - A header (`MSH`, `FHS`, `BHS`) may declare a separator of its own. When
   its next character differs from the active separator, it is a local
   segment instead if a letter or digit follows that character, which

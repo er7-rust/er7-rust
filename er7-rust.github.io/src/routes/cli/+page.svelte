@@ -9,6 +9,7 @@
     { flag: '-m, --message <N>', effect: 'Use only the Nth message of the input, counting from 1.' },
     { flag: '-r, --raw', effect: 'Show text as sent, without decoding escape sequences.' },
     { flag: '-t, --terminator <KIND>', effect: 'Segment terminator to write: cr (default), lf, crlf.' },
+    { flag: '--max-bytes <BYTES>', effect: 'Refuse input larger than BYTES bytes (a positive integer).' },
     { flag: '-o, --output <FILE>', effect: 'Write to FILE instead of standard output.' },
     { flag: '-h, --help', effect: 'Print usage.' },
     { flag: '-V, --version', effect: 'Print the version.' }

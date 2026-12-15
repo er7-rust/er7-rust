@@ -33,6 +33,7 @@ is.
 | `-k, --key <KEY>` | the pseudonym key, a `u64`; default `0` ([§7](../07-pseudonyms/index.md)). A command line is visible to other users of the machine (`ps`) and kept in shell history, so a key given this way is not a secret |
 | `-m, --message <N>` | use only the Nth message of the input, counting from 1 |
 | `-t, --terminator <KIND>` | segment terminator to write: `cr` (default), `lf`, `crlf` |
+| `--max-bytes <BYTES>` | refuse input larger than `BYTES` bytes (a positive integer) |
 | `-o, --output <FILE>` | write to `FILE` instead of standard output |
 | `--report` | write the report ([§8](../08-report/index.md)) instead of the redacted message |
 | `--uncovered` | write the positions no rule names ([§2.9](../02-redaction-model/index.md#29-what-no-rule-names-d22)) instead of the redacted message |
@@ -225,10 +226,14 @@ named pipe) cannot be replaced, and is written to directly.
 
 ## 10.4 Exit codes and diagnostics
 
-Files and piped input are read as UTF-8. Invalid UTF-8 exits with code 1
-before payload policy evaluation or opening the output file. An existing
-destination keeps its bytes. Message output uses the selected segment
-terminator on files and pipes on every platform.
+Files and piped input are read as UTF-8. When `--max-bytes <BYTES>` is set,
+the command reads at most `BYTES + 1` bytes so an oversized file or stream
+fails immediately without allocating the remainder of the input (note
+`--show-policy` exits before reading input after validating `--max-bytes`).
+Invalid UTF-8, a `0` or non-integer `--max-bytes`, or an input exceeding
+`BYTES` bytes exits with code 1 before payload policy evaluation or opening
+the output file. An existing destination keeps its bytes. Message output
+uses the selected segment terminator on files and pipes on every platform.
 
 | Code | Meaning |
 | ---- | ------- |

@@ -461,6 +461,7 @@ fn cli_accepts_non_utf8_arguments_without_panicking() {
         (vec![flag("--query"), bad], "--query wants UTF-8"),
         (vec![flag("--message"), bad], "--message wants UTF-8"),
         (vec![flag("--terminator"), bad], "--terminator wants UTF-8"),
+        (vec![flag("--max-bytes"), bad], "--max-bytes wants UTF-8"),
         (vec![dashed], "unknown option"),
     ] {
         let mut child = Command::new(env!("CARGO_BIN_EXE_er7"))
@@ -802,5 +803,380 @@ fn cli_reports_a_failed_stdout_flush_on_cr_output() {
     assert!(
         stderr.contains("writing to standard output"),
         "expected write diagnostic, got {stderr:?}"
+    );
+}
+
+/// R21, R27: a bare `MSH` declares no separator of its own, so it retires the
+/// previous message's separator instead of letting it carry across messages.
+#[test]
+fn a_bare_msh_retires_the_previous_messages_separator() {
+    let read = |text: &str| -> Vec<String> {
+        er7::read_messages(std::io::Cursor::new(text))
+            .map(|message| message.expect("reads"))
+            .collect()
+    };
+    for (wire, expected) in [
+        (
+            "MSH|^~\\&|A\rMSH\rMSH!foo",
+            vec!["MSH|^~\\&|A", "MSH", "MSH!foo"],
+        ),
+        (
+            "BHS#^~\\&\rMSH|^~\\&|A\rMSH\rMSH#1\rBTS#2",
+            vec!["MSH|^~\\&|A", "MSH", "MSH#1"],
+        ),
+    ] {
+        assert_eq!(er7::split_messages(wire), expected, "{wire:?}");
+        assert_eq!(read(wire), expected, "{wire:?}");
+    }
+}
+
+fn next_u64(state: &mut u64) -> u64 {
+    let mut x = *state;
+    x ^= x << 13;
+    x ^= x >> 7;
+    x ^= x << 17;
+    *state = x;
+    x
+}
+
+fn pick_index(rng: &mut u64, len: usize) -> usize {
+    usize::try_from(next_u64(rng) % u64::try_from(len).unwrap()).unwrap()
+}
+
+fn build_generated_segment(
+    rng: &mut u64,
+    name: &str,
+    seps: er7::Separators,
+    payloads: &[&str],
+) -> er7::Segment {
+    use er7::{Component, Field, Repetition, Segment, Subcomponent};
+
+    let mut fields = Vec::new();
+    let field_count = 1 + pick_index(rng, 4);
+    for _ in 0..field_count {
+        let rep_count = 1 + pick_index(rng, 2);
+        let mut reps = Vec::new();
+        for _ in 0..rep_count {
+            let comp_count = 1 + pick_index(rng, 2);
+            let mut comps = Vec::new();
+            for _ in 0..comp_count {
+                let sub_count = 1 + pick_index(rng, 2);
+                let mut subs = Vec::new();
+                for _ in 0..sub_count {
+                    let choice = pick_index(rng, 10);
+                    if choice == 0 {
+                        subs.push(Subcomponent::new(""));
+                    } else if choice == 1 && !seps.is_delimiter('"') {
+                        subs.push(Subcomponent::new("\"\""));
+                    } else {
+                        let raw = payloads[pick_index(rng, payloads.len())];
+                        let mut leaf = Subcomponent::new("");
+                        leaf.set(raw, &seps);
+                        subs.push(leaf);
+                    }
+                }
+                comps.push(Component {
+                    subcomponents: subs,
+                });
+            }
+            reps.push(Repetition { components: comps });
+        }
+        if reps.len() == 1
+            && reps[0].components.len() == 1
+            && reps[0].components[0].subcomponents.len() == 1
+            && reps[0].components[0].subcomponents[0].raw.is_empty()
+        {
+            fields.push(Field {
+                repetitions: Vec::new(),
+            });
+        } else {
+            fields.push(Field { repetitions: reps });
+        }
+    }
+    Segment {
+        name: name.to_string(),
+        fields,
+    }
+}
+
+/// Deterministic zero-dependency property suite exercising message construction,
+/// escape encoding, validation, round-tripping, `query`/`query_all` agreement,
+/// and batch splitting vs. streaming over custom delimiter sets.
+fn build_generated_message(rng: &mut u64, seps: er7::Separators) -> er7::Message {
+    use er7::{Component, Field, Message, Repetition, Segment, Subcomponent};
+
+    let segment_names = ["PID", "OBR", "OBX", "NTE", "Z99"];
+    let payloads = [
+        "EVERYWOMAN^EVE",
+        "SMITH|JOHN&JR",
+        "line1\rline2\nend",
+        "\\X0A\\literal",
+        "alpha~beta",
+        "\"\"",
+        "MSG00042",
+        "444333222",
+    ];
+    let text_field = |raw: &str| Field {
+        repetitions: vec![Repetition {
+            components: vec![Component {
+                subcomponents: vec![Subcomponent::new(raw)],
+            }],
+        }],
+    };
+
+    let field_str = seps.field.to_string();
+    let enc_str = seps.encoding_characters();
+    let mut segments = vec![Segment {
+        name: "MSH".to_string(),
+        fields: vec![
+            text_field(&field_str),
+            text_field(&enc_str),
+            text_field("LAB"),
+            text_field("FAC"),
+            Field {
+                repetitions: Vec::new(),
+            },
+            Field {
+                repetitions: Vec::new(),
+            },
+            text_field("20261215"),
+            Field {
+                repetitions: Vec::new(),
+            },
+            text_field("ORU"),
+        ],
+    }];
+
+    let extra_count = 1 + pick_index(rng, 4);
+    for _ in 0..extra_count {
+        let name = segment_names[pick_index(rng, segment_names.len())];
+        segments.push(build_generated_segment(rng, name, seps, &payloads));
+    }
+
+    Message {
+        separators: seps,
+        segments,
+    }
+}
+
+#[test]
+fn generated_messages_round_trip_and_agree_across_queries_and_batch_readers() {
+    use er7::{RenderOptions, Separators, Terminator};
+
+    let delimiter_sets = [
+        Separators::default(),
+        Separators::from_header("MSH!@#*$\r").unwrap(),
+        Separators::from_header("MSH,;:/\r").unwrap(),
+        Separators::from_header("MSH#^~\\&\r").unwrap(),
+    ];
+    let segment_names = ["PID", "OBR", "OBX", "NTE", "Z99"];
+
+    let mut rng = 0x5EED_CAFE_BABE_1234_u64;
+    let mut batch_messages = Vec::new();
+
+    for case in 0..100 {
+        let seps = delimiter_sets[case % delimiter_sets.len()];
+        let message = build_generated_message(&mut rng, seps);
+        assert!(
+            message.validate().is_ok(),
+            "case {case} invalid: {:?}",
+            message.validate()
+        );
+        let wire = message.to_er7();
+        let reparsed = parse(&wire);
+        assert_eq!(reparsed, message, "case {case} failed round-trip");
+
+        // Compare `query` and `query_all` at both segment-only and full leaf paths.
+        for name in segment_names {
+            for field in 1..=4 {
+                for comp in 1..=2 {
+                    let path = format!("{name}-{field}.{comp}");
+                    let first = message.query(&path).unwrap();
+                    let all = message.query_all(&path).unwrap();
+                    assert_eq!(first, all.into_iter().next(), "{path}");
+                }
+            }
+        }
+
+        if case < 30 {
+            let term = match case % 3 {
+                0 => Terminator::Cr,
+                1 => Terminator::Lf,
+                _ => Terminator::CrLf,
+            };
+            batch_messages.push(message.to_er7_with(RenderOptions {
+                terminator: term,
+                trailing_terminator: case % 2 == 0,
+            }));
+        }
+    }
+
+    let mut batch = String::from("FHS|^~\\&|FILE\rBHS#^~\\&#BATCH\r\n");
+    for (i, msg) in batch_messages.iter().enumerate() {
+        batch.push_str(msg);
+        if i % 3 == 0 {
+            batch.push_str("\rBTSX|local");
+        }
+        if i % 5 == 0 {
+            batch.push_str("\rMSH");
+        }
+        batch.push('\n');
+        if i % 4 == 0 {
+            batch.push_str("  \r\n");
+        }
+    }
+    batch.push_str("BTS#30\rFTS|1\r");
+
+    let split = er7::split_messages(&batch);
+    let streamed: Vec<String> = er7::read_messages(std::io::Cursor::new(&batch))
+        .map(|item| item.unwrap())
+        .collect();
+    assert_eq!(streamed.len(), split.len());
+    for (stream_slice, split_slice) in streamed.iter().zip(&split) {
+        assert_eq!(er7::parse(stream_slice), er7::parse(split_slice));
+    }
+}
+
+/// Pin exact CLI stdout, stderr, and exit codes across outline, query, normalize,
+/// and error modes.
+#[test]
+fn cli_snapshots_pin_outline_query_normalize_and_errors() {
+    use std::io::Write;
+
+    let input = "MSH|^~\\&|LAB|FAC|||20261215||ORU^R01|MSG1|P|2.5\r\nPID|1||444333222||EVERYWOMAN\\S\\EVE^J\r\nNTE|1||note\r\n";
+
+    let (ok, stdout, stderr) = cli(&[], input);
+    assert!(ok, "{stderr}");
+    assert_eq!(stderr, "");
+    assert_eq!(
+        stdout,
+        "\
+MSH-1     |
+MSH-2     ^~\\&
+MSH-3     LAB
+MSH-4     FAC
+MSH-7     20261215
+MSH-9.1   ORU
+MSH-9.2   R01
+MSH-10    MSG1
+MSH-11    P
+MSH-12    2.5
+PID-1     1
+PID-3     444333222
+PID-5.1   EVERYWOMAN^EVE
+PID-5.2   J
+NTE-1     1
+NTE-3     note
+"
+    );
+
+    let (ok, stdout, stderr) = cli(&["-q", "PID-5.1", "-q", "MSH-9"], input);
+    assert!(ok, "{stderr}");
+    assert_eq!(stderr, "");
+    assert_eq!(stdout, "EVERYWOMAN^EVE\nORU^R01\n");
+
+    let (ok, stdout, stderr) = cli(&["--raw", "-q", "PID-5.1"], input);
+    assert!(ok, "{stderr}");
+    assert_eq!(stderr, "");
+    assert_eq!(stdout, "EVERYWOMAN\\S\\EVE\n");
+
+    let (ok, stdout, stderr) = cli(&["--normalize", "-t", "lf"], input);
+    assert!(ok, "{stderr}");
+    assert_eq!(stderr, "");
+    assert_eq!(
+        stdout,
+        "MSH|^~\\&|LAB|FAC|||20261215||ORU^R01|MSG1|P|2.5\nPID|1||444333222||EVERYWOMAN\\S\\EVE^J\nNTE|1||note\n"
+    );
+
+    let bad_flag = std::process::Command::new(env!("CARGO_BIN_EXE_er7"))
+        .arg("--bogus-flag")
+        .output()
+        .unwrap();
+    assert_eq!(bad_flag.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&bad_flag.stderr),
+        "er7: error: unknown option: --bogus-flag\n"
+    );
+
+    let bad_header = std::process::Command::new(env!("CARGO_BIN_EXE_er7"))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut child = bad_header;
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"NOT_HEADER|1\r")
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "er7: error: message 1: message starts with a NOT segment, not the MSH, FHS, or BHS header that declares the delimiters\n"
+    );
+}
+
+/// Spec §12.1, §12.4: `--max-bytes` rejects invalid arguments, admits inputs up
+/// to the byte limit, and rejects oversized stdin or file inputs without
+/// modifying any `-o` destination.
+#[test]
+fn cli_max_bytes_bounds_input_and_rejects_invalid_values() {
+    for (args, expected) in [
+        (vec!["--max-bytes"], "missing value for --max-bytes"),
+        (vec!["--max-bytes", "0"], "positive byte count"),
+        (vec!["--max-bytes", "abc"], "positive byte count"),
+    ] {
+        let (ok, stdout, stderr) = cli(&args, "");
+        assert!(!ok, "{args:?}");
+        assert_eq!(stdout, "", "{args:?}");
+        assert!(stderr.contains(expected), "{args:?}: {stderr:?}");
+    }
+
+    let message = "MSH|^~\\&|LAB\rPID|1";
+    let exact = message.len().to_string();
+    let (ok, stdout, stderr) = cli(&["--normalize", "--max-bytes", &exact], message);
+    assert!(ok, "{stderr}");
+    assert_eq!(stdout, "MSH|^~\\&|LAB\rPID|1\r");
+
+    let one_under = (message.len() - 1).to_string();
+    let (ok, stdout, stderr) = cli(&["--normalize", "--max-bytes", &one_under], message);
+    assert!(!ok);
+    assert_eq!(stdout, "");
+    assert!(
+        stderr.contains("reading standard input: input exceeds --max-bytes"),
+        "{stderr:?}"
+    );
+
+    let dir = cli_support::TestDirectory::new();
+    let input = dir.path().join("in.er7");
+    let output = dir.path().join("out.er7");
+    std::fs::write(&input, message).unwrap();
+    std::fs::write(&output, "keep").unwrap();
+
+    let in_str = input.to_string_lossy().into_owned();
+    let out_str = output.to_string_lossy().into_owned();
+    let (ok, _, stderr) = cli(&["--max-bytes", &one_under, "-o", &out_str, &in_str], "");
+    assert!(!ok);
+    assert!(stderr.contains("input exceeds --max-bytes"), "{stderr:?}");
+    assert_eq!(std::fs::read_to_string(&output).unwrap(), "keep");
+
+    let (ok, _, stderr) = cli(
+        &[
+            "--normalize",
+            "--max-bytes",
+            &exact,
+            "-o",
+            &out_str,
+            &in_str,
+        ],
+        "",
+    );
+    assert!(ok, "{stderr}");
+    assert_eq!(
+        std::fs::read_to_string(&output).unwrap(),
+        "MSH|^~\\&|LAB\rPID|1\r"
     );
 }

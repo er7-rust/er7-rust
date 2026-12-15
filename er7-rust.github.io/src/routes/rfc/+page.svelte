@@ -56,7 +56,7 @@
     {
       id: 'Q10',
       title: 'Is performance anywhere near your bottleneck?',
-      detail: 'Or is I/O what dominates? Batch files in the hundreds of megabytes are the known unsolved case.'
+      detail: 'Or is I/O what dominates? Benchmarking now covers both er7 and er7-redact (BENCHMARKS.md), and streaming batch reading has shipped.'
     },
     {
       id: 'Q11',
@@ -72,7 +72,7 @@
       id: 'Q14',
       title: 'What does a defensible Safe Harbor statement need from a tool like this?',
       detail:
-        'If you have taken a data set through a review, what did the reviewer actually ask for — a per-identifier coverage table, or something else?'
+        'If you have taken a data set through a review, what did the reviewer actually ask for beyond a per-identifier table and --uncovered (D22)?'
     }
   ];
 </script>
@@ -99,7 +99,7 @@
   <h2 class="section-heading">What helps most</h2>
   <div class="prose">
     <ol>
-      <li><strong>&ldquo;Here is a message shape you get wrong.&rdquo;</strong> Redacted, minimal, reproducible &mdash; the single most valuable thing anyone can send.</li>
+      <li><strong>&ldquo;Here is a message shape you get wrong.&rdquo;</strong> Synthetic, minimal, reproducible &mdash; the single most valuable thing anyone can send.</li>
       <li><strong>&ldquo;We evaluated this and chose something else, because X.&rdquo;</strong> A lost evaluation with a reason is worth more than a won one without.</li>
       <li><strong>&ldquo;Your reasoning in &sect;N is wrong, and here is why.&rdquo;</strong> The specs argue in prose precisely so the argument can be attacked.</li>
       <li><strong>&ldquo;We ran it against our traffic and nothing broke.&rdquo;</strong> Boring, and currently unobtainable any other way.</li>
@@ -109,8 +109,8 @@
       Answer by <a href="{links.repository}/issues">GitHub issue</a>, by
       <a href={links.email}>email</a> for anything about your own environment, or by a pull request
       against the relevant spec section. One paragraph about one question is a real contribution.
-      <strong>Never send a real HL7&reg; v2 message</strong> &mdash; redact it first with
-      <code>er7-redact</code>.
+      <strong>Never send a real HL7&reg; v2 message</strong> &mdash; not even after running
+      <code>er7-redact</code>; build a synthetic example of the same shape instead.
     </p>
   </div>
 </section>

@@ -44,13 +44,21 @@ endorsement by HL7.
 - [er7-skill/SKILL.md](er7-skill/SKILL.md): A packaged Claude Code Skill teaching an AI coding agent how to use these crates as a dependency — concepts, terminology, which crate to reach for, and worked recipes.
 - [er7-rust-maintainer-skill/SKILL.md](er7-rust-maintainer-skill/SKILL.md): The companion skill for changing this repository itself — spec-driven development, the four checks, the safety rules.
 
+## Onboarding docs
+
+- [docs/index.md](docs/index.md): Index of onboarding guides for new Rust and HL7 v2 users.
+- [docs/getting-started/index.md](docs/getting-started/index.md): Five-minute walkthrough — pick a crate, parse, query, edit, and round-trip a message.
+- [docs/which-crate/index.md](docs/which-crate/index.md): Crate selector covering `er7`, `er7-redact`, `serde-er7`, and sibling dictionary crates.
+- [docs/hl7-v2-for-rust-developers/index.md](docs/hl7-v2-for-rust-developers/index.md): HL7 v2 and ER7 encoding concepts explained for Rust engineers.
+- [docs/glossary/index.md](docs/glossary/index.md): Glossary of HL7 v2, ER7, and crate-family terms.
+
 ## Project documents
 
 - [SECURITY.md](SECURITY.md): How to report a vulnerability, what is in scope, what is honestly promised.
 - [GOVERNANCE.md](GOVERNANCE.md): Who decides, and what constrains them.
 - [MAINTAINERS.md](MAINTAINERS.md): The maintainer roster and the stated bus factor.
 - [CONTRIBUTING.md](CONTRIBUTING.md): How to help with time, code, or money.
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): The community standard, Contributor Covenant 2.1.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): The community standard, Contributor Covenant 3.0.
 - [RFC.md](RFC.md): The specific feedback this project is asking for.
 - [AI_STATEMENT.md](AI_STATEMENT.md): How AI tools are used to develop these crates, and what oversight bounds the work.
 - [PHI.md](PHI.md): A privacy officer's Q&A on what er7-redact does and does not cover.

@@ -50,6 +50,7 @@ Options:
                            here: visible in ps and in shell history
   -m, --message <N>        Use only the Nth message of the input
   -t, --terminator <KIND>  Segment terminator to write: cr (default), lf, crlf
+      --max-bytes <BYTES>  Refuse input larger than BYTES bytes
   -o, --output <FILE>      Write to FILE instead of standard output; the file
                            is replaced in one step, or left as it was
       --report             Write what would change, and not the message
@@ -99,8 +100,27 @@ struct Cli {
     show_policy: bool,
     which: Option<usize>,
     terminator: Terminator,
+    max_bytes: Option<u64>,
     input: Option<OsString>,
     output: Option<OsString>,
+}
+
+fn parse_which(value: OsString) -> Result<usize, Exit> {
+    let text = utf8(value, "--message")?;
+    match text.parse::<usize>() {
+        Ok(n) if n >= 1 => Ok(n),
+        _ => fail(format!("--message wants a number from 1, not {text:?}")),
+    }
+}
+
+fn parse_max_bytes(value: OsString) -> Result<u64, Exit> {
+    let text = utf8(value, "--max-bytes")?;
+    match text.parse::<u64>() {
+        Ok(n) if n >= 1 => Ok(n),
+        _ => fail(format!(
+            "--max-bytes wants a positive byte count, not {text:?}"
+        )),
+    }
 }
 
 fn parse_terminator(text: &str) -> Result<Terminator, Exit> {
@@ -144,6 +164,7 @@ fn parse_args() -> Result<Parsed, Exit> {
     let mut show_policy = false;
     let mut which: Option<usize> = None;
     let mut terminator = Terminator::Cr;
+    let mut max_bytes: Option<u64> = None;
     let mut input: Option<OsString> = None;
     let mut output: Option<OsString> = None;
 
@@ -198,16 +219,11 @@ fn parse_args() -> Result<Parsed, Exit> {
                     Err(_) => return fail(format!("--key wants a number, not {text:?}")),
                 }
             }
-            "-m" | "--message" => {
-                let text = utf8(value("--message")?, "--message")?;
-                match text.parse::<usize>() {
-                    Ok(n) if n >= 1 => which = Some(n),
-                    _ => return fail(format!("--message wants a number from 1, not {text:?}")),
-                }
-            }
+            "-m" | "--message" => which = Some(parse_which(value("--message")?)?),
             "-t" | "--terminator" => {
                 terminator = parse_terminator(&utf8(value("--terminator")?, "--terminator")?)?;
             }
+            "--max-bytes" => max_bytes = Some(parse_max_bytes(value("--max-bytes")?)?),
             // Guarded like any other input: without the check, a second
             // "-" would silently replace the first input with stdin.
             "-" => set_input(&mut input, arg)?,
@@ -238,6 +254,7 @@ fn parse_args() -> Result<Parsed, Exit> {
         show_policy,
         which,
         terminator,
+        max_bytes,
         input,
         output,
     }))
@@ -256,7 +273,7 @@ fn run() -> Result<(), Exit> {
         return write_output(cli.output.as_deref(), &policy.to_string());
     }
 
-    let text = read_input(cli.input.as_deref())?;
+    let text = read_input(cli.input.as_deref(), cli.max_bytes)?;
     let sources = split_input(&text, cli.which)?;
 
     let redactor = Redactor::new(policy).with_key(cli.key);
@@ -492,19 +509,35 @@ fn policy(
     Ok(policy)
 }
 
-fn read_input(path: Option<&OsStr>) -> Result<String, Exit> {
+fn read_bounded(mut reader: impl Read, max_bytes: Option<u64>) -> std::io::Result<String> {
+    let mut bytes = Vec::new();
+    if let Some(limit) = max_bytes {
+        reader.by_ref().take(limit).read_to_end(&mut bytes)?;
+        let mut extra = [0_u8; 1];
+        if reader.read(&mut extra)? != 0 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("input exceeds --max-bytes {limit}"),
+            ));
+        }
+    } else {
+        reader.read_to_end(&mut bytes)?;
+    }
+    String::from_utf8(bytes).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+}
+
+fn read_input(path: Option<&OsStr>, max_bytes: Option<u64>) -> Result<String, Exit> {
     match path {
-        Some(path) if path != "-" => match std::fs::read_to_string(path) {
-            Ok(text) => Ok(text),
-            Err(e) => fail(format!("reading {}: {e}", OsPath::new(path).display())),
-        },
-        _ => {
-            let mut buffer = String::new();
-            match std::io::stdin().read_to_string(&mut buffer) {
-                Ok(_) => Ok(buffer),
-                Err(e) => fail(format!("reading standard input: {e}")),
+        Some(path) if path != "-" => {
+            match File::open(path).and_then(|file| read_bounded(file, max_bytes)) {
+                Ok(text) => Ok(text),
+                Err(e) => fail(format!("reading {}: {e}", OsPath::new(path).display())),
             }
         }
+        _ => match read_bounded(std::io::stdin().lock(), max_bytes) {
+            Ok(text) => Ok(text),
+            Err(e) => fail(format!("reading standard input: {e}")),
+        },
     }
 }
 
@@ -566,16 +599,18 @@ fn create_temporary(directory: &OsPath) -> std::io::Result<(PathBuf, File)> {
     loop {
         let name = format!(".er7-redact-{}-{attempt}.tmp", std::process::id());
         let candidate = directory.join(name);
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&candidate)
-        {
-            Ok(file) => return Ok((candidate, file)),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && attempt < u8::MAX => {
-                attempt = attempt.saturating_add(1);
+        match (
+            OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&candidate),
+            attempt.checked_add(1),
+        ) {
+            (Ok(file), _) => return Ok((candidate, file)),
+            (Err(e), Some(next)) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                attempt = next;
             }
-            Err(e) => return Err(e),
+            (Err(e), _) => return Err(e),
         }
     }
 }
@@ -856,5 +891,26 @@ mod tests {
 
         let policy = Policy::accept_all().on_unrecognised(Unrecognised::Pass);
         assert!(uncovered_report(&payloads, &policy).contains("passed through"));
+    }
+
+    #[test]
+    fn read_bounded_enforces_limits_and_reports_io_errors() {
+        struct FailingReader;
+        impl Read for FailingReader {
+            fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+                Err(std::io::Error::other("read failed"))
+            }
+        }
+
+        assert_eq!(
+            read_bounded(std::io::Cursor::new(b"MSH|"), Some(4)).unwrap(),
+            "MSH|"
+        );
+        let err = read_bounded(std::io::Cursor::new(b"MSH||"), Some(4)).unwrap_err();
+        assert!(err.to_string().contains("input exceeds --max-bytes 4"));
+        assert!(read_bounded(FailingReader, None).is_err());
+        assert!(read_bounded(FailingReader, Some(4)).is_err());
+        assert!(read_bounded(b"MSH|".chain(FailingReader), Some(4)).is_err());
+        assert!(read_bounded(std::io::Cursor::new(b"\xff"), None).is_err());
     }
 }

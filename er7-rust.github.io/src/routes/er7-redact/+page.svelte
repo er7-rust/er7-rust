@@ -27,6 +27,7 @@
     { flag: '-k, --key <KEY>', effect: 'Pseudonym key, a number; default 0' },
     { flag: '-m, --message <N>', effect: 'Use only the Nth message of the input' },
     { flag: '-t, --terminator <KIND>', effect: 'Segment terminator to write: cr (default), lf, crlf' },
+    { flag: '--max-bytes <BYTES>', effect: 'Refuse input larger than BYTES bytes (a positive integer)' },
     { flag: '-o, --output <FILE>', effect: 'Write to FILE instead of standard output' },
     { flag: '--report', effect: 'Write what would change, and not the message' },
     { flag: '--uncovered', effect: 'Write the positions no rule names, instead of the redacted message' },

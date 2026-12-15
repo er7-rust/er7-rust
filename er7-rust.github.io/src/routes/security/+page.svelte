@@ -37,10 +37,11 @@
   <div class="callout callout-warning">
     <p>
       <strong>Never send a real message.</strong> An HL7&reg; v2 message is a clinical record, and a
-      real one in a report is a data breach regardless of intent. Redact first &mdash;
-      <code>er7-redact message.er7</code> gives you a redacted message with the same shape, and
-      <code>er7-redact --report message.er7</code> prints paths and actions with no values at all. A
-      real message sent to this project will be deleted rather than used.
+      real one in a report is a data breach regardless of intent. Never include a real message,
+      even after running <code>er7-redact</code>; construct a fresh synthetic message of the same
+      shape instead, using <code>er7-redact --report message.er7</code> only locally if you need
+      to inspect paths without reading field values. A real message sent to this project will be
+      deleted rather than used.
     </p>
   </div>
 </section>
@@ -97,7 +98,7 @@
         filesystem, no network, no process spawning, no environment reads, no telemetry.
       </li>
       <li>
-        <strong>Fuzzed on the untrusted-input surface</strong> &mdash; seven targets under
+        <strong>Fuzzed on the untrusted-input surface</strong> &mdash; eight targets under
         <code>er7/fuzz/</code>, smoke-run in CI.
       </li>
     </ul>

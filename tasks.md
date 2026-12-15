@@ -32,6 +32,33 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Follow-up audit and backlog pass, 2026-12-15
+
+- [x] **Fix segment-name escape/BOM handling (`er7-redact` §4.4, D1/D10/D23) and
+      bare-`MSH` separator retirement (`er7` §9.2, R21/R27).** Regression
+      tests in `er7-redact/tests/main.rs` and `er7/tests/main.rs` failed before
+      the fixes and pass afterwards; CLI `create_temporary` uses `checked_add(1)`
+      with no `saturating_*` in production code, and `bin/test-coverage` clears
+      `kache` wrapper environment variables locally.
+- [x] **Align Conduct, synthetic-data, skill, and `llms` documentation.**
+      Upgraded `er7-rust.github.io/CODE_OF_CONDUCT.md` to Contributor Covenant
+      3.0, removed all "redact first" real-message guidance in favor of
+      synthetic-only reproductions across root/site/issue templates, refreshed
+      `RFC.md`/`/rfc/`, `plan.md`, `index.md`, `er7-redact/index.md`,
+      `er7-rust-maintainer-skill/SKILL.md`, and synced both root and site
+      `llms.txt`/`llms.json`.
+- [x] **Advance Testing and Security backlog items.** Added `batch_readers` in
+      `er7/fuzz/` (eight fuzz targets total, `AI_STATEMENT.md` 1.10.0), zero-dep
+      deterministic property tests (`er7/tests/main.rs`), CLI golden snapshot
+      tests (`er7/tests/main.rs`, `er7-redact/tests/main.rs`), `--max-bytes <BYTES>`
+      input-size caps in both CLIs (`er7` §12.1/§12.4, `er7-redact` §10.1/§10.4),
+      and `## Allocation and complexity bounds` in `SECURITY.md`. Published
+      source line coverage via `bin/test-coverage`: 6,657/6,657 (100.00%).
+- [ ] **Publish the scoped `er7` 0.5.3, `serde-er7` 0.6.2, and `er7-redact` 0.7.3 releases and site.**
+      `er7` 0.5.3 and `serde-er7` 0.6.2 publish first, then `er7-redact` 0.7.3
+      (requiring `er7 = "0.5.3"`). Record protected workflow runs and Pages
+      deployment URLs after verification.
+
 ### Handoff, 2026-12-15
 
 The December 7 audit fixes, site onboarding, and CI changes landed in
@@ -441,11 +468,17 @@ this file, so check before starting one.
       tree; FAQ on repeating fields and custom delimiters; Rust-oriented
       glossary.
 - [x] Trusted Publishing for crates.io (done 2026-11-20; see `.github/workflows/publish.yml` and the detailed entry below).
-- [ ] Testing: ~~more fuzz targets (invalid escapes, malformed MSH, repeating
+- [x] Testing: ~~more fuzz targets (invalid escapes, malformed MSH, repeating
       fields)~~ done 2026-11-26 (`escape_custom_delimiters`, `malformed_header`,
-      `repeating_fields`; er7 spec §13.6); still open: `proptest` round-trip and path-consistency properties; CLI
-      snapshot tests; ~~`cargo-mutants` run on the suite~~ done for `er7`
-      2026-11-26 (er7 spec §13.6: 8 gaps closed, 2 equivalent mutants left);
+      `repeating_fields`; `er7` spec §13.6) and expanded 2026-12-15 with
+      `batch_readers` (8 targets total); deterministic zero-dependency
+      round-trip, query, and batch-reader property suite added 2026-12-15 in
+      `er7/tests/main.rs` (`generated_messages_round_trip_and_agree_across_queries_and_batch_readers`,
+      preserving R25); CLI golden snapshot tests added 2026-12-15 in
+      `er7/tests/main.rs` (`cli_snapshots_pin_outline_query_normalize_and_errors`)
+      and `er7-redact/tests/main.rs` (`cli_snapshots_pin_redact_report_uncovered_policy_and_errors`);
+      ~~`cargo-mutants` run on the suite~~ done for `er7`
+      2026-11-26 (`er7` spec §13.6: 8 gaps closed, 2 equivalent mutants left);
       `er7-redact` done the same day (its spec §11.6: 9 gaps closed, 9
       equivalent mutants left), and `serde-er7` too (its spec §7.6: 3 gaps
       closed, none left).
@@ -453,12 +486,13 @@ this file, so check before starting one.
       very large batches; opt-in parse logging. Note the VS Code audit found
       full debug symbols already expose parser state, so logging is low
       priority.
-- [ ] Security: documented review of parsing for allocation/DoS vectors
-      (one found and fixed 2026-11-26: the quadratic known-value sweep. The
-      shared-first-word case improved on 2026-12-15. Values with identical
-      words but different punctuation can still cause quadratic work.
-      See BENCHMARKS.md),
-      per-crate `SECURITY.md`; input-size limits in the CLIs.
+- [ ] Security: ~~documented review of parsing for allocation/DoS vectors~~
+      done 2026-12-15 in `SECURITY.md` (`## Allocation and complexity bounds`;
+      quadratic known-value sweep fixed 2026-11-26 and improved 2026-12-15 —
+      values with identical words but different punctuation can still cause
+      quadratic work, see `BENCHMARKS.md`), ~~input-size limits in the CLIs~~
+      done 2026-12-15 (`--max-bytes <BYTES>` in `er7` §12 and `er7-redact` §10);
+      still open: per-crate `SECURITY.md`.
 - [ ] Site: in-browser demo (WASM), unified API hub. Documentation search is
       declined: client-side search is a site non-goal
       (`er7-rust.github.io/AGENTS.md`).

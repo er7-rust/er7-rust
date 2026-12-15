@@ -2,7 +2,8 @@
 
 Goal: a production-grade, spec-driven Rust workspace for the ER7 encoding of
 HL7® v2 — the `er7` parser (zero runtime dependencies, enforced by a test),
-`serde-er7`, the `er7-redact` tool, and the isolated `er7-bench` —
+`serde-er7`, the `er7-redact` tool, and the isolated `er7-bench` and
+`er7-redact-bench` crates —
 professionalized for its real audience: healthcare professionals and the
 engineers who serve them, worldwide, in settings where a wrong claim has
 clinical cost.
@@ -67,9 +68,10 @@ multiple integration/example binaries, including zero-test example harnesses.
 
 ## Where the workspace stands (verified 2026-08-30)
 
-Three crates released independently on crates.io (er7 0.2.1, serde-er7 0.2.0,
-er7-redact 0.3.0, per `CHANGELOG.md`, re-checked against each crate's own
-`Cargo.toml` and against the crates.io API 2026-08-30). The root document
+Three crates released independently on crates.io (initially `er7` 0.2.1,
+`serde-er7` 0.2.0, `er7-redact` 0.3.0 on 2026-08-30; now at `er7` 0.5.3,
+`er7-redact` 0.7.3, and `serde-er7` 0.6.2 per `CHANGELOG.md` and each
+crate's `Cargo.toml`). The root document
 set is complete and unusually substantive — SECURITY.md documents checkable
 properties with the commands that check them, TRADEMARKS.md has a mark-by-mark
 table, and `bin/check-trademarks` enforces the fair-use rules mechanically.
@@ -104,15 +106,16 @@ posture. Open items for each are in `tasks.md`.
    where GitHub's community-health detection reads it, with a
    claim-accuracy clause added and the three linking documents repointed.
    Upgraded to Contributor Covenant 2.1 (2026-08-27), matching what
-   `spec/professionalization/index.md` rule 7 has named all along.
+   `spec/professionalization/index.md` rule 7 initially named, and later
+   upgraded to Contributor Covenant 3.0.
 
-2. **Compliance — licensing and trademarks.** The strongest of the five
+2. **Compliance — licensing and trademarks.** One of the strongest of the
    repositories here: TRADEMARKS.md, a checker, and an in-flight sweep
    extending coverage to rustdoc and crate metadata. The checker now runs
    in CI (`.github/workflows/ci.yml`) as well as from `make
    check-trademarks`, and the sweep landed 2026-08-26. The `LICENSES/`
-   directory with the five full license texts landed 2026-08-26 too
-   (REUSE convention, copied from `fhir-rust/LICENSES/`).
+   directory initially landed 2026-08-26 with five texts and now holds all
+   seven full license texts.
 
 3. **Security and supply chain.** SECURITY.md is the family's best (in-scope
    categories, documented non-vulnerabilities with spec citations, a

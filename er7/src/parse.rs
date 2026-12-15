@@ -239,7 +239,7 @@ impl Boundaries {
                         Line::Envelope
                     }
                     _ => {
-                        self.message = separator.or(self.message);
+                        self.message = separator;
                         Line::Message
                     }
                 }
@@ -395,13 +395,9 @@ impl<R: BufRead> Iterator for MessageReader<R> {
     type Item = io::Result<String>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        let mut current: Option<String> = None;
+        let mut current = self.pending.take();
         loop {
-            let line = match self.pending.take() {
-                Some(line) => Ok(Some(line)),
-                None => self.next_line(),
-            };
-            let line = match line {
+            let line = match self.next_line() {
                 Ok(Some(line)) => line,
                 Ok(None) => return current.map(Ok),
                 Err(e) => {
@@ -409,7 +405,6 @@ impl<R: BufRead> Iterator for MessageReader<R> {
                     return Some(Err(e));
                 }
             };
-            // A pending `MSH` is classified a second time, to the same effect.
             let kind = self.boundaries.classify(&line);
             match current.take() {
                 // An envelope segment ends whatever came before it and

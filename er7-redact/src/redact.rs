@@ -927,23 +927,25 @@ impl Pass<'_> {
             }
             NULL.to_string()
         } else {
-            let Some(replacement) = action.apply(&segment.name, self.key) else {
+            let decoded = er7::escape::unescape(&segment.name, &self.separators);
+            let Some(replacement) = action.apply(&decoded, self.key) else {
                 return Err(Error::NoOutput {
                     action: action.to_string(),
                     path: shareable_path(&path, self.original),
                 });
             };
-            if replacement == segment.name {
+            if replacement == decoded {
                 return Ok(());
             }
             er7::escape::escape(&replacement, &self.separators).into_owned()
         };
 
-        // A blank name loses a fieldless segment on reparse, and a header,
-        // envelope, standard, rule-named, or original segment name would
-        // shift occurrences or activate rules on replay.
+        // A blank or BOM-prefixed name drops or turns into a header on
+        // reparse, and a header, envelope, standard, rule-named, or original
+        // segment name would shift occurrences or activate rules on replay.
         let run = name.split(|c: char| !c.is_alphanumeric()).next();
         if name.trim().is_empty()
+            || name.starts_with('\u{feff}')
             || matches!(run, Some("MSH" | "FHS" | "BHS" | "BTS" | "FTS"))
             || is_standard_segment_id(&name)
             || self.rule_segments.contains(name.as_str())
@@ -1131,7 +1133,10 @@ impl Pass<'_> {
             && !self.named_segments.contains(&at.index)
             && !segment.name.is_empty()
             && !is_explicit_null(segment.name == NULL, &self.separators)
-            && let Some(action) = self.known.find(&segment.name.to_lowercase()).cloned()
+            && let Some(action) = self
+                .known
+                .find(&er7::escape::unescape(&segment.name, &self.separators).to_lowercase())
+                .cloned()
         {
             self.redact_segment_name(segment, at, &action)?;
         }

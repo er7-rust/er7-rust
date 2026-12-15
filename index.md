@@ -75,9 +75,12 @@ The questions an evaluation asks, answered in one place each:
 | Document | Answers |
 | -------- | ------- |
 | [`INSTALL.md`](INSTALL.md) | How do I install and run this? |
+| [`docs/`](docs/index.md) | Where do I start learning the crates, path syntax, and ER7 concepts? |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How do I help — with time, with code, or with money? |
+| [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | What community standards and claim-accuracy rules govern participation? |
 | [`RFC.md`](RFC.md) | What does this project want to learn, and what feedback would change it? |
 | [`SECURITY.md`](SECURITY.md) | How do I report a vulnerability, and what is in scope? |
+| [`PHI.md`](PHI.md) | What HIPAA identifiers does `er7-redact`'s default policy cover or leave untouched? |
 | [`GOVERNANCE.md`](GOVERNANCE.md) | Who decides what happens to this project, and how? |
 | [`NEWS.md`](NEWS.md) | What is new, where do updates appear, and who do I contact about press? |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed, change by change, across three independently versioned crates? |

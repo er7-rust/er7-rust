@@ -360,7 +360,7 @@ fn the_crate_has_one_runtime_dependency() {
     }
     assert_eq!(
         dependencies,
-        [r#"er7 = { path = "../er7", version = "0.5.2" }"#]
+        [r#"er7 = { path = "../er7", version = "0.5.3" }"#]
     );
 }
 
@@ -913,7 +913,13 @@ fn cli_never_panics_on_an_argument_that_is_not_utf8() {
     assert!(run(&[word("--"), bad]).contains("reading"));
     assert!(run(&[word("--policy"), bad]).contains("reading"));
     assert!(run(&[option]).contains("unknown option"));
-    for name in ["--rule", "--key", "--message", "--terminator"] {
+    for name in [
+        "--rule",
+        "--key",
+        "--message",
+        "--terminator",
+        "--max-bytes",
+    ] {
         assert!(run(&[word(name), bad]).contains("UTF-8"), "{name}");
     }
 }
@@ -1512,5 +1518,196 @@ fn cli_reports_a_failed_stdout_flush_on_cr_output() {
     assert!(
         stderr.contains("writing to standard output"),
         "expected write diagnostic, got {stderr:?}"
+    );
+}
+
+/// D1: a BOM-prefixed segment replacement would be stripped on reparse or turn
+/// into a header boundary in batch splitting, so it uses a safe placeholder.
+#[test]
+fn a_bom_prefixed_segment_replacement_uses_a_placeholder() {
+    for replacement in ["\u{feff}MSH", "\u{feff}LOCAL"] {
+        let policy = Policy::accept_all().posture(er7_redact::Posture::Reject(Action::Replace(
+            replacement.to_string(),
+        )));
+        let mut message = parse("MSH|^~\\&|A\rLOCAL|val");
+        let report = Redactor::new(policy).redact(&mut message).unwrap();
+        assert_eq!(message.segments[1].name, "REDACTED");
+        assert_eq!(report.len(), 3);
+        let reparsed = parse(&message.to_er7());
+        assert_eq!(reparsed.segments[1].name, "REDACTED");
+        let custom_policy = Policy::accept_all().posture(er7_redact::Posture::Reject(
+            Action::custom(move |_, _| Some(replacement.to_string())),
+        ));
+        let mut msg2 = parse("MSH|^~\\&|A\rOTHER|x");
+        Redactor::new(custom_policy).redact(&mut msg2).unwrap();
+        assert_eq!(msg2.segments[1].name, "REDACTED");
+    }
+}
+
+/// D10, D23: segment-name redaction under a rejecting posture or known-value
+/// sweep decodes escapes before running the action or matching, and compares
+/// against the decoded text so a second pass is a no-op.
+#[test]
+fn segment_name_redaction_decodes_escapes_and_stays_idempotent() {
+    // 1. Escaped replacement text (A^B -> A\S\B) must be idempotent on pass 2.
+    let policy = Policy::accept_all().posture(er7_redact::Posture::Reject(Action::Replace(
+        "A^B".to_string(),
+    )));
+    let redactor = Redactor::new(policy);
+    let mut message = parse("MSH|^~\\&|A\rLOCAL|x");
+    let first = redactor.redact(&mut message).unwrap();
+    assert_eq!(message.segments[1].name, "A\\S\\B");
+    assert_eq!(first.len(), 3);
+    let second = redactor.redact(&mut message).unwrap();
+    assert!(
+        second.is_empty(),
+        "second pass must be idempotent: {second}"
+    );
+
+    // 2. Rejecting posture passes decoded segment name to Mask/Custom.
+    let mask_policy = Policy::accept_all().posture(er7_redact::Posture::Reject(Action::Mask('*')));
+    let mut masked = parse("MSH|^~\\&|A\rZ\\S\\1|v");
+    Redactor::new(mask_policy).redact(&mut masked).unwrap();
+    assert_eq!(masked.segments[1].name, "***");
+
+    // 3. Known-value sweep decodes escapes in non-standard segment names and is idempotent.
+    let sweep_policy = Policy::parse("PID-5 replace REMOVED").unwrap();
+    let sweep_redactor = Redactor::new(sweep_policy);
+    let mut swept = parse("MSH|^~\\&|A\rPID|1||9||EVE\\S\\ONE\rEVE\\S\\ONE|note");
+    let sweep_first = sweep_redactor.redact(&mut swept).unwrap();
+    assert_eq!(swept.segments[2].name, "REMOVED");
+    assert_eq!(sweep_first.len(), 2);
+    let sweep_second = sweep_redactor.redact(&mut swept).unwrap();
+    assert!(
+        sweep_second.is_empty(),
+        "second sweep pass must be idempotent: {sweep_second}"
+    );
+}
+
+/// Pin exact CLI stdout, stderr, and exit codes across redact, --report,
+/// --uncovered, --show-policy, and error paths.
+#[test]
+fn cli_snapshots_pin_redact_report_uncovered_policy_and_errors() {
+    let input = "MSH|^~\\&|LAB|FAC|||20261215||ORU^R01|MSG00042|P|2.5\rPID|1||444333222||EVERYWOMAN^EVE||19800101\rNTE|1||spoke with EVERYWOMAN\r";
+
+    let (ok, stdout, stderr) = cli(&["-t", "lf"], input);
+    assert!(ok, "{stderr}");
+    assert_eq!(stderr, "");
+    assert_eq!(
+        stdout,
+        "MSH|^~\\&|LAB|FAC|||20261215||ORU^R01|MSG00042|P|2.5\nPID|1||73f419a72093eda0||REDACTED^REDACTED||1980\nNTE|1||REDACTED\n"
+    );
+
+    let (ok, stdout, stderr) = cli(&["--report"], input);
+    assert!(ok, "{stderr}");
+    assert_eq!(stderr, "");
+    assert_eq!(
+        stdout,
+        "\
+PID[1]-3[1].1.1  pseudonym
+PID[1]-5[1].1.1  replace REDACTED
+PID[1]-5[1].2.1  replace REDACTED
+PID[1]-7[1].1.1  first 4
+NTE[1]-3[1].1.1  replace REDACTED
+"
+    );
+
+    let (ok, stdout, stderr) = cli(&["--uncovered"], input);
+    assert!(ok, "{stderr}");
+    assert_eq!(stderr, "");
+    assert_eq!(
+        stdout,
+        "\
+MSH[1]-3[1].1.1
+MSH[1]-4[1].1.1
+MSH[1]-7[1].1.1
+MSH[1]-9[1].1.1
+MSH[1]-9[1].2.1
+MSH[1]-10[1].1.1
+MSH[1]-11[1].1.1
+MSH[1]-12[1].1.1
+PID[1]-1[1].1.1
+NTE[1]-1[1].1.1
+NTE[1]-3[1].1.1
+"
+    );
+
+    let (ok, stdout, stderr) = cli(&["--show-policy", "--rule", "ZTX-1 mask"], "");
+    assert!(ok, "{stderr}");
+    assert_eq!(stderr, "");
+    assert_eq!(
+        stdout,
+        "ZTX-1  mask *\n\naccept\nunrecognised  refuse\nknown-values  on\n"
+    );
+
+    let refused = cli(&["--rule", "PID-5 replace X"], "NOT_ER7_INPUT");
+    assert!(!refused.0);
+    assert_eq!(refused.1, "");
+    assert_eq!(
+        refused.2,
+        "er7-redact: error: message 1: message starts with a NOT segment, not the MSH, FHS, or BHS header that declares the delimiters\n"
+    );
+
+    let bad_rule = std::process::Command::new(env!("CARGO_BIN_EXE_er7-redact"))
+        .args(["--rule", "NO_SUCH_RULE"])
+        .output()
+        .unwrap();
+    assert_eq!(bad_rule.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&bad_rule.stderr),
+        "er7-redact: error: rule \"NO_SUCH_RULE\": expected a path and an action\n"
+    );
+}
+
+/// Spec §10.1, §10.4: `--max-bytes` rejects invalid arguments, admits inputs up
+/// to the byte limit, and rejects oversized stdin or file inputs before
+/// touching `-o`.
+#[test]
+fn cli_max_bytes_bounds_input_and_rejects_invalid_values() {
+    for (args, expected) in [
+        (vec!["--max-bytes"], "missing value for --max-bytes"),
+        (vec!["--max-bytes", "0"], "positive byte count"),
+        (vec!["--max-bytes", "abc"], "positive byte count"),
+    ] {
+        let (ok, stdout, stderr) = cli(&args, "");
+        assert!(!ok, "{args:?}");
+        assert!(stdout.is_empty(), "{args:?}: {stdout:?}");
+        assert!(stderr.contains(expected), "{args:?}: {stderr:?}");
+    }
+
+    let message = "MSH|^~\\&|LAB\rPID|1||9||EVERYWOMAN^EVE";
+    let exact = message.len().to_string();
+    let (ok, stdout, stderr) = cli(&["--max-bytes", &exact], message);
+    assert!(ok, "{stderr}");
+    assert!(!stdout.contains("EVERYWOMAN"), "{stdout:?}");
+
+    let one_under = (message.len() - 1).to_string();
+    let (ok, stdout, stderr) = cli(&["--max-bytes", &one_under], message);
+    assert!(!ok);
+    assert_eq!(stdout, "");
+    assert!(
+        stderr.contains("reading standard input: input exceeds --max-bytes"),
+        "{stderr:?}"
+    );
+
+    let dir = cli_support::TestDirectory::new();
+    let input = dir.path().join("in.er7");
+    let output = dir.path().join("out.er7");
+    std::fs::write(&input, message).unwrap();
+    std::fs::write(&output, "keep").unwrap();
+
+    let in_str = input.to_string_lossy().into_owned();
+    let out_str = output.to_string_lossy().into_owned();
+    let (ok, _, stderr) = cli(&["--max-bytes", &one_under, "-o", &out_str, &in_str], "");
+    assert!(!ok);
+    assert!(stderr.contains("input exceeds --max-bytes"), "{stderr:?}");
+    assert_eq!(std::fs::read_to_string(&output).unwrap(), "keep");
+
+    let (ok, _, stderr) = cli(&["--max-bytes", &exact, "-o", &out_str, &in_str], "");
+    assert!(ok, "{stderr}");
+    assert!(
+        !std::fs::read_to_string(&output)
+            .unwrap()
+            .contains("EVERYWOMAN")
     );
 }
