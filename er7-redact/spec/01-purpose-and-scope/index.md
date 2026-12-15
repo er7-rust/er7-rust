@@ -67,7 +67,7 @@ test that enforces it.
 
 | ID | Rule | Section |
 | -- | ---- | ------- |
-| D1 | Redaction rewrites leaf text only; the shape of the message is preserved. | [§4.1](../04-what-redaction-preserves/index.md) |
+| D1 | Redaction preserves segment order and field numbering. It rewrites leaf text and can replace non-standard segment labels as §4.4 describes. | [§4.1](../04-what-redaction-preserves/index.md) |
 | D2 | Redaction never creates a position the message did not carry. | [§4.2](../04-what-redaction-preserves/index.md) |
 | D3 | A leaf that carried no text is left empty; redaction never invents a value. | [§4.3](../04-what-redaction-preserves/index.md) |
 | D4 | An explicit null stays null; redaction never turns "clear this" into a value. | [§4.3](../04-what-redaction-preserves/index.md) |

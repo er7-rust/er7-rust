@@ -146,6 +146,8 @@ jobs:
       # Packaging them together lets Cargo verify each sibling against the
       # packaged er7 instead (family-policy §1.6).
       - run: cargo +stable package --locked -p er7 -p er7-redact -p serde-er7
+      - name: test registry and archive source checks
+        run: python3 bin/check-packaged-consumer-selftest
       - name: build a consumer against the packaged crates
         run: bin/check-packaged-consumer
       - name: compile and run site Rust examples against packaged crates

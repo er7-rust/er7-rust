@@ -32,48 +32,49 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
-### Handoff, 2026-12-08
+### Handoff, 2026-12-15
 
-**State, checked against the remotes, crates.io, and the deployed site:**
-`origin/main` at `00b55fc` across forges, CI green; `er7` 0.5.1, `serde-er7`
-0.6.1, and `er7-redact` 0.7.1 published on crates.io from `232b6a5` and
-tagged; deployed site current for those releases. Local `HEAD` is at
-`15f3663` (1 commit ahead of `origin/main`, adding
-`docs/audits/codex/2026-12-07.md`), and all 2026-12-07/08 remediation, CI,
-docs, site, and script changes (including removal of
-`docs/audits/codex/2026-12-07.md` and `## Unreleased` entries in
-`CHANGELOG.md`) are uncommitted in the working tree with crate versions
-left untouched.
+The December 7 audit fixes, site onboarding, and CI changes landed in
+`08d21f5`. The checkout was clean at `8abbb05` before this follow-up.
+Crate versions remain at `er7` 0.5.1, `serde-er7` 0.6.1, and `er7-redact`
+0.7.1. The last three hosted runs reviewed (48519671635, 48520399123,
+and Dependabot run 49345135857) failed. The last run failed only
+`cargo deny`.
 
-**Done since 2026-12-04:** the cryptography inventory and its lockfile check;
-the nine 2026-12-03 Codex audit findings and two follow-up gaps; the three
-patch releases; the signing-key rotation procedure; and on 2026-12-07/08 the
-nine findings of the second Codex audit, the CI speedup work, onboarding docs
-on the site (`/getting-started/`), `bin/check-site-examples`, registry-first
-`bin/check-packaged-consumer` checks, H-7 streaming-limit documentation, and
-re-measuring `registry.npmjs.org`.
+- [x] **Resolve the December 10 dependency blocker locally.**
+      `cargo update -p serde_json -p serde` respected the two-day minimum
+      age and moved `serde_json` to 1.0.157 (RUSTSEC-2026-0649 and
+      RUSTSEC-2026-0650) and `serde`, `serde_core`, and `serde_derive` to
+      1.0.230. Both workspace and fuzz `cargo deny check` runs passed,
+      as did `bin/check-cryptography`.
+- [x] **Preserve existing segment occurrences during redaction.** The
+      December 7 fix predicted which labels would survive. Three new
+      regressions in `er7-redact/tests/main.rs` failed before the fix
+      and pass with placeholder selection based on actual results.
+      They cover custom actions, unchanged sweep matches, and an
+      explicit-null label. See `er7-redact` §4.4 and §16.14.
+- [x] **Check package sources as well as versions.** The new
+      `python3 bin/check-packaged-consumer-selftest` checks both source
+      directions and the unpublished-version decision. A failed registry
+      resolution alone can no longer select the local archive. The
+      packaged consumer passed for local 0.5.1 and registry 0.5.1
+      (`er7-redact`) and 0.5.0 (`serde-er7`).
+- [ ] **Verify hosted CI on the follow-up commit.** The proposed patch
+      releases (`er7` 0.5.2 and `er7-redact` 0.7.2) and site publication
+      remain pending. `publish.yml` requires passing CI on the release
+      commit. The five-run timing comparison below is still open.
+- [ ] **TypeScript 7 for the site.** On December 15, `pnpm view` returned
+      7.0.2 as latest. Installed `svelte-check` 4.7.9 accepts TypeScript
+      5 or 6. The latest checker (4.8.0) and installed SvelteKit 3.5.2
+      both require at least 7.1.0 for TypeScript 7. Recheck when 7.1 is
+      available, then upgrade both compiler and checker together.
 
-**Verified evidence on this working tree:** `cargo fmt --check`, `cargo
-clippy --locked --workspace --all-targets -- -D warnings`, `cargo test
---locked --workspace`, strict `cargo rustdoc` (`-D warnings -D
-missing-docs`) for all three publishable crates, `bin/check-trademarks`,
-`bin/check-cryptography`, `bin/test-coverage-selftest`, `bin/test-coverage`
-(100.00%, 6,591/6,591 merged LCOV lines: `er7` 2,490, `er7-redact` 3,103,
-`serde-er7` 998), and `bash -n` across all 34 `run:` blocks in
-`.github/workflows/ci.yml` passed before the final Python helper script
-refinements (no Rust, `.md`, or `.svelte` files changed afterward); afterward,
-`pnpm --dir er7-rust.github.io check` (0 errors, 0 warnings), `pnpm --dir
-er7-rust.github.io build` (22 routes prerendered), `cargo package --locked
---allow-dirty -p er7 -p er7-redact -p serde-er7`,
-`bin/check-packaged-consumer` (`current` `0.5.1`, registry `min-er7-redact`
-`0.5.1`, registry `min-serde-er7` `0.5.0` all `ok`), and
-`bin/check-site-examples` (`ok (2 programs, 15 snippets)` across 8 routes)
-all passed.
-
-**Immediate next step on resume:** review and commit or squash the
-working-tree changes with `15f3663`, push to verify the hosted CI speedup
-item below, and run `make publish` for `er7-rust.github.io` when ready to
-deploy `/getting-started/` and the updated site pages.
+**Local verification.** The four checks passed across the workspace.
+`bin/test-coverage` reported 6,567/6,567 published lines with the local
+compiler cache disabled and a fresh coverage target. The cached run
+split `serde-er7` paths between the checkout and `/src`. The site passed
+`pnpm check` (zero warnings and errors), `pnpm build`, and
+`bin/check-site-examples` (2 programs and 15 snippets).
 
 **Waiting on the maintainer** (details in the sections below):
 
@@ -86,31 +87,10 @@ deploy `/getting-started/` and the updated site pages.
 **Waiting on conditions:** benchmarks need a quiet machine (M-16); debug
 launch checks need VS Code and Windows.
 
-**Note on Dependabot branches:** `er7-rust.github.io/package.json` on `main`
-is already at `@sveltejs/kit ^3.4.1` and `vite ^8.4.1` (SvelteKit 3 migration
-completed 2026-11-20); the two October remote Dependabot branches
-(`sveltejs/kit-3.0.0`, `vite-8.3.3`) are superseded stale branches.
 On 2026-12-10, Dependabot PRs #10 and #11 (`actions/setup-node` 7.2.0, pinned
 to `8fccf151`) were applied by hand and closed; the site moved to
 `@sveltejs/kit` 3.5.2 and `vite` 8.4.2; private vulnerability reporting
 was switched on for `er7-rust.github.io` (it was already on here).
-
-- [ ] **Blocker, 2026-12-10: `cargo deny` fails on RUSTSEC-2026-0649 and
-      RUSTSEC-2026-0650** (`serde_json` 1.0.156; fixed in 1.0.157), and
-      `serde`/`serde_core`/`serde_derive` 1.0.229 are yanked (1.0.230 is
-      out). `serde_json` comes in only as a dev or bench dependency
-      (`criterion`, `tinytemplate`, `serde-er7` tests); `serde` is a
-      runtime dependency of `serde-er7`. The fixed versions are younger than
-      `registry.global-min-publish-age = "2 days"`, so `cargo update`
-      holds them back. Once they are 2 days old (or the maintainer approves
-      a one-off override), run `cargo update -p serde_json -p serde`, the
-      four checks, `cargo deny check`, and push. The patch releases (`er7`
-      0.5.2, `er7-redact` 0.7.2; `serde-er7` has no unreleased change) and
-      `make publish` for the site wait on this, because `publish.yml`
-      requires a passing `ci.yml` run on the release commit.
-- [ ] **TypeScript 7 for the site.** `pnpm outdated` reports `typescript`
-      7.0.2 against the pinned `^6.0.3`. A major bump: confirm
-      `svelte-check` supports it, then run `pnpm check` and `pnpm build`.
 
 ### Codex audit, 2026-12-07 (commit `00b55fc`)
 
@@ -464,8 +444,9 @@ this file, so check before starting one.
       priority.
 - [ ] Security: documented review of parsing for allocation/DoS vectors
       (one found and fixed 2026-11-26: the quadratic known-value sweep. The
-      remaining worst case is many collected values sharing one first word;
-      see BENCHMARKS.md);
+      shared-first-word case improved on 2026-12-15. Values with identical
+      words but different punctuation can still cause quadratic work.
+      See BENCHMARKS.md),
       per-crate `SECURITY.md`; input-size limits in the CLIs.
 - [ ] Site: in-browser demo (WASM), unified API hub. Documentation search is
       declined: client-side search is a site non-goal
@@ -758,8 +739,12 @@ untrusted streams.
       (load average about 80) to measure.
 - [ ] **`Policy::append` still overwrites `unrecognised`** (H-5). Documented
       as deliberate; a stricter rule needs a spec decision.
-- [ ] **Values sharing a first word are all compared at each occurrence** of
-      it in the known-value sweep (H-4 residual).
+- [x] **Reduce comparisons for values sharing a first word** (H-4).
+      Measured before and after on 2026-12-15. At 4,096 values and notes
+      the Criterion estimate fell from 54.6 ms to 2.46 ms. The regression
+      `shared_first_words_do_not_crowd_one_bucket` checks distribution,
+      UTF-8 offsets, boundaries, and collection order. See
+      [the benchmark and remaining limits](BENCHMARKS.md#many-collected-values-sharing-one-word-2026-12-15).
 - [x] **Streaming limit is opt-in (docs guidance added 2026-12-07)** (H-7):
       `MessageReader::with_max_message_bytes`; the default stays unlimited
       until a breaking release, and `er7/docs/usage/index.md`,

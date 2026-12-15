@@ -86,10 +86,10 @@
       and shared test suites still require synthetic fixtures rather than redacted real records.
     </p>
     <p>
-      The design constraint is that the redacted message has to survive everything that was going to
-      be done to the original. So redaction rewrites <strong>leaf text only</strong>: the same
-      segments, fields, repetitions, components, and subcomponents come back out, and every path
-      that resolved to a value still resolves to one.
+      Redaction preserves <strong>segment order and field numbering</strong>.
+      It edits leaf text and can also replace non-standard segment labels that contain
+      sender text. The <code>null</code> action can collapse the contents of a field,
+      repetition, or component into one explicit null.
     </p>
   </div>
 
@@ -105,8 +105,8 @@
   </div>
   <p class="er7-caption">
     The record number is a stable pseudonym, the name is a placeholder, the birth date is a year —
-    and the assigning authority, the identifier type, and the sex are untouched, because none of
-    them identifies the patient.
+    and the built-in policy leaves the assigning authority, identifier type, and sex
+    unchanged in this example.
   </p>
 </section>
 

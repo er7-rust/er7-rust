@@ -11,9 +11,10 @@ to be done to the original.
 
 ## 4.1 The shape is preserved [D1]
 
-Redaction rewrites **leaf text only**. After a redaction:
+Redaction edits leaf text and, in the cases described in §4.4, non-standard
+segment labels. It preserves the following properties.
 
-- the same segments are present, with the same names, in the same order;
+- the same segments are present in the same order;
 - each segment has the same number of fields;
 - each field has the same number of repetitions;
 - each repetition has the same number of components;
@@ -92,26 +93,32 @@ write one ([§3.3](../03-actions/index.md)).
 
 ## 4.4 The delimiters are untouchable [D5]
 
-Fields 1 and 2 of a header segment — `MSH`, `FHS`, `BHS` — are the field
-separator and the encoding characters (`er7` R8). They are structure, not
-data, and neither a rule nor a posture ever changes them. A rule naming them is
-accepted, applied to nothing, and reported as nothing.
+Field 1 of a header segment (`MSH`, `FHS`, `BHS`) holds the field separator.
+Field 2 of the first header declares the encoding characters (`er7` R8).
+Neither a rule nor a posture changes these structural fields. A later
+header's field 2 is ordinary sender text, as [§2.6](../02-redaction-model/index.md)
+describes.
 
-Which fields are delimiters is decided by the segment name **as sent**. A
-rejecting posture or the sweep may rewrite a non-standard name, and that
-changes nothing about how the segment's fields are treated. A rewritten
-name is never blank, never has the standard three-character segment ID shape
-(`[A-Z][A-Z0-9]{2}`), never names an ID used by any rule in the policy or
-present in the original message, and its leading run of letters and digits
-is never `MSH`, `FHS`, `BHS`, `BTS`, or `FTS`: where the action would
-produce one, the name uses the first unused placeholder in `REDACTED`,
-`REDACTED2`, `REDACTED3`, …, skipping rule-named IDs and untouched
-surviving segment IDs. If redacting a segment's fields leaves the entire
-rendered segment line blank (for example, a whitespace or empty segment
-name under a whitespace field separator), its name is replaced with that
-safe placeholder and recorded in the report so the segment never vanishes
-on reparse (D1). So the segment survives a reparse, with its fields where
-they were.
+The segment name **as sent** determines how its fields are treated.
+A rejecting posture or the sweep may rewrite a non-standard name.
+A replacement needs a placeholder if it is blank, has the standard
+three-character shape (`[A-Z][A-Z0-9]{2}`), or matches a rule's segment
+ID or any original segment ID. The same applies if its leading run of
+letters and digits is `MSH`, `FHS`, `BHS`, `BTS`, or `FTS`.
+
+Choose the first placeholder in `REDACTED`, `REDACTED2`, `REDACTED3`, …
+that no rule names and no segment retains. This includes names left
+unchanged by a custom action or a known-value match, even if that
+name occurs later. Segments
+that need a placeholder can share it. Applying the same placeholder again
+produces no report entry. The same collision check applies to a `null`
+action on a segment name. If `""` is already a label, the new name uses
+the placeholder. The action still writes explicit nulls to eligible leaves.
+
+If redacting a segment's fields leaves the entire rendered line blank
+(for example, an empty name under a whitespace field separator), the
+redactor assigns the safe placeholder and records the change in the
+report. The segment survives reparsing with its fields in place (D1).
 
 A message whose `MSH-1` had been redacted would not parse; a message whose
 `MSH-2` had been redacted would parse into different values. Both are

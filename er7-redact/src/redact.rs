@@ -397,34 +397,19 @@ impl Redactor {
             Posture::Accept | Posture::Reject(Action::Keep) => None,
             Posture::Reject(action) => Some(action),
         };
-        let rule_segments: HashSet<String> = self
-            .policy
-            .rules
-            .iter()
-            .map(|rule| rule.path.segment.clone())
-            .collect();
-        let original_segments: HashSet<String> =
-            original.segments.iter().map(|s| s.name.clone()).collect();
-        let mut placeholder_reserved = rule_segments.clone();
-        if let Some(action) = fallback {
-            reserve_untouched_segments(
-                &mut placeholder_reserved,
-                original,
-                &self.policy.rules,
-                &names,
-                &counts,
-                action,
-                self.key,
-            );
-        }
         let mut pass = Pass {
             key: self.key,
             separators: message.separators,
             named: HashSet::new(),
             named_segments: HashSet::new(),
-            rule_segments,
-            original_segments,
-            placeholder_reserved,
+            rule_segments: self
+                .policy
+                .rules
+                .iter()
+                .map(|rule| rule.path.segment.as_str())
+                .collect(),
+            original_segments: original.segments.iter().map(|s| s.name.as_str()).collect(),
+            pending_names: HashMap::new(),
             report: Report::default(),
             known: KnownValues::default(),
             original,
@@ -455,22 +440,19 @@ impl Redactor {
                 };
                 pass.reject_the_rest(&mut message.segments[index], at, action)?;
             }
-        } else {
-            pass.reserve_unswept_segments(original);
-            if pass.collect {
-                // D23: only an accepting posture leaves unnamed text to sweep.
-                for index in 0..message.segments.len() {
-                    let at = At {
-                        name: &names[index],
-                        index,
-                        occurrence: counts[index],
-                    };
-                    pass.sweep_known_values(&mut message.segments[index], at)?;
-                }
+        } else if pass.collect {
+            // D23: only an accepting posture leaves unnamed text to sweep.
+            for index in 0..message.segments.len() {
+                let at = At {
+                    name: &names[index],
+                    index,
+                    occurrence: counts[index],
+                };
+                pass.sweep_known_values(&mut message.segments[index], at)?;
             }
         }
 
-        pass.preserve_blanked_segments(original, message, &names, &counts);
+        pass.finish_segment_names(message, &counts);
         Ok(pass.report)
     }
 
@@ -593,51 +575,20 @@ impl Redactor {
     }
 }
 
-/// Reserve segment IDs that survive a rejecting posture intact so placeholder
-/// generation never collides with them.
-fn reserve_untouched_segments(
-    reserved: &mut HashSet<String>,
-    original: &Message,
-    rules: &[crate::Rule],
-    names: &[String],
-    counts: &[usize],
-    action: &Action,
-    key: u64,
-) {
-    for (index, segment) in original.segments.iter().enumerate() {
-        if !is_standard_segment_id(&segment.name)
-            && !segment.name.is_empty()
-            && !is_explicit_null(segment.name == NULL, &original.separators)
-        {
-            let covered_by_rule = rules
-                .iter()
-                .any(|rule| matches_segment(&rule.path, &names[index], counts[index]));
-            if covered_by_rule
-                || (!matches!(action, Action::Custom(_))
-                    && action.apply(&segment.name, key).as_deref() == Some(segment.name.as_str()))
-            {
-                reserved.insert(segment.name.clone());
-            }
-        } else {
-            reserved.insert(segment.name.clone());
-        }
-    }
-}
-
 /// What a segment name becomes when its replacement cannot be one (D24).
 /// Letters are never delimiters, so it needs no escaping.
 const REDACTED_NAME: &str = "REDACTED";
 
 /// Pick `REDACTED`, or `REDACTED2`, `REDACTED3`, … when earlier names collide
 /// with an existing or rule-named segment ID.
-fn placeholder_segment_name(reserved: &HashSet<String>) -> String {
+fn placeholder_segment_name(reserved: &HashSet<&str>) -> String {
     if !reserved.contains(REDACTED_NAME) {
         return REDACTED_NAME.to_string();
     }
     let mut suffix = 2usize;
     loop {
         let candidate = format!("{REDACTED_NAME}{suffix}");
-        if !reserved.contains(&candidate) {
+        if !reserved.contains(candidate.as_str()) {
             return candidate;
         }
         suffix += 1;
@@ -733,11 +684,11 @@ struct Pass<'m> {
     /// intact while still redacting unnamed non-standard segment names.
     named_segments: HashSet<usize>,
     /// Segment IDs named by any rule in the policy.
-    rule_segments: HashSet<String>,
+    rule_segments: HashSet<&'m str>,
     /// Segment IDs present in the original message.
-    original_segments: HashSet<String>,
-    /// Segment IDs a fallback placeholder must not collide with.
-    placeholder_reserved: HashSet<String>,
+    original_segments: HashSet<&'m str>,
+    /// Report row to segment index for names awaiting a safe placeholder.
+    pending_names: HashMap<usize, usize>,
     report: Report,
     /// Every value a rule found at a named position, lowercase, paired
     /// with that rule's own action — first occurrence wins on a repeat.
@@ -752,46 +703,53 @@ struct Pass<'m> {
 }
 
 impl Pass<'_> {
-    fn reserve_unswept_segments(&mut self, original: &Message) {
-        for (index, segment) in original.segments.iter().enumerate() {
-            let swept = self.collect
-                && !is_standard_segment_id(&segment.name)
-                && !self.named_segments.contains(&index)
-                && !segment.name.is_empty()
-                && !is_explicit_null(segment.name == NULL, &self.separators)
-                && self.known.find(&segment.name.to_lowercase()).is_some();
-            if !swept {
-                self.placeholder_reserved.insert(segment.name.clone());
-            }
+    /// Choose one placeholder after all actions have run. Even a sweep hit
+    /// or a custom action may have left a later label untouched (§4.4).
+    fn finish_segment_names(&mut self, message: &mut Message, counts: &[usize]) {
+        if self.pending_names.is_empty() && !self.separators.field.is_whitespace() {
+            return;
         }
-    }
+        let mut reserved = self.rule_segments.clone();
+        reserved.extend(message.segments.iter().map(|segment| segment.name.as_str()));
+        let placeholder = placeholder_segment_name(&reserved);
 
-    fn preserve_blanked_segments(
-        &mut self,
-        original: &Message,
-        message: &mut Message,
-        names: &[String],
-        counts: &[usize],
-    ) {
+        // Keep each change in its original report position, dropping a
+        // provisional row if the segment already had the chosen name.
+        if !self.pending_names.is_empty() {
+            self.report.changes = std::mem::take(&mut self.report.changes)
+                .into_iter()
+                .enumerate()
+                .filter_map(|(row, change)| {
+                    if let Some(&index) = self.pending_names.get(&row) {
+                        message.segments[index].name.clone_from(&placeholder);
+                        if change.path.segment == placeholder {
+                            return None;
+                        }
+                    }
+                    Some(change)
+                })
+                .collect();
+        }
+
         for (index, segment) in message.segments.iter_mut().enumerate() {
-            if segment.to_er7(&message.separators).trim().is_empty()
-                && !original.segments[index]
-                    .to_er7(&original.separators)
+            if segment.name.trim().is_empty()
+                && segment.to_er7(&self.separators).trim().is_empty()
+                && !self.original.segments[index]
+                    .to_er7(&self.separators)
                     .trim()
                     .is_empty()
             {
-                let placeholder = placeholder_segment_name(&self.placeholder_reserved);
                 segment.name.clone_from(&placeholder);
                 self.report.changes.push(Change {
                     path: Path {
-                        segment: names[index].clone(),
+                        segment: self.original.segments[index].name.clone(),
                         segment_occurrence: Some(counts[index]),
                         field: None,
                         repetition: None,
                         component: None,
                         subcomponent: None,
                     },
-                    action: Action::Replace(placeholder),
+                    action: Action::Replace(placeholder.clone()),
                 });
             }
         }
@@ -961,13 +919,13 @@ impl Pass<'_> {
             component: None,
             subcomponent: None,
         };
-        if action == &Action::Null {
+        let name = if action == &Action::Null {
             if self.separators.is_delimiter('"') {
                 return Err(Error::NullUnrepresentable {
                     path: shareable_path(&path, self.original),
                 });
             }
-            segment.name = NULL.to_string();
+            NULL.to_string()
         } else {
             let Some(replacement) = action.apply(&segment.name, self.key) else {
                 return Err(Error::NoOutput {
@@ -978,24 +936,24 @@ impl Pass<'_> {
             if replacement == segment.name {
                 return Ok(());
             }
-            let name = er7::escape::escape(&replacement, &self.separators).into_owned();
-            // A blank name loses a fieldless segment on reparse, and a header,
-            // envelope, standard, rule-named, or original segment name would
-            // shift occurrences or activate rules on replay.
-            let run = name.split(|c: char| !c.is_alphanumeric()).next();
-            let name = if name.trim().is_empty()
-                || matches!(run, Some("MSH" | "FHS" | "BHS" | "BTS" | "FTS"))
-                || is_standard_segment_id(&name)
-                || self.rule_segments.contains(&name)
-                || self.original_segments.contains(&name)
-            {
-                placeholder_segment_name(&self.placeholder_reserved)
-            } else {
-                name
-            };
-            if name == segment.name {
-                return Ok(());
-            }
+            er7::escape::escape(&replacement, &self.separators).into_owned()
+        };
+
+        // A blank name loses a fieldless segment on reparse, and a header,
+        // envelope, standard, rule-named, or original segment name would
+        // shift occurrences or activate rules on replay.
+        let run = name.split(|c: char| !c.is_alphanumeric()).next();
+        if name.trim().is_empty()
+            || matches!(run, Some("MSH" | "FHS" | "BHS" | "BTS" | "FTS"))
+            || is_standard_segment_id(&name)
+            || self.rule_segments.contains(name.as_str())
+            || self.original_segments.contains(name.as_str())
+        {
+            // The original ID is free unless another occurrence survives.
+            self.pending_names
+                .insert(self.report.changes.len(), at.index);
+            segment.name.clear();
+        } else {
             segment.name = name;
         }
         self.report.changes.push(Change {
@@ -1297,26 +1255,18 @@ fn null_field() -> Field {
 /// would otherwise match constantly across ordinary clinical text.
 const MIN_KNOWN_VALUE_LENGTH: usize = 3;
 
-/// The values the sweep looks for, in the order they were collected, with
-/// two indexes that keep the sweep linear in the size of the message
-/// rather than quadratic (D23, spec §2.10).
-///
-/// A whole-word occurrence of a value starts where the leaf has a word
-/// boundary, so it starts at one of the leaf's alphanumeric runs. When the
-/// value itself starts with an alphanumeric character, that run is exactly
-/// the value's own first run. So a leaf only needs checking against the
-/// values filed under its own runs, plus the few values that start with
-/// something else, which are always checked.
+/// A whole-word match contains every alphanumeric run of the value
+/// intact (D23, spec §2.10). Indexing any one run is therefore sufficient,
+/// even for a value that starts or ends with punctuation.
 #[derive(Default)]
 struct KnownValues {
     /// Every value and its action, first-collected first.
     values: Vec<(String, Action)>,
     /// The values already collected, so a repeat is found in O(1).
     seen: HashSet<String>,
-    /// `(index, prefix_len)` into `values`, keyed by each value's first
-    /// alphanumeric run (`prefix_len` is the byte length of any leading
-    /// non-alphanumeric prefix such as `(` in `(919)379-1212`).
-    by_first_word: HashMap<String, Vec<(usize, usize)>>,
+    /// Each entry holds the value's collection index and the selected
+    /// run's byte offset within that value, in collection order.
+    by_word: HashMap<String, Vec<(usize, usize)>>,
     /// Indexes into `values` that contain no alphanumeric characters at all.
     unindexed: Vec<usize>,
 }
@@ -1333,15 +1283,15 @@ impl KnownValues {
             return;
         }
         let index = self.values.len();
-        if let Some((prefix_len, _)) = value.char_indices().find(|&(_, c)| c.is_alphanumeric()) {
-            let run_end = value[prefix_len..]
-                .find(|c: char| !c.is_alphanumeric())
-                .map_or(value.len(), |n| prefix_len + n);
-            let key = value[prefix_len..run_end].to_string();
-            self.by_first_word
-                .entry(key)
+        // A common title or area code should not bring every value
+        // into the same bucket when a later word distinguishes them.
+        let selected = alphanumeric_runs(&value)
+            .min_by_key(|&(_, word)| self.by_word.get(word).map_or(0, Vec::len));
+        if let Some((offset, word)) = selected {
+            self.by_word
+                .entry(word.to_string())
                 .or_default()
-                .push((index, prefix_len));
+                .push((index, offset));
         } else {
             self.unindexed.push(index);
         }
@@ -1353,11 +1303,11 @@ impl KnownValues {
     fn find(&self, leaf: &str) -> Option<&Action> {
         let mut best: Option<usize> = None;
         for (run_start, word) in alphanumeric_runs(leaf) {
-            for &(index, prefix_len) in self.by_first_word.get(word).into_iter().flatten() {
+            for &(index, offset) in self.by_word.get(word).into_iter().flatten() {
                 if best.is_some_and(|b| index >= b) {
-                    continue;
+                    break;
                 }
-                let Some(start) = run_start.checked_sub(prefix_len) else {
+                let Some(start) = run_start.checked_sub(offset) else {
                     continue;
                 };
                 if matches_whole_word_at(leaf, start, &self.values[index].0) {
@@ -1467,8 +1417,7 @@ mod tests {
 
     #[test]
     fn preserves_the_shape() {
-        // D1: redaction rewrites leaf text and nothing else, so every path
-        // that resolved to a value before still resolves to one.
+        // D1: these leaf edits preserve the number of nodes at each level.
         let before = shape(&message());
         for rules in [
             vec!["PID-5 replace REDACTED"],
@@ -2377,6 +2326,27 @@ mod tests {
     }
 
     #[test]
+    fn shared_first_words_do_not_crowd_one_bucket() {
+        let mut known = KnownValues::default();
+        for i in 0..1024 {
+            known.insert(format!("示例 {i}"), &Action::Replace(i.to_string()));
+        }
+        assert!(known.by_word.values().all(|bucket| bucket.len() == 1));
+        assert_eq!(known.find("示例 missing"), None);
+        assert_eq!(known.find("示例 10230"), None);
+        assert_eq!(known.find("x示例 1023"), None);
+        assert_eq!(known.find("1023"), None);
+        assert_eq!(
+            known.find("«示例 1023»"),
+            Some(&Action::Replace("1023".into()))
+        );
+        assert_eq!(
+            known.find("示例 1023, 示例 7"),
+            Some(&Action::Replace("7".into()))
+        );
+    }
+
+    #[test]
     fn the_known_value_index_matches_what_a_full_scan_would() {
         // D23: the index is an optimisation, so it must find exactly what
         // checking every known value would. A value starting with a
@@ -2687,7 +2657,7 @@ mod tests {
 
     #[test]
     fn sweep_indexes_punctuation_prefixed_phone_numbers_and_avoids_quadratic_rescan() {
-        // H-4: phone numbers starting with `(` are indexed by their first
+        // H-4: phone numbers starting with `(` are indexed by an
         // alphanumeric run rather than falling into `unindexed`.
         let mut message = er7::parse(
             "MSH|^~\\&|LAB\r\

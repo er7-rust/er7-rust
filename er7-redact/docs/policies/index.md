@@ -206,9 +206,15 @@ unrecognised  refuse
 known-values  on
 ```
 
-Everything below the header becomes `REDACTED`. Add `keep` rules for what
-a test actually needs. This is the only thing that covers a local `Z`
-segment, since no curated list can know what is in one.
+The default replaces text below the header with `REDACTED`, including
+text in local `Z` segments. Add `keep` rules for what a test needs.
+Empty and explicit-null leaves stay as sent.
+
+Non-standard segment labels can also contain sender text. When a label
+needs a placeholder, the redactor skips names reserved by rules or kept
+by another segment. For example, if a custom action preserves an existing
+`REDACTED` label, the placeholder starts at `REDACTED2`. This keeps
+`REDACTED[1]` pointing to the original segment.
 
 ### `accept_all` and `reject_all` — the bare postures
 

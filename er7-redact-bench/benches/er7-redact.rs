@@ -15,7 +15,7 @@
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use er7::Message;
-use er7_redact::{Policy, Redactor};
+use er7_redact::{Action, Policy, Redactor};
 use std::hint::black_box;
 
 /// The HL7® v2 reference `ADT^A08` example — the same shape every sample
@@ -131,5 +131,32 @@ fn bench_posture(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, bench_redact, bench_posture);
+/// Exercise D23 with a common first word and distinct second words.
+fn bench_shared_first_word(c: &mut Criterion) {
+    let redactor = Redactor::new(Policy::accept_all().with("ZXX-1", Action::Clear).unwrap());
+    let mut group = c.benchmark_group("shared_first_word");
+    for count in [512, 1024, 2048, 4096] {
+        let values = (0..count)
+            .map(|i| format!("sample {i}"))
+            .collect::<Vec<_>>()
+            .join("~");
+        let notes = vec!["sample missing"; count].join("~");
+        let message = er7::parse(&format!("MSH|^~\\&\rZXX|{values}|{notes}")).unwrap();
+        group.bench_function(count.to_string(), |b| {
+            b.iter_batched(
+                || message.clone(),
+                |mut input| black_box(redactor.redact(black_box(&mut input)).unwrap()),
+                BatchSize::SmallInput,
+            );
+        });
+    }
+    group.finish();
+}
+
+criterion_group!(
+    benches,
+    bench_redact,
+    bench_posture,
+    bench_shared_first_word
+);
 criterion_main!(benches);

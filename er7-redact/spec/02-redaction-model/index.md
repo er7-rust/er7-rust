@@ -354,13 +354,15 @@ scalars and is skipped. `İX` lowercases to `i`, U+0307 (combining dot
 above), and `x`, so it reaches the threshold. The named position receives
 its rule's action in both cases.
 
-**Cost.** The sweep is linear in the size of the message for ordinary
-input. Collected values (including punctuation-prefixed values such as phone
-numbers) are indexed by their first alphanumeric run and matched at each
-candidate offset rather than rescanning the full leaf, so a leaf is only
-checked against values filed under its own runs (plus any purely
-non-alphanumeric values). Many values that share one first word are still
-each checked against a leaf holding that word.
+**Cost.** Each collected value is indexed under one of its alphanumeric
+runs. At insertion, choose the run with the fewest candidates so far,
+breaking ties in reading order. For example, after `sample 1` is filed
+under `sample`, file `sample 2` under `2`. A whole-word match contains
+every run intact. The sweep uses the selected run's byte offset to check
+the entire value and both boundaries. Collection order still decides
+which action wins. Values without alphanumeric characters require a
+separate search. Many values with the same set of runs can still share
+a bucket and make the sweep quadratic.
 
 **Where the sweep looks.** Every leaf that carries text and that no rule
 or posture already touched — the same set [`uncovered`](#29-what-no-rule-names-d22)

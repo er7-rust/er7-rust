@@ -206,9 +206,13 @@ lets Cargo verify each sibling against the packaged `er7`.
 `bin/check-packaged-consumer` then unpacks the three archives and builds both
 a combined consumer against the packaged `er7` and an isolated consumer per
 sibling (`er7-redact`, `serde-er7`) pinned to that sibling's declared
-minimum `er7` version, asserting the resolved `er7` version in `Cargo.lock`
-before running each smoke test. It checks the MSH-2 header decision and a
-round trip through each crate.
+minimum `er7` version. Each check verifies both the version and the
+source in `Cargo.lock`. The combined consumer uses the local archive.
+Each minimum uses the registry unless it equals the packaged version
+and the crates.io index confirms that version has yet to be published.
+A yanked version, a failed index lookup, or a resolution failure for a
+published version fails the check. The smoke tests check the MSH-2
+header decision and a round trip through each crate.
 
 The release order follows: **publish `er7` first**. The publish workflow
 packages one crate at a time, so it refuses a sibling until the `er7` it

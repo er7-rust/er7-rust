@@ -1402,6 +1402,54 @@ fn a_rewritten_segment_name_never_collides_with_existing_or_rule_paths() {
     );
 }
 
+/// D1: a null action cannot move an existing null label to occurrence two.
+#[test]
+fn a_null_action_preserves_an_existing_null_label() {
+    let redactor = Redactor::new(Policy::parse("reject null").unwrap());
+    let mut message = parse("MSH|^~\\&\rLOCAL|first\r\"\"|second");
+    redactor.redact(&mut message).unwrap();
+    assert_eq!(message.to_er7(), "MSH|^~\\&\rREDACTED|\"\"\r\"\"|\"\"");
+    assert!(redactor.redact(&mut message).unwrap().is_empty());
+}
+
+/// D1, D24: only the callback itself knows which original IDs survive.
+#[test]
+fn a_placeholder_skips_names_kept_by_a_custom_action() {
+    use std::sync::{Arc, Mutex};
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&calls);
+    let action = Action::custom(move |value, _| {
+        log.lock().unwrap().push(value.to_string());
+        Some(if value == "LOCAL" { "" } else { value }.to_string())
+    });
+    let policy = Policy::accept_all().posture(er7_redact::Posture::Reject(action));
+    let mut message = parse("MSH|^~\\&\rLOCAL|first\rREDACTED|second");
+    let report = Redactor::new(policy).redact(&mut message).unwrap();
+    assert_eq!(message.segments[1].name, "REDACTED2");
+    assert_eq!(
+        message.query("REDACTED[1]-1").unwrap().as_deref(),
+        Some("second")
+    );
+    assert_eq!(report.len(), 1);
+    assert_eq!(
+        *calls.lock().unwrap(),
+        ["LOCAL", "first", "REDACTED", "second"]
+    );
+}
+
+/// D1, D23: a sweep hit can keep a label even though the named leaf changed.
+#[test]
+fn a_placeholder_skips_names_kept_by_the_sweep() {
+    let policy = Policy::parse("PID-1 clear\nPID-2 replace REDACTED").unwrap();
+    let mut message = parse("MSH|^~\\&\rPID|SAMPLE|redacted\rZ_SAMPLE|one\rREDACTED|two");
+    Redactor::new(policy).redact(&mut message).unwrap();
+    assert_eq!(message.segments[2].name, "REDACTED2");
+    assert_eq!(
+        message.query("REDACTED[1]-1").unwrap().as_deref(),
+        Some("two")
+    );
+}
+
 /// D1: clearing the last visible value in a whitespace-named segment with a
 /// whitespace field separator keeps the segment from vanishing on reparse.
 #[test]

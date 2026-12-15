@@ -280,6 +280,17 @@ covered. A custom action could also perform caller-visible work while
 the caller was only asking for paths. Both diverged from the positional
 meaning of [§2.9](../02-redaction-model/index.md).
 
+## 16.14 Segment labels kept by an action (D1, D24)
+
+The placeholder check in §4.4 predicted which labels would survive.
+It missed a custom action that kept a label and a known-value match
+whose action returned its input. Either could shift the original
+`REDACTED[1]` to `REDACTED[2]`. Choose the placeholder once the actual
+results are known. Calling a custom action to predict its result would
+run caller code twice. The `null` action also bypassed name checks,
+so a label of `""` could acquire an earlier occurrence. Apply the same
+collision check to every replacement label.
+
 ---
 
 HL7®, and FHIR® are the registered trademarks of Health Level Seven

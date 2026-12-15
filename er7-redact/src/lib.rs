@@ -13,11 +13,10 @@
 //! Remove patient detail from HL7® v2 messages in the ER7 pipe-hat
 //! encoding — without breaking the message.
 //!
-//! A redacted message still parses, still declares the same delimiters,
-//! and still holds a value in every position that held one before, so
-//! everything downstream of it behaves the way it did on the original.
-//! That is the whole design: redaction rewrites leaf text and nothing else
-//! (D1).
+//! Redaction preserves delimiters, segment order, and field numbering
+//! (D1). It edits leaf text and can replace non-standard segment labels
+//! that carry sender text. [`Action::Null`] can collapse the contents of
+//! a field, repetition, or component into one explicit null.
 //!
 //! # Trademarks
 //!

@@ -12,12 +12,14 @@ running its smoke test. See spec/01-family-policy/index.md §1.6.
 
 from __future__ import annotations
 
+import json
 import os
 import pathlib
 import shutil
 import subprocess
 import tarfile
 import tomllib
+import urllib.request
 
 WORKSPACE = pathlib.Path(__file__).resolve().parent.parent
 
@@ -45,11 +47,21 @@ def sibling_min_er7(manifest_path: pathlib.Path) -> str:
     return normalize_semver_floor(raw)
 
 
+def unpublished(version: str) -> bool:
+    """Only allow a local fallback when the public index confirms absence."""
+    with urllib.request.urlopen("https://index.crates.io/3/e/er7", timeout=30) as response:
+        versions = {json.loads(line)["vers"] for line in response}
+    if not versions:
+        raise SystemExit("empty crates.io index entry for er7")
+    return version not in versions
+
+
 def assert_locked_er7(
     lock_path: pathlib.Path,
     expected_version: str,
     label: str,
-    require_registry: bool = False,
+    *,
+    require_registry: bool,
 ) -> None:
     lock = tomllib.loads(lock_path.read_text(encoding="utf-8"))
     er7_pkgs = [pkg for pkg in lock.get("package", []) if pkg.get("name") == "er7"]
@@ -62,12 +74,11 @@ def assert_locked_er7(
         raise SystemExit(
             f"{label}: expected er7 {expected_version} in Cargo.lock, resolved {actual}"
         )
-    if require_registry:
-        source = er7_pkgs[0].get("source") or ""
-        if not source.startswith("registry+"):
-            raise SystemExit(
-                f"{label}: expected registry er7 {expected_version} in Cargo.lock, got source {source!r}"
-            )
+    source = er7_pkgs[0].get("source", "")
+    if require_registry and not source.startswith("registry+"):
+        raise SystemExit(f"{label}: expected registry er7, got source {source!r}")
+    if not require_registry and source:
+        raise SystemExit(f"{label}: expected packaged er7, got source {source!r}")
 
 
 def main() -> None:
@@ -109,7 +120,7 @@ def main() -> None:
         main_rs: str,
         expected_er7: str,
         *,
-        fallback_patch: str | None = None,
+        require_registry: bool,
     ) -> None:
         cdir = consumer_root / name
         (cdir / "src").mkdir(parents=True, exist_ok=True)
@@ -118,20 +129,16 @@ def main() -> None:
         (cdir / "src/main.rs").write_text(main_rs, encoding="utf-8")
         manifest = str(manifest_path)
 
-        require_registry = fallback_patch is not None
+        generate = ["cargo", "generate-lockfile", "--manifest-path", manifest]
         try:
-            subprocess.run(
-                ["cargo", "generate-lockfile", "--manifest-path", manifest],
-                check=True,
-            )
+            subprocess.run(generate, check=True)
         except subprocess.CalledProcessError:
-            if fallback_patch is None:
+            if not require_registry or expected_er7 != er7_version or not unpublished(expected_er7):
                 raise
+            print(f"{name}: er7 {expected_er7} unpublished, testing the local archive")
+            fallback_patch = f'\n[patch.crates-io]\ner7 = {{ path = "{er7_pkg_path}" }}\n'
             manifest_path.write_text(cargo_toml + fallback_patch, encoding="utf-8")
-            subprocess.run(
-                ["cargo", "generate-lockfile", "--manifest-path", manifest],
-                check=True,
-            )
+            subprocess.run(generate, check=True)
             require_registry = False
 
         assert_locked_er7(
@@ -190,13 +197,8 @@ er7 = {{ path = "{er7_pkg_path}" }}
     println!("packaged consumer (current): ok");
 }
 """
-    run_consumer("current", combined_toml, combined_main, er7_version)
+    run_consumer("current", combined_toml, combined_main, er7_version, require_registry=False)
 
-    redact_fallback = (
-        f'\n[patch.crates-io]\ner7 = {{ path = "{er7_pkg_path}" }}\n'
-        if redact_min == er7_version
-        else None
-    )
     redact_toml = f"""[package]
 name = "packaged-consumer-er7-redact"
 version = "0.0.0"
@@ -231,14 +233,9 @@ er7-redact = {{ path = "{redact_pkg_path}" }}
         redact_toml,
         redact_main,
         redact_min,
-        fallback_patch=redact_fallback,
+        require_registry=True,
     )
 
-    serde_fallback = (
-        f'\n[patch.crates-io]\ner7 = {{ path = "{er7_pkg_path}" }}\n'
-        if serde_min == er7_version
-        else None
-    )
     serde_toml = f"""[package]
 name = "packaged-consumer-serde-er7"
 version = "0.0.0"
@@ -270,7 +267,7 @@ serde_json = "1"
         serde_toml,
         serde_main,
         serde_min,
-        fallback_patch=serde_fallback,
+        require_registry=True,
     )
 
 

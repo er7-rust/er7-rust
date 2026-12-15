@@ -61,8 +61,9 @@ The load-bearing constraints. Each maps to a numbered rule in
 [`spec/01-purpose-and-scope/index.md`](spec/01-purpose-and-scope/index.md)
 §1.4 and is expanded in the matching topical guide.
 
-1. **Do not move the shape.** Redaction rewrites leaf text and nothing else
-   (D1). A redaction that shifts a field is worse than none: the message
+1. **Do not move the shape.** Redaction rewrites leaf text and can replace
+   non-standard segment names as §4.4 describes (D1).
+   A redaction that shifts a field is worse than none: the message
    looks fine and says something else. `Action::Null` is the one documented
    exception. See [`AGENTS/conventions.md`](AGENTS/conventions.md).
 2. **Do not invent.** No position is created (D2), no empty leaf is filled

@@ -226,18 +226,42 @@ Two changes made the difference:
   whole list. With 5,000, 10,000, and 20,000 repetitions it took 1.05 s,
   4.31 s, and 19.2 s; with the sweep off, under 0.1 s. Because the sweep is
   on by default and the input is untrusted, this was a denial-of-service
-  vector. Values are now indexed by their first word, so a leaf is only
+  vector. The first fix indexed values by their first word, so a leaf was only
   checked against values that could start at one of its word boundaries
-  (`er7-redact` spec §2.10). The same three sizes now take 0.01–0.02 s.
-  The index costs about 20 MiB on the 100,000-repetition message.
+  (`er7-redact` spec §2.10). The same three sizes then took 0.01–0.02 s.
+  The index cost about 20 MiB on the 100,000-repetition message.
 - **The uncovered list is only computed for `--uncovered`.** Normal output
   no longer builds and keeps a list of every gap in every message, which
   is the 115 → 73 MiB drop on the batch.
 
-The remaining worst case: many collected values that share one first word
-(`x 1`, `x 2`, …) are all checked against any leaf holding that word.
-That is still quadratic in the number of such values, and is recorded in
-`tasks.md` under the allocation/DoS review.
+### Many collected values sharing one word, 2026-12-15
+
+`shared_first_word` collects `sample 0`, `sample 1`, and so on from
+`ZXX-1` and checks the same number of `sample missing` notes in `ZXX-2`.
+The first index compared every value at every occurrence of `sample`.
+The revised index chooses the word with the fewest candidates so far.
+
+| Values and notes each | First word | Least populated word |
+| ---: | ---: | ---: |
+| 512 | 0.959 ms | 0.296 ms |
+| 1,024 | 3.36 ms | 0.589 ms |
+| 2,048 | 13.4 ms | 1.23 ms |
+| 4,096 | 54.6 ms | 2.46 ms |
+
+Criterion point estimates on a busy Apple Silicon Mac with Rust 1.100.1.
+These local runs show how this input scales. The other tables retain
+their original measurement dates. To repeat the comparison, use
+`--save-baseline shared-before` on the first implementation and
+`--baseline shared-before` on the second with this command.
+
+```sh
+cargo bench --locked -p er7-redact-bench --bench er7-redact -- \
+  shared_first_word --sample-size 10 --warm-up-time 1 --measurement-time 2 --noplot
+```
+
+Values that differ only in punctuation can share all their words, and
+punctuation-only values need separate searches. Both cases can still
+require quadratic work.
 
 ### `serde-er7`, five JSON serializations of a parsed message
 

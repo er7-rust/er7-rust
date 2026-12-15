@@ -26,10 +26,13 @@ and never lands in a patch
   `Policy::unrecognised` is `Unrecognised::Apply(Action::Keep)`, matching its
   fail-closed `Error::NoReplacement` runtime behavior.
 - `er7-redact`: rewriting a non-standard segment name never collides with an
-  original segment ID, a standard three-character segment ID, or a segment ID
-  named by a rule (selecting `REDACTED`, `REDACTED2`, … on collision), and a
-  segment whose rendered line becomes blank after redacting its fields is
-  preserved with a safe placeholder name so it never vanishes on reparse.
+  surviving segment ID, a standard three-character segment ID, or a segment ID
+  named by a rule. Placeholder selection accounts for labels kept by custom
+  actions, known-value matches, and explicit nulls. A segment whose rendered
+  line becomes blank after redaction receives a placeholder so it survives
+  reparsing.
+- `er7-redact` checks fewer candidates when many known values share a
+  first word. The first matching value in collection order still wins.
 - `er7`: `split_messages` and `read_messages` retire closed `FHS`/`BHS`/`MSH`
   separators when consuming `BTS` and `FTS` trailers or opening a new header, so
   subsequent standalone messages keep local segments such as `BTS!LOCAL`.
