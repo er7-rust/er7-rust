@@ -54,10 +54,20 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       input-size caps in both CLIs (`er7` §12.1/§12.4, `er7-redact` §10.1/§10.4),
       and `## Allocation and complexity bounds` in `SECURITY.md`. Published
       source line coverage via `bin/test-coverage`: 6,657/6,657 (100.00%).
-- [ ] **Publish the scoped `er7` 0.5.3, `serde-er7` 0.6.2, and `er7-redact` 0.7.3 releases and site.**
-      `er7` 0.5.3 and `serde-er7` 0.6.2 publish first, then `er7-redact` 0.7.3
-      (requiring `er7 = "0.5.3"`). Record protected workflow runs and Pages
-      deployment URLs after verification.
+- [x] **Publish the scoped `er7` 0.5.3, `serde-er7` 0.6.2, and `er7-redact` 0.7.3 releases and site.**
+      Signed commit `543d6db` and signed tags `er7-v0.5.3`, `serde-er7-v0.6.2`,
+      and `er7-redact-v0.7.3` passed
+      [CI](https://github.com/er7-rust/er7-rust/actions/runs/49638806963).
+      Protected `publish.yml` workflows published
+      [`er7` 0.5.3](https://github.com/er7-rust/er7-rust/actions/runs/49656362962),
+      [`serde-er7` 0.6.2](https://github.com/er7-rust/er7-rust/actions/runs/49656387544),
+      and [`er7-redact` 0.7.3](https://github.com/er7-rust/er7-rust/actions/runs/49675499939)
+      after maintainer approval of the `release` environment, and all three
+      versions are live in the crates.io sparse index. The
+      [Pages deployment](https://github.com/er7-rust/er7-rust.github.io/actions/runs/49641538454)
+      published subtree `74fe285`. Pushed `main` and tags to `github.com`,
+      `gitlab.com`, and `codefloe.com` (`codeberg.org:er7-rust/er7-rust.git`
+      returned `Forgejo: Cannot find repository: er7-rust/er7-rust`).
 
 ### Handoff, 2026-12-15
 
