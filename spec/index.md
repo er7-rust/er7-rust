@@ -36,6 +36,7 @@ specific crate does.
 | [§14 Special files for public repos](special-files-for-public-repos/index.md) | The canonical list of top-level markdown special files this repository carries, synced against the sibling `fhir-rust` repository's own copy, and the status table confirming each one exists |
 | [§15 Software bills of materials](software-bills-of-materials/index.md) | CycloneDX format and generator pins, separate release and fuzz inventories, explicit target scope, semantic validation against Cargo metadata, CI retention, and the boundary between an inventory and provenance |
 | [§16 Cryptography inventory](post-quantum-cryptography/inventory/index.md) | Where this workspace relies on cryptography, which connections negotiated a post-quantum hybrid when measured, and the check on lockfiles, following the [post-quantum cryptography guidance](post-quantum-cryptography/index.md) |
+| [§17 Test and local CI optimizations](tests/optimizations/index.md) | Tiered local CI (`bin/ci-local`), changed-file scoping (`bin/ci-changes`), `nextest` `smoke` profile, wrapper sanitization, 4-mirror `pre-push` stamp deduplication, measured timings, and what stays deferred to hosted CI |
 
 ## What belongs here vs. in a crate's own spec
 

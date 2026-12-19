@@ -1,0 +1,259 @@
+#!/bin/sh
+# Self-tests for bin/ci-changes, bin/ci-local, and .githooks/pre-push.
+# Pure sh + git: runs zero Cargo compilations.
+
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/er7-test-ci-local.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
+
+fail() {
+	echo "FAIL: $*" >&2
+	exit 1
+}
+
+assert_eq() {
+	actual=$1
+	expected=$2
+	label=$3
+	if [ "$actual" != "$expected" ]; then
+		fail "$label: expected '$expected', got '$actual'"
+	fi
+}
+
+assert_contains() {
+	haystack=$1
+	needle=$2
+	label=$3
+	case "$haystack" in
+	*"$needle"*) ;;
+	*) fail "$label: expected output to contain '$needle'" ;;
+	esac
+}
+
+# 1. bin/ci-changes classification tests.
+out=$(printf '%s\n' "CHANGELOG.md" "docs/getting-started/index.md" "spec/tests/optimizations/index.md" | "$root/bin/ci-changes" --stdin --format=env)
+eval "$out"
+assert_eq "$rust" "false" "docs-only rust"
+assert_eq "$docs" "true" "docs-only docs"
+assert_eq "$crates" "" "docs-only crates"
+
+out=$(printf '%s\n' "er7-rust.github.io/src/routes/+page.svelte" | "$root/bin/ci-changes" --stdin --format=env)
+eval "$out"
+assert_eq "$rust" "false" "site-only rust"
+assert_eq "$site" "true" "site-only site"
+assert_eq "$crates" "" "site-only crates"
+
+out=$(printf '%s\n' "er7/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
+eval "$out"
+assert_eq "$rust" "true" "er7 rust"
+assert_eq "$crates" "all" "er7 fan-out crates"
+
+out=$(printf '%s\n' "er7-redact/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
+eval "$out"
+assert_eq "$rust" "true" "er7-redact rust"
+assert_eq "$crates" "-p er7-redact -p er7-redact-bench" "er7-redact crates"
+
+out=$(printf '%s\n' "serde-er7/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
+eval "$out"
+assert_eq "$rust" "true" "serde-er7 rust"
+assert_eq "$crates" "-p serde-er7" "serde-er7 crates"
+
+out=$(printf '%s\n' "er7-bench/benches/er7.rs" | "$root/bin/ci-changes" --stdin --format=env)
+eval "$out"
+assert_eq "$rust" "true" "er7-bench rust"
+assert_eq "$benches" "true" "er7-bench benches"
+assert_eq "$crates" "-p er7-bench" "er7-bench crates"
+
+out=$(printf '%s\n' "bin/ci-local" ".github/workflows/ci.yml" | "$root/bin/ci-changes" --stdin --format=env)
+eval "$out"
+assert_eq "$scripts" "true" "scripts flag"
+assert_eq "$ci" "true" "ci flag"
+assert_eq "$rust" "false" "scripts+ci rust"
+
+human_out=$(printf '%s\n' "er7-redact/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=human)
+assert_contains "$human_out" "crates:  -p er7-redact -p er7-redact-bench" "human format"
+
+# 2. bin/ci-local --list tests.
+list_smoke=$("$root/bin/ci-local" --list)
+assert_contains "$list_smoke" "[trademarks]" "list smoke trademarks"
+assert_contains "$list_smoke" "[cargo fmt]" "list smoke fmt"
+assert_contains "$list_smoke" "[cargo clippy]" "list smoke clippy"
+assert_contains "$list_smoke" "smoke --lib" "list smoke unit tests"
+
+list_nextest_off=$(CARGO_NEXTEST=0 "$root/bin/ci-local" --list)
+assert_contains "$list_nextest_off" "[cargo test (smoke --lib)]" "CARGO_NEXTEST=0 fallback"
+
+list_fast=$("$root/bin/ci-local" --fast --list)
+assert_contains "$list_fast" "[cargo doctests]" "list fast doctests"
+assert_contains "$list_fast" "[cargo rustdoc (er7)]" "list fast rustdoc"
+assert_contains "$list_fast" "[site check]" "list fast site check"
+
+# 3. Docs-only zero-Cargo skip and kache sanitization in an isolated temp repo.
+doc_repo="$tmpdir/doc-repo"
+mkdir -p "$doc_repo/bin" "$doc_repo/docs" "$tmpdir/fake-bin"
+cp "$root/bin/ci-changes" "$doc_repo/bin/ci-changes"
+cp "$root/bin/ci-local" "$doc_repo/bin/ci-local"
+cat >"$doc_repo/bin/check-trademarks" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+cat >"$doc_repo/bin/check-cryptography" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+cat >"$doc_repo/bin/test-ci-local" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+chmod +x "$doc_repo/bin/"*
+
+# Decoy cargo that fails loudly if invoked on a docs-only change.
+cat >"$tmpdir/fake-bin/cargo" <<'EOF'
+#!/bin/sh
+echo "UNEXPECTED CARGO INVOCATION: $*" >&2
+exit 99
+EOF
+chmod +x "$tmpdir/fake-bin/cargo"
+
+(
+	cd "$doc_repo"
+	git init -q
+	git config user.email "test@example.com"
+	git config user.name "Test User"
+	printf '# Baseline\n' >README.md
+	git add README.md bin/ci-changes bin/ci-local bin/check-trademarks bin/check-cryptography bin/test-ci-local
+	git commit -q -m "baseline"
+
+	printf '# Updated docs\n' >docs/notes.md
+	PATH="$tmpdir/fake-bin:$PATH" CI_LOCAL_IN_TEST_CI_LOCAL=1 "$doc_repo/bin/ci-local" --changed >/dev/null
+)
+
+# Verify kache env sanitization when CI_KEEP_CACHE=0 vs CI_KEEP_CACHE=1.
+mkdir -p "$tmpdir/kache-bin"
+cat >"$tmpdir/kache-bin/cargo" <<'EOF'
+#!/bin/sh
+if [ "${1:-}" = "nextest" ] && [ "${2:-}" = "--version" ]; then
+	exit 1
+fi
+printf 'WRAP=%s|BUILD_WRAP=%s|RUSTDOC=%s|RUNNER=%s\n' \
+	"${RUSTC_WRAPPER:-}" \
+	"${CARGO_BUILD_RUSTC_WRAPPER:-}" \
+	"${CARGO_BUILD_RUSTDOC:-}" \
+	"${CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER:-}" >>"$KACHE_LOG"
+exit 0
+EOF
+chmod +x "$tmpdir/kache-bin/cargo"
+
+kache_repo="$tmpdir/kache-repo"
+mkdir -p "$kache_repo/bin" "$kache_repo/er7/src"
+cp "$root/bin/ci-changes" "$kache_repo/bin/ci-changes"
+cp "$root/bin/ci-local" "$kache_repo/bin/ci-local"
+cp "$doc_repo/bin/check-trademarks" "$kache_repo/bin/check-trademarks"
+cp "$doc_repo/bin/check-cryptography" "$kache_repo/bin/check-cryptography"
+cp "$doc_repo/bin/test-ci-local" "$kache_repo/bin/test-ci-local"
+chmod +x "$kache_repo/bin/"*
+(
+	cd "$kache_repo"
+	git init -q
+	git config user.email "test@example.com"
+	git config user.name "Test User"
+	printf 'pub fn f() {}\n' >er7/src/lib.rs
+	git add er7/src/lib.rs bin/
+	git commit -q -m "baseline"
+
+	: >"$tmpdir/kache-clean.log"
+	PATH="$tmpdir/kache-bin:$PATH" \
+		RUSTC_WRAPPER="kache" \
+		CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER="kache test-runner" \
+		CARGO_NEXTEST=0 \
+		KACHE_LOG="$tmpdir/kache-clean.log" \
+		CI_LOCAL_IN_TEST_CI_LOCAL=1 \
+		"$kache_repo/bin/ci-local" --smoke >/dev/null
+	first_line=$(head -n 1 "$tmpdir/kache-clean.log")
+	assert_eq "$first_line" "WRAP=|BUILD_WRAP=|RUSTDOC=rustdoc|RUNNER=" "clean-room kache strip"
+
+	: >"$tmpdir/kache-keep.log"
+	env -u CARGO_BUILD_RUSTDOC -u CARGO_BUILD_RUSTC_WRAPPER -u CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER -u RUSTC_WORKSPACE_WRAPPER -u CC_KNOWN_WRAPPER_CUSTOM \
+		PATH="$tmpdir/kache-bin:$PATH" \
+		RUSTC_WRAPPER="kache" \
+		CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER="kache test-runner" \
+		CARGO_NEXTEST=0 \
+		CI_KEEP_CACHE=1 \
+		KACHE_LOG="$tmpdir/kache-keep.log" \
+		CI_LOCAL_IN_TEST_CI_LOCAL=1 \
+		"$kache_repo/bin/ci-local" --smoke >/dev/null
+	keep_line=$(head -n 1 "$tmpdir/kache-keep.log")
+	assert_eq "$keep_line" "WRAP=kache|BUILD_WRAP=|RUSTDOC=|RUNNER=kache test-runner" "CI_KEEP_CACHE=1 preserve"
+)
+
+# 4. Isolated temp-repo 4-mirror .githooks/pre-push stamp deduplication.
+hook_repo="$tmpdir/hook-repo"
+mkdir -p "$hook_repo/.githooks" "$hook_repo/bin"
+cp "$root/.githooks/pre-push" "$hook_repo/.githooks/pre-push"
+cat >"$hook_repo/bin/ci-local" <<'EOF'
+#!/bin/sh
+count=0
+if [ -f "$COUNTER_FILE" ]; then
+	count=$(cat "$COUNTER_FILE")
+fi
+count=$((count + 1))
+printf '%s\n' "$count" >"$COUNTER_FILE"
+printf '%s\n' "$*" >>"$ARGS_FILE"
+EOF
+chmod +x "$hook_repo/.githooks/pre-push" "$hook_repo/bin/ci-local"
+
+(
+	cd "$hook_repo"
+	git init -q
+	git config user.email "test@example.com"
+	git config user.name "Test User"
+	printf 'hello\n' >README.md
+	git add README.md .githooks/pre-push bin/ci-local
+	git commit -q -m "init"
+
+	export COUNTER_FILE="$tmpdir/hook.count"
+	export ARGS_FILE="$tmpdir/hook.args"
+	printf '0\n' >"$COUNTER_FILE"
+	: >"$ARGS_FILE"
+
+	# Simulate 4-mirror push (github, gitlab, codefloe, codeberg)
+	for url in \
+		"git@github.com:example/repo.git" \
+		"git@gitlab.com:example/repo.git" \
+		"git@codefloe.com:example/repo.git" \
+		"git@codeberg.org:example/repo.git"; do
+		"$hook_repo/.githooks/pre-push" origin "$url" </dev/null >/dev/null
+	done
+	assert_eq "$(cat "$COUNTER_FILE")" "1" "4-mirror deduplication count"
+
+	# Stamp file exists in git-dir.
+	stamp_path="$(git rev-parse --git-dir)/ci-local-pre-push.stamp"
+	[ -f "$stamp_path" ] || fail "expected pre-push stamp file at $stamp_path"
+
+	# CI_PRE_PUSH_NO_CACHE=1 forces a fresh run.
+	CI_PRE_PUSH_NO_CACHE=1 "$hook_repo/.githooks/pre-push" origin "git@github.com:example/repo.git" </dev/null >/dev/null
+	assert_eq "$(cat "$COUNTER_FILE")" "2" "CI_PRE_PUSH_NO_CACHE=1 count"
+
+	# Dirty state change invalidates the stamp, then re-deduplicates.
+	printf 'dirty\n' >>README.md
+	"$hook_repo/.githooks/pre-push" origin "git@github.com:example/repo.git" </dev/null >/dev/null
+	"$hook_repo/.githooks/pre-push" origin "git@gitlab.com:example/repo.git" </dev/null >/dev/null
+	assert_eq "$(cat "$COUNTER_FILE")" "3" "dirty state re-run and deduplication count"
+
+	# CI_PRE_PUSH_MODE=off skips without running.
+	CI_PRE_PUSH_MODE=off "$hook_repo/.githooks/pre-push" origin "git@github.com:example/repo.git" </dev/null >/dev/null
+	assert_eq "$(cat "$COUNTER_FILE")" "3" "CI_PRE_PUSH_MODE=off skip"
+
+	# CI_PRE_PUSH_DRY_RUN=1 prints without running ci-local and deduplicates.
+	dry1=$(CI_PRE_PUSH_DRY_RUN=1 "$hook_repo/.githooks/pre-push" origin "git@github.com:example/repo.git" </dev/null)
+	dry2=$(CI_PRE_PUSH_DRY_RUN=1 "$hook_repo/.githooks/pre-push" origin "git@gitlab.com:example/repo.git" </dev/null)
+	assert_contains "$dry1" "dry-run" "CI_PRE_PUSH_DRY_RUN=1 first mirror"
+	assert_contains "$dry2" "already verified" "CI_PRE_PUSH_DRY_RUN=1 second mirror dedup"
+	assert_eq "$(cat "$COUNTER_FILE")" "3" "CI_PRE_PUSH_DRY_RUN=1 did not invoke ci-local"
+)
+
+echo "test-ci-local passed: ci-changes, ci-local, docs-only zero-Cargo skip, kache sanitization, and 4-mirror pre-push deduplication."

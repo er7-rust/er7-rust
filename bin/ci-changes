@@ -1,0 +1,301 @@
+#!/bin/sh
+# Classify changed files in the er7-rust workspace for local CI scoping.
+#
+# Usage:
+#   bin/ci-changes [--stdin] [--base REF] [--format=env|human]
+#
+# Outputs:
+#   rust     true|false (whether any workspace Rust/Cargo input changed)
+#   crates   "all", an exact "-p <pkg>" list, or "" when rust=false
+#   docs     true|false
+#   site     true|false
+#   scripts  true|false
+#   ci       true|false
+#   benches  true|false
+
+set -eu
+
+mode="worktree"
+base=""
+format="human"
+
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+	--stdin)
+		mode="stdin"
+		shift
+		;;
+	--base)
+		[ "$#" -ge 2 ] || {
+			echo "ci-changes: --base requires an argument" >&2
+			exit 2
+		}
+		mode="base"
+		base=$2
+		shift 2
+		;;
+	--base=*)
+		mode="base"
+		base=${1#--base=}
+		shift
+		;;
+	--format=*)
+		format=${1#--format=}
+		shift
+		;;
+	--format)
+		[ "$#" -ge 2 ] || {
+			echo "ci-changes: --format requires an argument" >&2
+			exit 2
+		}
+		format=$2
+		shift 2
+		;;
+	-h | --help)
+		sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+		exit 0
+		;;
+	*)
+		echo "ci-changes: unknown argument: $1" >&2
+		exit 2
+		;;
+	esac
+done
+
+case "$format" in
+env | human) ;;
+*)
+	echo "ci-changes: invalid format '$format' (expected env or human)" >&2
+	exit 2
+	;;
+esac
+
+if [ "$mode" != "stdin" ]; then
+	root=$(git rev-parse --show-toplevel 2>/dev/null || (CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd))
+	cd "$root"
+fi
+
+collect_files() {
+	case "$mode" in
+	stdin)
+		cat
+		;;
+	base)
+		if git rev-parse --verify HEAD >/dev/null 2>&1; then
+			git diff --name-only "$base"...HEAD 2>/dev/null ||
+				git diff --name-only "$base" HEAD 2>/dev/null ||
+				git diff --name-only "$base" 2>/dev/null || true
+		fi
+		git diff --name-only 2>/dev/null || true
+		git diff --cached --name-only 2>/dev/null || true
+		git ls-files --others --exclude-standard 2>/dev/null || true
+		;;
+	worktree)
+		git diff --name-only 2>/dev/null || true
+		git diff --cached --name-only 2>/dev/null || true
+		git ls-files --others --exclude-standard 2>/dev/null || true
+		;;
+	esac
+}
+
+changed=false
+rust=false
+all_crates=false
+docs=false
+site=false
+scripts=false
+ci=false
+benches=false
+
+pkg_er7=false
+pkg_er7_redact=false
+pkg_serde_er7=false
+pkg_er7_bench=false
+pkg_er7_redact_bench=false
+
+mark_er7() {
+	rust=true
+	# er7 is depended on by er7-redact, serde-er7, er7-bench, and er7-redact-bench.
+	all_crates=true
+	pkg_er7=true
+	pkg_er7_redact=true
+	pkg_serde_er7=true
+	pkg_er7_bench=true
+	pkg_er7_redact_bench=true
+}
+
+mark_er7_redact() {
+	rust=true
+	pkg_er7_redact=true
+	pkg_er7_redact_bench=true
+}
+
+mark_serde_er7() {
+	rust=true
+	pkg_serde_er7=true
+}
+
+mark_er7_bench() {
+	rust=true
+	benches=true
+	pkg_er7_bench=true
+}
+
+mark_er7_redact_bench() {
+	rust=true
+	benches=true
+	pkg_er7_redact_bench=true
+}
+
+files_list=""
+newline='
+'
+
+raw_files=$(collect_files | awk 'NF && !seen[$0]++')
+
+if [ -n "$raw_files" ]; then
+	old_ifs=$IFS
+	IFS=$newline
+	for path in $raw_files; do
+		path=${path#./}
+		[ -n "$path" ] || continue
+		changed=true
+		files_list="${files_list}${files_list:+$newline}${path}"
+
+		case "$path" in
+		er7-rust.github.io/*)
+			site=true
+			case "$path" in
+			*.md) docs=true ;;
+			esac
+			;;
+		bin/* | Makefile | .githooks/*)
+			scripts=true
+			;;
+		.github/* | deny.toml)
+			ci=true
+			;;
+		Cargo.toml | Cargo.lock | clippy.toml | rust-toolchain.toml | .config/nextest.toml | .cargo/*)
+			rust=true
+			ci=true
+			all_crates=true
+			;;
+		er7/fuzz/*)
+			ci=true
+			case "$path" in
+			*.md) docs=true ;;
+			esac
+			;;
+		er7/docs/* | er7/AGENTS/* | er7/AGENTS.md | er7/index.md | er7/README.md | er7/help/* | er7/CHANGELOG.md | er7/LICENSE*)
+			docs=true
+			;;
+		er7-redact/docs/* | er7-redact/AGENTS/* | er7-redact/AGENTS.md | er7-redact/index.md | er7-redact/README.md | er7-redact/help/* | er7-redact/CHANGELOG.md | er7-redact/LICENSE*)
+			docs=true
+			;;
+		serde-er7/docs/* | serde-er7/AGENTS/* | serde-er7/AGENTS.md | serde-er7/index.md | serde-er7/README.md | serde-er7/help/* | serde-er7/CHANGELOG.md | serde-er7/LICENSE*)
+			docs=true
+			;;
+		er7-bench/README.md | er7-bench/index.md | er7-redact-bench/README.md | er7-redact-bench/index.md)
+			docs=true
+			;;
+		er7/spec/*)
+			docs=true
+			mark_er7
+			;;
+		er7-redact/spec/*)
+			docs=true
+			mark_er7_redact
+			;;
+		serde-er7/spec/*)
+			docs=true
+			mark_serde_er7
+			;;
+		er7/*)
+			mark_er7
+			;;
+		er7-redact/*)
+			mark_er7_redact
+			;;
+		serde-er7/*)
+			mark_serde_er7
+			;;
+		er7-bench/*)
+			mark_er7_bench
+			;;
+		er7-redact-bench/*)
+			mark_er7_redact_bench
+			;;
+		docs/* | spec/* | help/* | LICENSES/* | er7-skill/* | er7-rust-maintainer-skill/* | llms.txt | llms.json | CITATION.cff | LICENSE.md | *.md)
+			docs=true
+			;;
+		CODEOWNERS | allowed_signers | .gitattributes | .gitignore | .vscode/* | .claude/* | .vibe/*)
+			docs=true
+			;;
+		*.rs)
+			rust=true
+			all_crates=true
+			;;
+		*)
+			rust=true
+			all_crates=true
+			;;
+		esac
+	done
+	IFS=$old_ifs
+fi
+
+crates=""
+if [ "$rust" = "true" ]; then
+	if [ "$all_crates" = "true" ] || {
+		[ "$pkg_er7" = "true" ] &&
+			[ "$pkg_er7_redact" = "true" ] &&
+			[ "$pkg_serde_er7" = "true" ] &&
+			[ "$pkg_er7_bench" = "true" ] &&
+			[ "$pkg_er7_redact_bench" = "true" ]
+	}; then
+		crates="all"
+	else
+		for pair in \
+			"pkg_er7:er7" \
+			"pkg_er7_redact:er7-redact" \
+			"pkg_serde_er7:serde-er7" \
+			"pkg_er7_bench:er7-bench" \
+			"pkg_er7_redact_bench:er7-redact-bench"; do
+			var=${pair%%:*}
+			pkg=${pair#*:}
+			eval "val=\$$var"
+			if [ "$val" = "true" ]; then
+				crates="${crates}${crates:+ }-p $pkg"
+			fi
+		done
+	fi
+fi
+
+if [ "$format" = "env" ]; then
+	printf "changed=%s\n" "$changed"
+	printf "rust=%s\n" "$rust"
+	printf "crates='%s'\n" "$crates"
+	printf "docs=%s\n" "$docs"
+	printf "site=%s\n" "$site"
+	printf "scripts=%s\n" "$scripts"
+	printf "ci=%s\n" "$ci"
+	printf "benches=%s\n" "$benches"
+else
+	printf "changed: %s\n" "$changed"
+	printf "rust:    %s\n" "$rust"
+	printf "crates:  %s\n" "${crates:-none}"
+	printf "docs:    %s\n" "$docs"
+	printf "site:    %s\n" "$site"
+	printf "scripts: %s\n" "$scripts"
+	printf "ci:      %s\n" "$ci"
+	printf "benches: %s\n" "$benches"
+	if [ -n "$files_list" ]; then
+		printf "files:\n"
+		old_ifs=$IFS
+		IFS=$newline
+		for path in $files_list; do
+			printf "  %s\n" "$path"
+		done
+		IFS=$old_ifs
+	fi
+fi

@@ -71,6 +71,17 @@ cargo nextest run --workspace    # one process per test, parallel across binarie
 cargo test --workspace --doc     # nextest skips doctests, so run these too
 ```
 
+Tiered local CI (`spec/tests/optimizations/index.md`) builds on `cargo-nextest` (`[profile.smoke]` in `.config/nextest.toml`) and changed-file scoping (`bin/ci-changes`):
+
+```sh
+bin/ci-local --smoke             # default (make smoke): fast checks, fmt, clippy, --lib unit tests
+bin/ci-local --changed [BASE]    # (make test-changed): scope to changed crates; 0 Cargo runs on docs/site-only
+bin/ci-local --fast              # (make ci-fast): --smoke plus all tests, doctests, rustdoc, site check
+bin/ci-local --full              # plus clippy --all-features, packaged checks, site build, coverage
+bin/test-ci-local                # (make test-ci-local): self-tests for ci-changes, ci-local, pre-push hook
+bin/install-hooks                # (make install-hooks): set core.hooksPath=.githooks (4-mirror dedup)
+```
+
 `cargo test --workspace` stays the documented gate. Ignored tests stay ignored
 (`--run-ignored only` runs them). The `ci` profile (`-P ci`) is the same without
 retries; retries are off by default so a flaky test is never hidden.

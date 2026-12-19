@@ -24,6 +24,7 @@ endorsement by HL7.
 - [AGENTS.md](AGENTS.md): The workspace-root agent entry point — the three-crate layout, the non-crate directories, and where workspace-level policy lives.
 - [index.md](index.md): The workspace README — install, building, the project-document map, license.
 - [spec/index.md](spec/index.md): The workspace-level specification: what is genuinely shared across all three crates, and what belongs in a crate's own spec instead.
+- [spec/tests/optimizations/index.md](spec/tests/optimizations/index.md): Tiered local CI (`bin/ci-local`), changed-file scoping (`bin/ci-changes`), 4-mirror `pre-push` deduplication, measured timings, and what stays deferred.
 - [plan.md](plan.md): The professionalization workstreams and where the workspace stands.
 - [tasks.md](tasks.md): The verified-done execution checklist for workspace-level work.
 

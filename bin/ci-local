@@ -1,0 +1,301 @@
+#!/bin/sh
+# Fast, tiered local CI runner for er7-rust.
+#
+# Usage:
+#   bin/ci-local [--smoke | --fast | --full] [--changed [BASE]] [--list] [--keep-going]
+#
+# Modes:
+#   --smoke       Default. Cheap-first, fail-fast: trademarks, cryptography,
+#                 test-ci-local, cargo fmt, single-pass clippy (-D warnings),
+#                 and unit tests (--lib via nextest smoke profile or cargo test).
+#   --changed     Scope checks using bin/ci-changes (optional BASE ref).
+#                 Docs/site-only changes run zero Cargo invocations.
+#   --fast        Smoke plus integration tests, doctests, rustdoc (-D missing-docs),
+#                 and site type-check when site/full scope applies.
+#   --full        Fast plus clippy --all-features, packaged-crate checks,
+#                 site examples, site build, and coverage (when cargo-llvm-cov
+#                 is installed).
+#   --list        Print the steps that would run and exit 0.
+#   --keep-going  Run all selected steps instead of failing fast.
+#
+# Environment:
+#   CARGO_NEXTEST=0  Force fallback to `cargo test`.
+#   CI_KEEP_CACHE=1  Preserve ambient kache/rustc-wrapper settings.
+
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+
+mode="smoke"
+changed_mode=0
+base_ref=""
+list_only=0
+keep_going=0
+
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+	--smoke)
+		mode="smoke"
+		shift
+		;;
+	--fast)
+		mode="fast"
+		shift
+		;;
+	--full)
+		mode="full"
+		shift
+		;;
+	--changed)
+		changed_mode=1
+		shift
+		if [ "$#" -gt 0 ]; then
+			case "$1" in
+			-*) ;;
+			*)
+				base_ref=$1
+				shift
+				;;
+			esac
+		fi
+		;;
+	--changed=*)
+		changed_mode=1
+		base_ref=${1#--changed=}
+		shift
+		;;
+	--base)
+		[ "$#" -ge 2 ] || {
+			echo "ci-local: --base requires an argument" >&2
+			exit 2
+		}
+		changed_mode=1
+		base_ref=$2
+		shift 2
+		;;
+	--base=*)
+		changed_mode=1
+		base_ref=${1#--base=}
+		shift
+		;;
+	--list)
+		list_only=1
+		shift
+		;;
+	--keep-going)
+		keep_going=1
+		shift
+		;;
+	-h | --help)
+		sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+		exit 0
+		;;
+	*)
+		echo "ci-local: unknown argument: $1" >&2
+		exit 2
+		;;
+	esac
+done
+
+sanitize_cache_env() {
+	if [ "${CI_KEEP_CACHE:-0}" = "1" ]; then
+		return 0
+	fi
+
+	# Override both process env and ~/.cargo/config.toml wrapper shims so
+	# local runs match clean-room builds and avoid kache runner overhead.
+	export RUSTC_WRAPPER=""
+	export RUSTC_WORKSPACE_WRAPPER=""
+	export CARGO_BUILD_RUSTC_WRAPPER=""
+	export CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=""
+	export CARGO_BUILD_RUSTDOC="rustdoc"
+	export RUSTDOC="rustdoc"
+	export CC_KNOWN_WRAPPER_CUSTOM=""
+
+	case "${HOST_CC:-}" in
+	"" | *kache*) export HOST_CC="cc" ;;
+	esac
+	case "${HOST_CXX:-}" in
+	"" | *kache*) export HOST_CXX="c++" ;;
+	esac
+
+	runner_vars=$(env | awk -F= '/^CARGO_TARGET_.*_RUNNER=.*kache/ {print $1}')
+	for var in $runner_vars; do
+		unset "$var"
+	done
+
+	if [ -n "${PATH:-}" ]; then
+		clean_path=""
+		old_ifs=$IFS
+		IFS=':'
+		for entry in $PATH; do
+			case "$entry" in
+			*kache/shims* | *kache/bin*) ;;
+			*) clean_path="${clean_path}${clean_path:+:}$entry" ;;
+			esac
+		done
+		IFS=$old_ifs
+		export PATH="$clean_path"
+	fi
+}
+
+sanitize_cache_env
+
+if [ "$changed_mode" -eq 1 ]; then
+	if [ -n "$base_ref" ]; then
+		eval "$("$root/bin/ci-changes" --base "$base_ref" --format=env)"
+	else
+		eval "$("$root/bin/ci-changes" --format=env)"
+	fi
+	if [ "$changed" != "true" ]; then
+		if [ "$list_only" -eq 1 ]; then
+			echo "mode=$mode changed=true (no changed files; 0 steps)"
+		else
+			echo "ci-local: no changed files; nothing to run."
+		fi
+		exit 0
+	fi
+else
+	changed=true
+	rust=true
+	crates=all
+	docs=true
+	site=true
+	scripts=true
+	ci=true
+	benches=true
+fi
+
+use_nextest=0
+if [ "${CARGO_NEXTEST:-1}" != "0" ] && command -v cargo-nextest >/dev/null 2>&1; then
+	if cargo nextest --version >/dev/null 2>&1; then
+		use_nextest=1
+	fi
+fi
+
+failures=0
+failed_steps=""
+
+run_step() {
+	label=$1
+	shift
+	if [ "$list_only" -eq 1 ]; then
+		printf "  [%s] %s\n" "$label" "$*"
+		return 0
+	fi
+	printf "==> %s\n" "$label"
+	rc=0
+	"$@" || rc=$?
+	if [ "$rc" -eq 0 ]; then
+		return 0
+	fi
+	failures=$((failures + 1))
+	failed_steps="${failed_steps}${failed_steps:+, }${label}"
+	if [ "$keep_going" -eq 0 ]; then
+		exit "$rc"
+	fi
+	return 0
+}
+
+run_site_cmd() {
+	subcmd=$1
+	(cd "$root/er7-rust.github.io" && pnpm "$subcmd")
+}
+
+crate_args=""
+published_crates=""
+if [ "$rust" = "true" ]; then
+	if [ "$crates" = "all" ]; then
+		crate_args="--workspace"
+		published_crates="er7 serde-er7 er7-redact"
+	else
+		crate_args="$crates"
+		for pkg in er7 serde-er7 er7-redact; do
+			case " $crates " in
+			*" -p $pkg "*) published_crates="${published_crates}${published_crates:+ }$pkg" ;;
+			esac
+		done
+	fi
+fi
+
+if [ "$list_only" -eq 1 ]; then
+	echo "mode=$mode changed=$changed_mode rust=$rust crates=${crates:-none} docs=$docs site=$site scripts=$scripts ci=$ci benches=$benches nextest=$use_nextest"
+fi
+
+# 1. Cheap non-Cargo checks first (fail fast before any compilation).
+if [ "$docs" = "true" ] || [ "$site" = "true" ] || [ "$rust" = "true" ] || [ "$scripts" = "true" ] || [ "$ci" = "true" ]; then
+	run_step "trademarks" "$root/bin/check-trademarks"
+fi
+
+if [ "$rust" = "true" ] || [ "$ci" = "true" ] || [ "$site" = "true" ]; then
+	run_step "cryptography" "$root/bin/check-cryptography"
+fi
+
+if [ "$scripts" = "true" ] || [ "$ci" = "true" ]; then
+	if [ "${CI_LOCAL_IN_TEST_CI_LOCAL:-0}" != "1" ]; then
+		run_step "test-ci-local" "$root/bin/test-ci-local"
+	fi
+fi
+
+# 2. Rust smoke checks (0 Cargo invocations when rust=false).
+if [ "$rust" = "true" ]; then
+	run_step "cargo fmt" cargo fmt --all -- --check
+	# Word-split crate_args intentionally (`--workspace` or `-p a -p b`).
+	# shellcheck disable=SC2086
+	run_step "cargo clippy" cargo clippy --locked $crate_args --all-targets -- -D warnings
+
+	if [ "$use_nextest" -eq 1 ]; then
+		# shellcheck disable=SC2086
+		run_step "cargo nextest (smoke --lib)" cargo nextest run --locked --profile smoke --lib $crate_args
+	else
+		# shellcheck disable=SC2086
+		run_step "cargo test (smoke --lib)" cargo test --locked --lib $crate_args
+	fi
+fi
+
+# 3. Fast tier additions: integration tests, doctests, rustdoc, and site check.
+if [ "$mode" = "fast" ] || [ "$mode" = "full" ]; then
+	if [ "$rust" = "true" ]; then
+		if [ "$use_nextest" -eq 1 ]; then
+			# shellcheck disable=SC2086
+			run_step "cargo nextest (ci all targets)" cargo nextest run --locked --profile ci $crate_args
+		else
+			# shellcheck disable=SC2086
+			run_step "cargo test (all targets)" cargo test --locked $crate_args --lib --bins --tests
+		fi
+		# shellcheck disable=SC2086
+		run_step "cargo doctests" cargo test --locked --doc $crate_args
+		for pkg in $published_crates; do
+			run_step "cargo rustdoc ($pkg)" cargo rustdoc --locked -p "$pkg" --lib -- -D warnings -D missing-docs
+		done
+	fi
+
+	if [ "$site" = "true" ]; then
+		run_step "site check" run_site_cmd check
+	fi
+fi
+
+# 4. Full local tier additions: all-features clippy, packaged checks, site build, coverage.
+if [ "$mode" = "full" ]; then
+	if [ "$rust" = "true" ]; then
+		# shellcheck disable=SC2086
+		run_step "cargo clippy (all-features)" cargo clippy --locked $crate_args --all-targets --all-features -- -D warnings
+		run_step "packaged consumer selftest" python3 "$root/bin/check-packaged-consumer-selftest"
+		run_step "cargo package" cargo package --locked -p er7 -p er7-redact -p serde-er7
+		run_step "packaged consumer" "$root/bin/check-packaged-consumer"
+		run_step "site examples" "$root/bin/check-site-examples"
+		if command -v cargo-llvm-cov >/dev/null 2>&1; then
+			run_step "coverage" "$root/bin/test-coverage"
+		fi
+	fi
+
+	if [ "$site" = "true" ]; then
+		run_step "site build" run_site_cmd build
+	fi
+fi
+
+if [ "$failures" -gt 0 ]; then
+	echo "ci-local: $failures step(s) failed: $failed_steps" >&2
+	exit 1
+fi

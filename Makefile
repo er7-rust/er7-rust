@@ -10,6 +10,11 @@ SITE := er7-rust.github.io
 
 .PHONY: help
 help:
+	@echo 'smoke              run fast local smoke checks (bin/ci-local --smoke)'
+	@echo 'test-changed       run local CI checks scoped to changed files'
+	@echo 'ci-fast            run local fast CI (smoke + integration, doctests, rustdoc, site check)'
+	@echo 'test-ci-local      run self-tests for bin/ci-changes, bin/ci-local, and pre-push hook'
+	@echo 'install-hooks      configure git core.hooksPath to .githooks'
 	@echo 'check-trademarks  enforce the HL7 fair-use rules across the tree'
 	@echo 'check-cryptography  require the inventory to name cryptographic packages'
 	@echo 'check-site-examples compile and run site Rust examples against packaged crates'
@@ -19,6 +24,26 @@ help:
 	@echo 'site-dev    run the site locally at http://localhost:5173'
 	@echo 'site-check  type-check the site, as CI does'
 	@echo 'test-benchmarks  run the Criterion benchmarks'
+
+.PHONY: smoke
+smoke:
+	@bin/ci-local --smoke
+
+.PHONY: test-changed
+test-changed:
+	@bin/ci-local --changed
+
+.PHONY: ci-fast
+ci-fast:
+	@bin/ci-local --fast
+
+.PHONY: test-ci-local
+test-ci-local:
+	@bin/test-ci-local
+
+.PHONY: install-hooks
+install-hooks:
+	@bin/install-hooks
 
 # Rules T1, T2, and T3 of spec/hl7-trademarks-fair-use/index.md, enforced
 # across every page in the tree. Run it with the four cargo checks.

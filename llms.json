@@ -13,6 +13,7 @@
         { "title": "AGENTS.md", "url": "AGENTS.md", "description": "The workspace-root agent entry point — the three-crate layout, the non-crate directories, and where workspace-level policy lives." },
         { "title": "index.md", "url": "index.md", "description": "The workspace README — install, building, the project-document map, license." },
         { "title": "spec/index.md", "url": "spec/index.md", "description": "The workspace-level specification: what is genuinely shared across all three crates, and what belongs in a crate's own spec instead." },
+        { "title": "spec/tests/optimizations/index.md", "url": "spec/tests/optimizations/index.md", "description": "Tiered local CI (`bin/ci-local`), changed-file scoping (`bin/ci-changes`), 4-mirror `pre-push` deduplication, measured timings, and what stays deferred." },
         { "title": "plan.md", "url": "plan.md", "description": "The professionalization workstreams and where the workspace stands." },
         { "title": "tasks.md", "url": "tasks.md", "description": "The verified-done execution checklist for workspace-level work." }
       ]

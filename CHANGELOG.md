@@ -15,6 +15,18 @@ raised minimum supported Rust version, which is always a breaking change
 and never lands in a patch
 ([`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md)).
 
+## Unreleased
+
+### Added
+
+- Local CI and testing optimizations ([`spec/tests/optimizations/index.md`](spec/tests/optimizations/index.md)):
+  - Added `[profile.smoke]` (`retries = 0`, `fail-fast = true`, `status-level = "fail"`, `final-status-level = "slow"`) to `.config/nextest.toml` while keeping `retries = 0` in `[profile.default]` and `[profile.ci]`.
+  - Added `bin/ci-changes` to classify changed files (`--stdin`, `--base REF`, or working tree plus untracked) with `er7` dependency fan-out and zero-Cargo skipping for docs/site-only changes.
+  - Added `bin/ci-local` (`--smoke` default, `--changed [BASE]`, `--fast`, `--full`, `--list`, `--keep-going`, `CARGO_NEXTEST=0`, and clean-room `kache` wrapper sanitization unless `CI_KEEP_CACHE=1`).
+  - Added `bin/test-ci-local`, `.githooks/pre-push` (4-mirror stamp deduplication in `$(git rev-parse --git-dir)/ci-local-pre-push.stamp`), `bin/install-hooks`, and `Makefile` targets (`smoke`, `test-changed`, `ci-fast`, `test-ci-local`, `install-hooks`).
+
+Not verified locally for this change: `bin/ci-local --full`, `bin/test-coverage` (`cargo-llvm-cov`), `cargo-deny`, nightly `er7/fuzz/` smoke runs, `windows-latest` CLI integration tests, local MSRV N-2/N-1 builds, `cargo-cyclonedx` / `bin/check-sboms`, Criterion benchmarks (`make test-benchmarks`), and hosted GitHub Actions CI runs for this commit.
+
 ## 2026-12-15 — `er7` 0.5.3, `serde-er7` 0.6.2, and `er7-redact` 0.7.3
 
 **`er7` is published first**: `er7-redact` now requires `er7 = "0.5.3"`.

@@ -1,0 +1,97 @@
+#!/bin/sh
+# Git pre-push hook with 4-mirror stamp deduplication.
+#
+# Environment:
+#   CI_PRE_PUSH_MODE=smoke|changed|fast|full|off  (default: smoke)
+#   CI_PRE_PUSH_NO_CACHE=1                        (ignore cached stamp)
+#   CI_PRE_PUSH_DRY_RUN=1                         (print action without running)
+#   CI_PRE_PUSH_BASE=<ref>                        (optional base ref for changed mode)
+
+set -eu
+
+remote_name=${1:-origin}
+remote_url=${2:-}
+
+# Drain stdin (git passes "<local_ref> <local_sha> <remote_ref> <remote_sha>").
+if [ ! -t 0 ]; then
+	cat >/dev/null
+fi
+
+mode=${CI_PRE_PUSH_MODE:-smoke}
+
+case "$mode" in
+off)
+	echo "pre-push: CI_PRE_PUSH_MODE=off; skipping local checks."
+	exit 0
+	;;
+smoke | changed | fast | full) ;;
+*)
+	echo "pre-push: invalid CI_PRE_PUSH_MODE='$mode' (expected smoke, changed, fast, full, or off)" >&2
+	exit 2
+	;;
+esac
+
+root=$(git rev-parse --show-toplevel 2>/dev/null || (CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd))
+cd "$root"
+
+git_dir=$(git rev-parse --git-dir)
+stamp_file="$git_dir/ci-local-pre-push.stamp"
+
+head_sha=$(git rev-parse --verify HEAD 2>/dev/null || echo "unborn")
+
+status_out=$(git status --porcelain --untracked-files=all 2>/dev/null || true)
+if [ -z "$status_out" ]; then
+	dirty_sig="clean"
+else
+	dirty_cksum=$(
+		{
+			printf '%s\n' "$status_out"
+			git diff 2>/dev/null || true
+			git diff --cached 2>/dev/null || true
+		} | cksum | awk '{print $1 "-" $2}'
+	)
+	dirty_sig="dirty-${dirty_cksum}"
+fi
+
+dry_run=${CI_PRE_PUSH_DRY_RUN:-0}
+if [ "$dry_run" = "1" ]; then
+	stamp_key="${head_sha}|${mode}|${dirty_sig}|dry-run"
+else
+	stamp_key="${head_sha}|${mode}|${dirty_sig}"
+fi
+
+if [ "${CI_PRE_PUSH_NO_CACHE:-0}" != "1" ] && [ -f "$stamp_file" ]; then
+	prev_key=$(cat "$stamp_file" 2>/dev/null || true)
+	if [ "$prev_key" = "$stamp_key" ]; then
+		echo "pre-push: already verified (${mode}, ${head_sha}); skipping mirror ${remote_name}${remote_url:+ ($remote_url)}."
+		exit 0
+	fi
+fi
+
+case "$mode" in
+smoke)
+	set -- --smoke
+	;;
+changed)
+	if [ -n "${CI_PRE_PUSH_BASE:-}" ]; then
+		set -- --changed "$CI_PRE_PUSH_BASE"
+	else
+		set -- --changed
+	fi
+	;;
+fast)
+	set -- --fast
+	;;
+full)
+	set -- --full
+	;;
+esac
+
+if [ "$dry_run" = "1" ]; then
+	echo "pre-push: dry-run: would run bin/ci-local $* (for ${remote_name}${remote_url:+ $remote_url})"
+	printf '%s\n' "$stamp_key" >"$stamp_file"
+	exit 0
+fi
+
+"$root/bin/ci-local" "$@"
+printf '%s\n' "$stamp_key" >"$stamp_file"

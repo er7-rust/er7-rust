@@ -1,0 +1,13 @@
+#!/bin/sh
+# Configure Git to use the repository-tracked .githooks directory.
+
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+
+chmod +x "$root/.githooks/pre-push"
+git config core.hooksPath .githooks
+
+configured=$(git config --get core.hooksPath)
+echo "Installed git hooks: core.hooksPath=$configured"
