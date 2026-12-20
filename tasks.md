@@ -68,6 +68,20 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       `er7-skill/SKILL.md` (`--max-bytes`), and `plan.md`; deleted stale
       `/tmp/er7-audit-20261207.ioYiFm`; confirmed every `AGENTS.md`,
       `CLAUDE.md`, and `AGENTS/*` file is under 40 KB (largest: 13.4 KB).
+- [x] **Publish the scoped `er7` 0.5.4, `serde-er7` 0.6.3, and `er7-redact` 0.7.4 releases and site.**
+      Signed commit `de587bc` and signed tags `er7-v0.5.4`, `serde-er7-v0.6.3`,
+      and `er7-redact-v0.7.4` passed
+      [CI](https://github.com/er7-rust/er7-rust/actions/runs/50597567419).
+      Protected `publish.yml` workflows published
+      [`er7` 0.5.4](https://github.com/er7-rust/er7-rust/actions/runs/50602160740),
+      [`serde-er7` 0.6.3](https://github.com/er7-rust/er7-rust/actions/runs/50602173730),
+      and [`er7-redact` 0.7.4](https://github.com/er7-rust/er7-rust/actions/runs/50602187067)
+      after maintainer-directed approval of the `release` environment, and all
+      three versions are live in the crates.io sparse index. The
+      [Pages deployment](https://github.com/er7-rust/er7-rust.github.io/actions/runs/50602067222)
+      published subtree `15f7d4e`. Pushed `main` and tags to `github.com`,
+      `gitlab.com`, and `codefloe.com` (`codeberg.org:er7-rust/er7-rust.git`
+      returned `Forgejo: Cannot find repository: er7-rust/er7-rust`).
 
 ### Follow-up audit and backlog pass, 2026-12-15
 
