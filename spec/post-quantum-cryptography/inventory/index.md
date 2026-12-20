@@ -29,7 +29,7 @@ owner is the maintainer (see [MAINTAINERS.md](../../../MAINTAINERS.md)).
 | `git` over SSH to the four forges | See §16.3 | GitHub, GitLab, Codeberg, CodeFloe | Host keys: later | Key exchange measured as hybrid |
 | `git` and `gh` over HTTPS, GitHub private vulnerability reports | TLS | GitHub | **Now** | `github.com` and `api.github.com` refused the hybrid (§16.3). Tokens and unpublished reports cross these |
 | Cargo downloads and publishing | TLS | crates.io | No, as measured | Hybrid |
-| Site dependencies | TLS | registry.npmjs.org | **Now** | TLS 1.2 only, as measured. Packages are public; an account token would not be |
+| Site dependencies | TLS | registry.npmjs.org | No, as measured | Hybrid (re-measured 2026-12-20) |
 | Published site | TLS | GitHub Pages | No, as measured | Public content |
 | Release attestations, [`publish.yml`](../../../.github/workflows/publish.yml) | Sigstore, classical signatures | GitHub | Later | Theirs |
 | Trusted Publishing identity | Signed OIDC token | GitHub and crates.io | Later | Theirs; short-lived |
@@ -39,19 +39,20 @@ owner is the maintainer (see [MAINTAINERS.md](../../../MAINTAINERS.md)).
 
 ## §16.3 Measured
 
-Measured on 2026-12-04 from one macOS machine, with OpenSSL 4.1.0 and
-OpenSSH 10.6p2. A result holds for that day and that network path.
+Re-measured on 2026-12-20 from one macOS machine, with OpenSSL 4.1.1 and
+OpenSSH 10.6p2 (previous measurement: 2026-12-04 with OpenSSL 4.1.0). A
+result holds for that day and that network path.
 
 | Host | TLS 1.3 with `X25519MLKEM768` | SSH key exchange |
 | ---- | ------------------------------ | ---------------- |
-| `github.com` | Refused | `mlkem768x25519-sha256` |
-| `api.github.com` | Refused | |
+| `github.com` | Refused (2026-12-04, 2026-12-20) | `mlkem768x25519-sha256` |
+| `api.github.com` | Refused (2026-12-04, 2026-12-20) | |
 | `gitlab.com` | Negotiated | `mlkem768x25519-sha256` |
 | `codeberg.org` | Negotiated | `mlkem768x25519-sha256` |
-| `codefloe.com` | Negotiated | `sntrup761x25519-sha512@openssh.com` |
+| `codefloe.com` | Negotiated | `mlkem768x25519-sha256` (was `sntrup761x25519-sha512@openssh.com` on 2026-12-04) |
 | `crates.io`, `index.crates.io`, `static.crates.io` | Negotiated | |
 | `static.rust-lang.org`, `docs.rs`, `er7-rust.github.io` | Negotiated | |
-| `registry.npmjs.org` | Refused; negotiated TLS 1.2 (re-checked 2026-12-07: same) | |
+| `registry.npmjs.org` | Negotiated (refused and negotiated TLS 1.2 on 2026-12-04 and 2026-12-07; negotiated `X25519MLKEM768` on 2026-12-20) | |
 
 To measure one host again:
 
@@ -82,7 +83,7 @@ pinned key exchange groups.
 
 ## §16.5 Order of work
 
-| Step | State on 2026-12-04 |
+| Step | State on 2026-12-20 |
 | ---- | ------------------- |
 | Inventory | This page |
 | Upgrade | Nothing in the code to upgrade. The measured gaps are on other people's servers |
@@ -91,7 +92,7 @@ pinned key exchange groups.
 | Re-wrap long-lived keys and backups | Not assessed |
 | Make signatures replaceable | SSH signatures name their algorithm; key rotation for `allowed_signers` is written down in [`MAINTAINERS.md`](../../../MAINTAINERS.md#rotating-the-signing-key) |
 | Move signatures | Waits for Git, the forges, and crates.io |
-| Review | Yearly, next by 2027-12-04, or when a dependency or a signing tool changes |
+| Review | Yearly, next by 2027-12-20, or when a dependency or a signing tool changes |
 
 What is still open is in [tasks.md](../../../tasks.md).
 

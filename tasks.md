@@ -32,6 +32,43 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Maintenance, dependency, and release pass, 2026-12-20
+
+- [x] **Fold `serde-er7` integration tests into one binary.** Moved
+      `serde-er7/tests/spec_links.rs` to `serde-er7/tests/spec_links/mod.rs`
+      and declared `mod spec_links;` in `serde-er7/tests/main.rs`; updated
+      `serde-er7/AGENTS/release.md` and `spec/tests/optimizations/index.md`.
+- [x] **Update Rust lockfiles, CI pins, and PQC inventory.** Updated root
+      `Cargo.lock` (`autocfg 1.5.2`, `cc 1.14.0`, `find-msvc-tools 0.1.18`)
+      and `er7/fuzz/Cargo.lock` (`cc 1.14.0`, `find-msvc-tools 0.1.18`,
+      `getrandom 0.4.4`, `jobserver 0.1.36`, `r-efi 7.2.0`), passed
+      `bin/check-cryptography` and both `cargo deny` checks, bumped
+      `dtolnay/rust-toolchain` to `d915a31d` (PR #12), `cargo-llvm-cov` to
+      `0.9.4`, and `actions/upload-pages-artifact` to `184611a9` (`v5.0.1`).
+      Re-measured `spec/post-quantum-cryptography/inventory/index.md` on
+      2026-12-20 (OpenSSL 4.1.1, OpenSSH 10.6p2): `registry.npmjs.org` TLS
+      1.3 now negotiates `X25519MLKEM768` and `codefloe.com` SSH now
+      negotiates `mlkem768x25519-sha256`; `github.com` and `api.github.com`
+      HTTPS still refuse the hybrid. Verified `cargo +{1.98,1.99,1.100.1}
+      check --locked --all-targets --workspace` and
+      `make ci-minimum-supported-rust-version`.
+- [x] **Upgrade site dependencies and add Schema.org JSON-LD markup.**
+      Added the 7-way SPDX `"license"` field to
+      `er7-rust.github.io/package.json`, pinned `.tool-versions` to
+      `node 26.15.1`, upgraded SvelteKit (`3.5.3`), Svelte (`5.61.1`),
+      Vite (`8.4.4`), Lily Design System packages (`svelte-headless 0.23.0`,
+      `svelte-share-picker 0.3.3`, `svelte-text-size-picker 0.4.1`,
+      `svelte-theme-picker 0.6.1`), and TypeScript 7.1 (below). Added
+      `src/lib/schema.ts` emitting `WebSite`, `Person`, `SoftwareSourceCode`,
+      and matching `FAQPage` JSON-LD on `/`, `/er7-redact/`, `/serde-er7/`,
+      and `/about/` (with a visible `<details class="faq-item">` FAQ section).
+- [x] **Sync skills, clean stale temp dir, and verify agent-file sizes.**
+      Updated `er7-rust-maintainer-skill/SKILL.md` (`ci-changes`, `ci-local`,
+      `test-ci-local`, `install-hooks`, `tests/optimizations`),
+      `er7-skill/SKILL.md` (`--max-bytes`), and `plan.md`; deleted stale
+      `/tmp/er7-audit-20261207.ioYiFm`; confirmed every `AGENTS.md`,
+      `CLAUDE.md`, and `AGENTS/*` file is under 40 KB (largest: 13.4 KB).
+
 ### Follow-up audit and backlog pass, 2026-12-15
 
 - [x] **Fix segment-name escape/BOM handling (`er7-redact` §4.4, D1/D10/D23) and
@@ -108,11 +145,11 @@ and Dependabot run 49345135857) failed. The last failed only `cargo deny`.
       [Pages deployment](https://github.com/er7-rust/er7-rust.github.io/actions/runs/49435936858)
       published subtree `1cf19bb`. The live news and redaction pages show
       both versions.
-- [ ] **TypeScript 7 for the site.** On December 15, `pnpm view` returned
-      7.0.2 as latest. Installed `svelte-check` 4.7.9 accepts TypeScript
-      5 or 6. The latest checker (4.8.0) and installed SvelteKit 3.5.2
-      both require at least 7.1.0 for TypeScript 7. Recheck when 7.1 is
-      available, then upgrade both compiler and checker together.
+- [x] **TypeScript 7 for the site.** Upgraded on 2026-12-20 to
+      `typescript 7.1.2`, `svelte-check 4.8.1`, and devDependency
+      `@sveltejs/ts-content-mapper 0.2.1` (configured via `contentMappers`
+      in `er7-rust.github.io/tsconfig.json`). `pnpm check` passed with 0
+      errors and 0 warnings, and `pnpm build` prerendered all routes cleanly.
 
 **Local verification.** The four checks passed across the workspace.
 `bin/test-coverage` reported 6,567/6,567 published lines with the local
@@ -205,16 +242,14 @@ run blocks:
 - [x] **Cached pinned tool binaries.** `coverage` caches `cargo-llvm-cov 0.9.1`
       and `packages` caches `cargo-cyclonedx 0.5.10`, verifying the installed
       version before reusing.
-- [ ] **Verify hosted CI speedup after the next push.** First run after
-      the push (run 48519671635, 2026-12-10): 2m20s elapsed, fuzz 136 s,
-      coverage 70 s, package 89 s (cargo deny failed on new advisories,
-      not on the speedup work). First successful run 49429921176 on
-      2026-12-15 took 143 s elapsed, fuzz 140 s, coverage 29 s, and
-      packages 111 s. Release run 49430714027 took 158 s elapsed,
-      fuzz 153 s, coverage 22 s, and packages 85 s. Compare five
-      successful runs against the 2026-12-07 baseline (median 4m 51s elapsed,
-      fuzz 288 s, coverage 64 s, package 85 s) and confirm per-target fuzz
-      execution counts remain comparable.
+- [x] **Verify hosted CI speedup after the next push.** Compared the five
+      most recent green `ci.yml` runs (`49430714027`, `49436206183`,
+      `49638806963`, `49681852550`, `50462521103`) against the 2026-12-07
+      baseline (median 4m 51s / 291 s elapsed, fuzz 288 s, coverage 64 s,
+      packages 85 s): median elapsed dropped to `158 s` (run `50462521103`:
+      174 s), fuzz median `151 s` (across 8 targets, `239,541`–`744,816`
+      executions/target in run `50462521103`), coverage median `16 s`, and
+      packages median `86 s`.
 
 ### Codex audit, 2026-12-03 (commit `4b8635f`)
 

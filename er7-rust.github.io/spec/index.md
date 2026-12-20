@@ -188,8 +188,12 @@ Every page is one `+page.svelte` with this shape, in order:
 
 1. `<script lang="ts">` — page-local data as `const` arrays, so tables and
    lists are rendered from data rather than hand-written markup.
-2. `<svelte:head>` — a `<title>` ending in `— er7`, and a
-   `<meta name="description">` of one or two sentences.
+2. `<svelte:head>` — a `<title>` ending in `— er7`, a
+   `<meta name="description">` of one or two sentences, and (on `/`,
+   `/about/`, `/er7-redact/`, and `/serde-er7/`) inline Schema.org
+   JSON-LD emitted by `src/lib/schema.ts` derived from `src/lib/site.ts`
+   and the visible page content (including `FAQPage` matching `/about/`'s
+   rendered FAQ items).
 3. `<section class="hero">` — eyebrow, `<h1>`, tagline, and on the home
    page a `.button-row`.
 4. Optionally `<nav class="toc">` for pages long enough to need it

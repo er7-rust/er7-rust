@@ -79,7 +79,7 @@ Notice that `bin/ci-local --smoke` covers six checks (`check-trademarks`, `check
 
 To keep the default `--smoke` loop under two seconds, the following checks are deliberately deferred:
 
-- **Deferred to `--fast` (and hosted CI):** integration test binaries (`tests/main.rs` and `tests/spec_links.rs`), rustdoc doctests (`cargo test --doc`), `cargo rustdoc --lib -- -D warnings -D missing-docs` across published crates, and `pnpm check` on `er7-rust.github.io/`.
+- **Deferred to `--fast` (and hosted CI):** integration test binaries (`tests/main.rs`), rustdoc doctests (`cargo test --doc`), `cargo rustdoc --lib -- -D warnings -D missing-docs` across published crates, and `pnpm check` on `er7-rust.github.io/`.
 - **Deferred to `--full` (and hosted CI):** `cargo clippy --all-features`, `cargo package --locked`, `bin/check-packaged-consumer-selftest`, `bin/check-packaged-consumer`, `bin/check-site-examples`, `bin/test-coverage` (`cargo-llvm-cov` merged LCOV 100% source-line check), and `pnpm build` on `er7-rust.github.io/`.
 - **Deferred to hosted CI (`.github/workflows/ci.yml` and `audit.yml`):** Windows CLI integration tests (`windows-latest`), MSRV N-2 check (`er7/Cargo.toml` `rust-version`, runnable locally via `make ci-minimum-supported-rust-version`), nightly `er7/fuzz/` build and smoke runs, `cargo-deny` advisory/license/source audits, `cargo-cyclonedx` SBOM generation and `bin/check-sboms`, and Criterion benchmarks (`make test-benchmarks`).
 

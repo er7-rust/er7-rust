@@ -4,6 +4,8 @@
 //! round trip through this crate is checked against real messages, not
 //! just literals written for this crate.
 
+mod spec_links;
+
 use serde_er7::{
     Component, Field, Message, Repetition, Segment, Separators, Strict, Subcomponent, Terminator,
 };

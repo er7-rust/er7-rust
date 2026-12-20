@@ -60,6 +60,7 @@ AGENTS.md                  This file
 spec/index.md              This site's scope and content model
 src/app.html               Document shell; loads the stylesheet
 src/lib/site.ts            Navigation, external links, crate family, version
+src/lib/schema.ts          Schema.org JSON-LD entity and FAQ builders
 src/routes/+layout.svelte  Header, nav, footer
 src/routes/+layout.ts      prerender = true, trailingSlash = 'always'
 src/routes/*/+page.ts      load() returns { title } — page.data.title convention
@@ -114,11 +115,8 @@ an additions block appended.
 ## Header controls
 
 `+layout.svelte`'s header renders three Lily Svelte helper packages —
-text size, theme, and share — each an icon button opening a WAI-ARIA APG
-listbox (verify against the installed package's own
-`dist/*.svelte`, not its README: the text-size-picker's published README
-still describes a native `<select>` from an earlier version; 0.1.1
-actually ships the same button-plus-listbox markup as the other two).
+text size, theme, and share — each an icon button with a bundled SVG
+icon opening a WAI-ARIA APG listbox or link list.
 
 - **Theme.** Attribute-based, and built for a multi-stylesheet catalog,
   not just the two entries it ships with today. `themesUrl="/assets/themes/"`,

@@ -877,8 +877,6 @@ details.faq-item p { margin-top: 0.75rem; }
   white-space: nowrap;
 }
 
-/* TextSizePicker: despite the package's published README describing a
- * native <select>, 0.1.1 actually ships the same icon-button-plus-listbox
- * pattern as ThemePicker (confirmed by reading dist/TextSizePicker.svelte
- * directly) — styled identically above, sharing its rules with
- * .theme-picker*. */
+/* TextSizePicker, ThemePicker, and SharePicker share the same
+ * icon-button-plus-listbox/list pattern with bundled outline SVGs
+ * (styled identically above). */

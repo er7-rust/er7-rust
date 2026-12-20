@@ -1,5 +1,6 @@
 <script lang="ts">
   import { links, version } from '#lib/site.js';
+  import { homeJsonLd, jsonLdScript } from '#lib/schema.js';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -38,6 +39,7 @@ assert_eq!(message.to_er7(), text);`;
     name="description"
     content="A Rust crate and command-line tool to parse, query, edit, and write HL7® v2 messages in the ER7 pipe-hat encoding. Byte-for-byte round trip, zero dependencies."
   />
+  {@html jsonLdScript(homeJsonLd())}
 </svelte:head>
 
 <section class="hero">

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { crates, versions } from '#lib/site.js';
+  import { crateJsonLd, jsonLdScript } from '#lib/schema.js';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -31,6 +32,7 @@
     name="description"
     content="Tutorial, help, and examples for serde-er7: Serialize and Deserialize implementations for every er7 type, so an HL7® v2 message tree can flow through JSON, YAML, or any Serde format. Includes Strict<T>, an opt-in deny_unknown_fields for catching typos in hand-written fixtures."
   />
+  {@html jsonLdScript(crateJsonLd('serde-er7'))}
 </svelte:head>
 
 <section class="hero">

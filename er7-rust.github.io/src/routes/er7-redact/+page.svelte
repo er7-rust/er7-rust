@@ -1,5 +1,6 @@
 <script lang="ts">
   import { crates, versions } from '#lib/site.js';
+  import { crateJsonLd, jsonLdScript } from '#lib/schema.js';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -51,6 +52,7 @@
     name="description"
     content="Tutorial, help, and examples for er7-redact: redact HL7 v2 messages in the ER7 encoding with a policy of paths and actions, stable pseudonyms, and a report of every position changed."
   />
+  {@html jsonLdScript(crateJsonLd('er7-redact'))}
 </svelte:head>
 
 <section class="hero">

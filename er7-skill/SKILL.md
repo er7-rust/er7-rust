@@ -232,6 +232,7 @@ er7 -q PID-5.1 -q 'OBX[2]-5' file     # print values at paths (repeatable); "-" 
 er7 -n -t lf message.er7              # rewrite as canonical ER7 (terminator cr|lf|crlf)
 er7 -m 2 batch.er7                    # use only the 2nd message of a batch
 er7 -r message.er7                    # show text as sent, escapes undecoded
+er7 --max-bytes 1048576 message.er7   # refuse input larger than BYTES bytes (also on er7-redact)
 er7-redact -p policy -r RULE -k N -o out.er7 message.er7   # see `er7-redact --help` for policies, --show-policy
 ```
 

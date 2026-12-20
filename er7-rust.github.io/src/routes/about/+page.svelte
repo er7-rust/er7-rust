@@ -1,5 +1,6 @@
 <script lang="ts">
   import { links, version } from '#lib/site.js';
+  import { aboutFaqItems, aboutJsonLd, jsonLdScript } from '#lib/schema.js';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -19,6 +20,7 @@
     name="description"
     content="About the er7 crate: who maintains it, how it is licensed, how to contribute, and how it is built and documented."
   />
+  {@html jsonLdScript(aboutJsonLd())}
 </svelte:head>
 
 <section class="hero">
@@ -167,6 +169,16 @@
     </p>
   </div>
   <pre><code>{citation}</code></pre>
+</section>
+
+<section class="section" id="faq">
+  <h2 class="section-heading anchor-heading">Frequently asked questions</h2>
+  {#each aboutFaqItems as item (item.question)}
+    <details class="faq-item">
+      <summary>{item.question}</summary>
+      <p>{item.answer}</p>
+    </details>
+  {/each}
 </section>
 
 <section class="section">
