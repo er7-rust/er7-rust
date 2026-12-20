@@ -17,15 +17,34 @@ and never lands in a patch
 
 ## Unreleased
 
-### Added
+## 2026-12-20 — `er7` 0.5.4, `serde-er7` 0.6.3, and `er7-redact` 0.7.4
 
+Synchronized maintenance patch releases across all three crates. No API,
+wire-shape, CLI, or redaction-policy behavior changed; `er7-redact` keeps
+its minimum requirement `er7 = "0.5.3"`.
+
+### Changed
+
+- `serde-er7`: folded `tests/spec_links.rs` into `tests/main.rs`
+  (`tests/spec_links/mod.rs`) and updated rustdoc specification tag links to
+  `serde-er7-v0.6.3`.
+- Workspace & CI: updated `Cargo.lock` (`autocfg 1.5.2`, `cc 1.14.0`,
+  `find-msvc-tools 0.1.18`) and `er7/fuzz/Cargo.lock` (`cc 1.14.0`,
+  `find-msvc-tools 0.1.18`, `getrandom 0.4.4`, `jobserver 0.1.36`,
+  `r-efi 7.2.0`); updated `dtolnay/rust-toolchain` (PR #12), pinned
+  `cargo-llvm-cov` `0.9.4`, and `actions/upload-pages-artifact` `5.0.1`;
+  refreshed `spec/post-quantum-cryptography/inventory/index.md` with
+  2026-12-20 measurements.
 - Local CI and testing optimizations ([`spec/tests/optimizations/index.md`](spec/tests/optimizations/index.md)):
   - Added `[profile.smoke]` (`retries = 0`, `fail-fast = true`, `status-level = "fail"`, `final-status-level = "slow"`) to `.config/nextest.toml` while keeping `retries = 0` in `[profile.default]` and `[profile.ci]`.
   - Added `bin/ci-changes` to classify changed files (`--stdin`, `--base REF`, or working tree plus untracked) with `er7` dependency fan-out and zero-Cargo skipping for docs/site-only changes.
   - Added `bin/ci-local` (`--smoke` default, `--changed [BASE]`, `--fast`, `--full`, `--list`, `--keep-going`, `CARGO_NEXTEST=0`, and clean-room `kache` wrapper sanitization unless `CI_KEEP_CACHE=1`).
   - Added `bin/test-ci-local`, `.githooks/pre-push` (4-mirror stamp deduplication in `$(git rev-parse --git-dir)/ci-local-pre-push.stamp`), `bin/install-hooks`, and `Makefile` targets (`smoke`, `test-changed`, `ci-fast`, `test-ci-local`, `install-hooks`).
-
-Not verified locally for this change: `bin/ci-local --full`, `bin/test-coverage` (`cargo-llvm-cov`), `cargo-deny`, nightly `er7/fuzz/` smoke runs, `windows-latest` CLI integration tests, local MSRV N-2/N-1 builds, `cargo-cyclonedx` / `bin/check-sboms`, Criterion benchmarks (`make test-benchmarks`), and hosted GitHub Actions CI runs for this commit.
+- Site (`er7-rust.github.io`): upgraded to TypeScript `7.1.2` with
+  `svelte-check` `4.8.1` and `@sveltejs/ts-content-mapper` `0.2.1`, updated
+  SvelteKit (`3.5.3`), Svelte (`5.61.1`), Vite (`8.4.4`), and Lily Design
+  System packages, added the 7-way SPDX `license` field to `package.json`,
+  and added Schema.org JSON-LD entity and FAQ markup (`src/lib/schema.ts`).
 
 ## 2026-12-15 — `er7` 0.5.3, `serde-er7` 0.6.2, and `er7-redact` 0.7.3
 

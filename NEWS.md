@@ -20,6 +20,16 @@ readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 | Rust | Current stable minus two releases; today 1.98 |
 | License | MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0 |
 
+## 2026-12-20 — Maintenance, dependency, and site updates
+
+Three synchronized patch releases: `er7` 0.5.4, `er7-redact` 0.7.4, and
+`serde-er7` 0.6.3. No API, wire-shape, CLI, or redaction-policy behavior
+changed. Alongside the lockfile and CI-pin updates, `serde-er7` folds its
+integration tests into `tests/main.rs`, the workspace adds tiered local CI
+tooling (`bin/ci-local`), and the documentation site upgrades to TypeScript
+7.1 with Schema.org JSON-LD entity and FAQ markup. See the
+[changelog](CHANGELOG.md) for the full list.
+
 ## 2026-12-15 — Bounded CLI input, escaped segment-name redaction, and batch-reader fixes
 
 Three patch releases: `er7` 0.5.3, `er7-redact` 0.7.3, and `serde-er7` 0.6.2.

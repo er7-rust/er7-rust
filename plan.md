@@ -69,8 +69,8 @@ multiple integration/example binaries, including zero-test example harnesses.
 ## Where the workspace stands (verified 2026-08-30)
 
 Three crates released independently on crates.io (initially `er7` 0.2.1,
-`serde-er7` 0.2.0, `er7-redact` 0.3.0 on 2026-08-30; now at `er7` 0.5.3,
-`er7-redact` 0.7.3, and `serde-er7` 0.6.2 per `CHANGELOG.md` and each
+`serde-er7` 0.2.0, `er7-redact` 0.3.0 on 2026-08-30; now at `er7` 0.5.4,
+`er7-redact` 0.7.4, and `serde-er7` 0.6.3 per `CHANGELOG.md` and each
 crate's `Cargo.toml`). The root document
 set is complete and unusually substantive — SECURITY.md documents checkable
 properties with the commands that check them, TRADEMARKS.md has a mark-by-mark

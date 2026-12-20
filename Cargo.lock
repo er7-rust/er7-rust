@@ -180,7 +180,7 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
 name = "er7"
-version = "0.5.3"
+version = "0.5.4"
 
 [[package]]
 name = "er7-bench"
@@ -192,7 +192,7 @@ dependencies = [
 
 [[package]]
 name = "er7-redact"
-version = "0.7.3"
+version = "0.7.4"
 dependencies = [
  "er7",
 ]
@@ -355,7 +355,7 @@ dependencies = [
 
 [[package]]
 name = "serde-er7"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "er7",
  "postcard",

@@ -50,6 +50,20 @@ Henderson. https://er7-rust.github.io`;
 </section>
 
 <section class="section">
+  <h2 class="section-heading-eyebrow">2026-12-20 · er7 0.5.4 · er7-redact 0.7.4 · serde-er7 0.6.3</h2>
+  <h2 class="section-heading">Maintenance, dependency, and site updates</h2>
+  <div class="prose">
+    <p>
+      Synchronized patch releases with no API, wire-shape, CLI, or redaction-policy changes.
+      Updated lockfiles and CI pins, refreshed the post-quantum cryptography inventory, folded
+      <code>serde-er7</code> integration tests into <code>tests/main.rs</code>, added tiered local
+      CI tooling, and upgraded the site to TypeScript 7.1 with Schema.org JSON-LD entity and FAQ
+      markup.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading-eyebrow">2026-12-15 · er7 0.5.3 · er7-redact 0.7.3 · serde-er7 0.6.2</h2>
   <h2 class="section-heading">Bounded CLI input, segment-name escapes, and batch-reader fixes</h2>
   <div class="prose">
