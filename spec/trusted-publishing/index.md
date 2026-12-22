@@ -133,3 +133,25 @@ full signed commit SHA, and the matching confirmation phrase. The workflow
 repeats the checks and package dry-run before the protected `release`
 environment can issue a short-lived OIDC credential. No push, tag,
 schedule, or other workflow completion can publish a crate.
+
+## §7.4 Open work: separate building from publishing
+
+Recorded by the [audit of 2026-12-22](../../docs/audits/2026-12-22.md),
+finding 3. **Not yet implemented.**
+
+`publish.yml` has one job, and that job holds `id-token: write` while it runs
+`cargo test`, `cargo clippy`, and `cargo install cargo-cyclonedx`. Those run
+third-party code, which could request the crates.io token itself. The
+environment approval comes before the job starts, so it does not prevent
+this.
+
+The target is two jobs:
+
+1. **Build**, without `id-token` or the `release` environment: validate the
+   inputs, run the checks, package the crate, generate the SBOM, and upload
+   both with their checksums.
+2. **Publish**, with the `release` environment and `id-token`: check the
+   checksums, attest, exchange the token, and publish. It compiles nothing
+   and installs no tool.
+
+Done when a `verify` run passes through both jobs and §7.3 describes them.

@@ -94,6 +94,33 @@ removed the legacy local token.
 This plan closes what is still open the same deliberate way, instead of
 leaving it as a standing confession.
 
+## Audit response, 2026-12-22
+
+The [audit of 2026-12-22](docs/audits/2026-12-22.md) found the parser, writer,
+and redaction engine sound. Its main finding is that a mistyped policy line
+can turn redaction off without any error. Items are in
+[`tasks.md`](tasks.md#audit-2026-12-22-commit-82456ec), in this order:
+
+1. **Make a wrong policy fail loudly, in `er7-redact` 0.9.0.** Refuse segment names that cannot be standard, decide how to
+   show rules that matched nothing, and stop an error from printing input
+   text. This comes first because the failure exposes patient data. 0.8.0 was
+   published with the fault, and changing how a policy line is read is a
+   breaking change, so the fix needs 0.9.0. The fix is written; T9 is open.
+2. **Finish the current release.** Approve `er7` 0.6.0, which the
+   documentation already describes, and push the four missing tags. This does
+   not wait for item 1.
+3. **Protect the publishing credential.** Build and test in one job, and
+   publish from another that compiles nothing.
+4. **Test what line coverage cannot show.** Coverage is 100%, yet the main
+   finding is in covered code. Fuzz redaction, and run mutation tests on the
+   crates that have had none.
+5. **Tidy up.** Small command-line gaps, one unnecessary cost in `validate`,
+   and documents that still describe three crates.
+
+Two decisions are the maintainer's: whether D8 should allow a notice for a
+rule that matched nothing (`er7-redact` T9), and whether `Rule::new` stays
+open to non-standard segment names (T8).
+
 ## Workstreams — professionalization (2026-08 onward)
 
 Six workstreams, shared with the sibling repositories (`hl7-rust`,

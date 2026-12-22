@@ -32,6 +32,67 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Audit, 2026-12-22 (commit `82456ec`)
+
+From [`docs/audits/2026-12-22.md`](docs/audits/2026-12-22.md); bracketed
+numbers are its findings. Tasks with an ID are specified, with their "done
+when", in the crate's own spec.
+
+**To finish the current release:**
+
+- [ ] **Maintainer: approve the waiting `er7` 0.6.0 run [5].**
+      `er7/index.md`, `er7-skill/SKILL.md`, and the live website already tell
+      readers to use 0.6, which crates.io did not have at 22:05 UTC on
+      2026-12-22. The other five crates are published.
+- [ ] **Maintainer: push signed tags for `er7-core` 0.1.0, `er7-fake` 0.1.0,
+      `er7-redact` 0.8.0, and `serde-er7` 0.7.0 [11].** Eight links on
+      docs.rs are dead without the last one. Then have `publish.yml` refuse a
+      version that has no tag.
+
+**For `er7-redact` 0.9.0:**
+
+- [x] **`er7-redact` T8: refuse a policy segment name that cannot be
+      standard [1].** Rule D27.
+- [ ] **Maintainer: `er7-redact` T9, decide how to show a rule that matched
+      nothing [1].** `PDI-5` for `PID-5` still loads and redacts nothing.
+- [x] **`er7-redact` T10: never print the first word of unreadable input
+      [2].** The matching statement in `SECURITY.md` is now true.
+- [ ] **Publish `er7-redact` 0.9.0, then an `er7` release that requires it
+      [1].** 0.8.0 was published on 2026-12-22 with findings 1 and 2 in it.
+
+**After that:**
+
+- [ ] **Split `publish.yml` into a build job and a publish job [3].** See
+      [`spec/trusted-publishing` §7.4](spec/trusted-publishing/index.md).
+- [ ] **`er7-redact` T11 and T12: fuzz redaction, and repeat the mutation
+      run [4].**
+- [ ] **Run `cargo mutants` on `er7-cli` and `er7-fake` [4].** Neither has
+      had a run. Record the result in each crate's spec.
+- [ ] **`er7-redact` T13 and T14: `--key-file`, and document dropped batch
+      envelopes [6, 9].**
+- [ ] **`er7-core` T9 and T10: document what `validate` rejects, and stop it
+      rendering every segment [7, 8].**
+- [ ] **`er7-cli` CT1 and CT2: ignored options, and direction controls in the
+      outline [9].**
+- [ ] **Compare `rust-version` across all eight manifests in CI [10].** See
+      [`spec/rust-msrv-n-minus-2`](spec/rust-msrv-n-minus-2/index.md).
+- [ ] **Turn signing off before the commit in `bin/test-ci-local` [12].** It
+      is one line too late, so the pre-push hook fails without a loaded key.
+- [ ] **Cover all six published crates in `bin/generate-sboms` and
+      `bin/check-sboms`, and add `er7-cli` to the rustdoc step of
+      `bin/ci-local` [10].**
+- [ ] **Correct the website's dependency statements and crate count, then
+      publish the site [13].**
+- [ ] **Correct documents that predate the `er7-core` split [10].** The
+      rustdoc loop in `CLAUDE.md`; the crate count and the dependency
+      paragraph in `AGENTS.md`; the `er7-cli` source path in `SECURITY.md`,
+      `er7-cli/spec/`, `er7-core/spec/index.md`, and
+      `er7-core/AGENTS/architecture.md`; the no-I/O statement in
+      `SECURITY.md`; and `er7/samples` and `er7/fuzz` in `.vscode/README.md`.
+- [ ] **Maintainer: restore the Codeberg mirror or stop naming it.**
+      `codeberg.org/er7-rust` returned 404 on 2026-12-22, so every
+      `git push origin` ends in an error, and `INSTALL.md` links there.
+
 ### Command line and fake data, 2026-12-21
 
 - [x] **`er7-cli` and `er7-fake` crates; `er7 fake` works.** The binary moved

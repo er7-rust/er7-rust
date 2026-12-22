@@ -195,6 +195,19 @@ standard output is a terminal: there they end in a line feed, because a
 carriage return alone would make each segment overwrite the last. A pipe or
 a file always gets carriage returns.
 
+## 12.7 Open tasks
+
+From the [audit of 2026-12-22](../../docs/audits/2026-12-22.md), finding 9.
+Task IDs are never reused; the next is **CT3**.
+
+- **CT1. Stop ignoring options that have no effect.** `--raw` with
+  `--normalize`, and `--terminator` without `--normalize`, are accepted and
+  ignored. *Done when* §12.1 says for each whether it is an error, and tests
+  pin it. Making one an error is a breaking change (§12.5).
+- **CT2. Escape Unicode direction controls in the outline.** U+202E and its
+  relatives can make a terminal show a value in a false order. *Done when*
+  §12.3 lists the escaped characters and a test covers them.
+
 ---
 
 HL7®, and FHIR® are the registered trademarks of Health Level Seven

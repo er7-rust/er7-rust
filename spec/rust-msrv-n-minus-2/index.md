@@ -78,6 +78,17 @@ target checks all targets and runs the tests for the root workspace, then
 compile-checks the separate fuzz manifest on each toolchain. Fuzz execution
 uses nightly in its own CI job.
 
+## Open work: compare every manifest
+
+Recorded by the [audit of 2026-12-22](../../docs/audits/2026-12-22.md),
+finding 10. **Not yet implemented.** The `msrv` job and the maintenance steps
+above name three manifests, but the workspace now has eight. All eight
+declare the same value today.
+
+Done when the job compares `rust-version` across every workspace member,
+found through `cargo metadata` rather than a list, and this document no
+longer says "three".
+
 ## Current value
 
 As of the most recent update to this document, stable Rust is **1.100**, so the
