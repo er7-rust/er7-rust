@@ -125,10 +125,10 @@ Each of these is written down in a specification section, with reasoning:
   ([§16.6](er7-redact/spec/16-open-questions-and-declined-decisions/index.md)).
 - **`er7` does not validate messages.** It parses structure and does not
   judge content. A malformed-but-parseable message being accepted is the
-  design ([§11.2](er7/spec/11-error-handling/index.md)).
+  design ([§11.2](er7-core/spec/11-error-handling/index.md)).
 - **Escape sequences are decoded in fields where the standard does not
   scope escaping.** A recorded divergence, with mitigations, at
-  [§18.2](er7/spec/18-open-questions-and-divergences/index.md).
+  [§18.2](er7-core/spec/18-open-questions-and-divergences/index.md).
 - **A `#` cannot appear in a policy action's argument.** A parsing
   limitation of the policy file format, recorded at
   [§16.4](er7-redact/spec/16-open-questions-and-declined-decisions/index.md).
@@ -144,13 +144,13 @@ taken on trust:
 
 | Property | How to confirm it |
 |---|---|
-| **No `unsafe` anywhere, and the compiler enforces it.** Every crate root carries `#![forbid(unsafe_code)]` — libraries, both binaries, every example, the benchmarks, and the fuzz targets. `forbid` cannot be locally overridden by an `allow`, so this is a build failure rather than a convention | `grep -rn 'unsafe' er7/src er7-redact/src serde-er7/src` returns only the `forbid` attributes themselves |
+| **No `unsafe` anywhere, and the compiler enforces it.** Every crate root carries `#![forbid(unsafe_code)]` — libraries, both binaries, every example, the benchmarks, and the fuzz targets. `forbid` cannot be locally overridden by an `allow`, so this is a build failure rather than a convention | `grep -rn 'unsafe' er7-core/src er7-redact/src serde-er7/src` returns only the `forbid` attributes themselves |
 | **No runtime dependencies in `er7`**, one in `er7-redact` (`er7`), two in `serde-er7` (`serde`, `er7`) | Each `Cargo.toml`; `er7`'s empty table is enforced by the test `the_crate_has_no_runtime_dependencies` |
 | **No build scripts.** Nothing runs at compile time | There is no `build.rs` in any crate |
-| **Library code performs no I/O at all** — no filesystem, no network, no process spawning, no environment reads, no logging, no telemetry | `grep -rn "std::fs\|std::net\|std::env\|std::process" er7/src er7-redact/src serde-er7/src` matches only `main.rs` |
-| **The command-line tools read only what you name** — a file argument or standard input — and write only to standard output or `-o` | `er7/src/main.rs`, `er7-redact/src/main.rs`. No configuration file is searched for and no environment variable is consulted. |
-| **Fuzzed on the untrusted-input surface** | `er7/fuzz/`: `parse_roundtrip`, `parse_with_total`, `escape_roundtrip`, `query_paths`, `malformed_header`, `escape_custom_delimiters`, `repeating_fields`, `batch_readers` — eight targets |
-| **Every dependency's license and every advisory against it is checked**, on push and again every Monday whether or not anything pushed | `deny.toml`; run `cargo deny check` from the root and from `er7/fuzz/`, or read the `deny` job in `.github/workflows/ci.yml` and `.github/workflows/audit.yml` |
+| **Library code performs no I/O at all** — no filesystem, no network, no process spawning, no environment reads, no logging, no telemetry | `grep -rn "std::fs\|std::net\|std::env\|std::process" er7-core/src er7-redact/src serde-er7/src` matches only `main.rs` |
+| **The command-line tools read only what you name** — a file argument or standard input — and write only to standard output or `-o` | `er7-cli/src/main.rs`, `er7-redact/src/main.rs`. No configuration file is searched for and no environment variable is consulted. |
+| **Fuzzed on the untrusted-input surface** | `er7-core/fuzz/`: `parse_roundtrip`, `parse_with_total`, `escape_roundtrip`, `query_paths`, `malformed_header`, `escape_custom_delimiters`, `repeating_fields`, `batch_readers` — eight targets |
+| **Every dependency's license and every advisory against it is checked**, on push and again every Monday whether or not anything pushed | `deny.toml`; run `cargo deny check` from the root and from `er7-core/fuzz/`, or read the `deny` job in `.github/workflows/ci.yml` and `.github/workflows/audit.yml` |
 | **The code that ships is built from the package archive**, not only from the richer workspace checkout | Run `cargo package --locked -p er7 -p er7-redact -p serde-er7` together with `bin/check-packaged-consumer`; the `packages` CI job packages all three together and verifies each archive against its workspace/registry dependencies (family-policy §1.6) |
 | **Each release dependency graph has a checked, machine-readable inventory**, separate from benchmark and fuzz dependencies | The `packages` CI job retains three package-scoped and one fuzz-scoped CycloneDX 1.7 JSON documents. `bin/check-sboms` compares every component list with Cargo's target-filtered normal/build graph; see spec §15. This is an SBOM, not provenance or a vulnerability scan. |
 | **CI has a real hosted track record, not a single proof-of-concept run** | `gh run list -R er7-rust/er7-rust --workflow=ci.yml --limit 200 --json conclusion`: 44 hosted runs of `.github/workflows/ci.yml` as of 2026-09-02, 43 green. The one failure (`61eb30d`) was a flaky CLI-test race — a run that fails while parsing its arguments exits before reading standard input, closing a pipe the test helper was still writing to — root-caused and fixed the same day (`574daaf`), not swept aside |

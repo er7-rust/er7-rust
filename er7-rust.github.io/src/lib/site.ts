@@ -24,9 +24,9 @@ export const links = {
  * with a consumer crate that depends on them, not on the workspace).
  */
 export const versions = {
-  er7: '0.5.4',
-  'er7-redact': '0.7.4',
-  'serde-er7': '0.6.3'
+  er7: '0.6.0',
+  'er7-redact': '0.8.0',
+  'serde-er7': '0.7.0'
 } as const;
 
 /** The `er7` version, kept for pages that predate per-crate versions. */
@@ -110,16 +110,41 @@ export type Crate = {
   layer: string;
 };
 
-/** The five crates in the family, from the bottom of the stack up. */
+/** The crates in the family, and the dictionary layers above them. */
 export const crates: Crate[] = [
   {
     name: 'er7',
     description:
-      'The ER7 encoding: parse, query, edit, and write HL7® v2 messages, with a byte-for-byte round trip and no dependencies.',
+      'The front door: re-exports er7-core, with redaction, Serde, fake data, and the command line behind feature flags.',
     repository: 'https://github.com/er7-rust/er7-rust/tree/main/er7',
     crate: 'https://crates.io/crates/er7',
     docs: 'https://docs.rs/er7/',
     layer: 'Encoding'
+  },
+  {
+    name: 'er7-core',
+    description:
+      'The ER7 encoding: parse, query, edit, and write HL7® v2 messages, with a byte-for-byte round trip and no dependencies.',
+    repository: 'https://github.com/er7-rust/er7-rust/tree/main/er7-core',
+    crate: 'https://crates.io/crates/er7-core',
+    docs: 'https://docs.rs/er7-core/',
+    layer: 'Encoding'
+  },
+  {
+    name: 'er7-cli',
+    description: 'The er7 command: outline, query, and normalize messages, and write synthetic ones.',
+    repository: 'https://github.com/er7-rust/er7-rust/tree/main/er7-cli',
+    crate: 'https://crates.io/crates/er7-cli',
+    docs: 'https://docs.rs/er7-cli/',
+    layer: 'Tool'
+  },
+  {
+    name: 'er7-fake',
+    description: 'Synthetic HL7® v2 messages for tests and demonstrations; every value is invented.',
+    repository: 'https://github.com/er7-rust/er7-rust/tree/main/er7-fake',
+    crate: 'https://crates.io/crates/er7-fake',
+    docs: 'https://docs.rs/er7-fake/',
+    layer: 'Tool'
   },
   {
     name: 'er7-redact',

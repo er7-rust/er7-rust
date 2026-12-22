@@ -10,7 +10,7 @@
                  "--config", "profile.dev.debug=\"full\""],
         "filter": { "name": "er7", "kind": "bin" }
       },
-      "args": ["er7/samples/multilingual.er7"],
+      "args": ["er7-core/samples/multilingual.er7"],
       "cwd": "${workspaceFolder}"
     }
   ]

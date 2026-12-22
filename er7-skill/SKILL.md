@@ -49,19 +49,19 @@ than just reading it:
 | **Batch file** | Several messages concatenated, optionally wrapped in `FHS`/`BHS` (file/batch header) and `BTS`/`FTS` (trailer) segments that describe the *file*, not any message in it. |
 | **Redaction** | Removing patient detail from a message *without changing its shape* — same segments, same fields, same delimiters, so downstream tooling that expects that shape still works. |
 
-## The three crates, and which one you want
+## The crates, and which one you want
 
 | Crate | Adds | Reach for it when |
 | ----- | ---- | ------------------ |
-| [`er7`](https://docs.rs/er7/) | Parse, query, edit, and write ER7 text. Zero dependencies. | You need to read a value out of a message, build one, or write one back out — this is almost always the crate you want. |
+| [`er7`](https://docs.rs/er7/) | Parse, query, edit, and write ER7 text. No third-party dependencies; features `redact`, `serde`, `fake`, `cli` add the rest. | You need to read a value out of a message, build one, or write one back out — this is almost always the crate you want. |
 | [`er7-redact`](https://docs.rs/er7-redact/) | Removes patient detail from a message without moving its shape, by a policy of HL7 paths and actions. | The message (or anything derived from it — a log line, a test fixture, a bug report) is about to leave the system it arrived in. |
 | [`serde-er7`](https://docs.rs/serde-er7/) | `Serialize`/`Deserialize` for every `er7` type. | A message tree needs to cross a Serde boundary — JSON over HTTP, a config file, anything besides ER7 text itself. |
 
 ```toml
 [dependencies]
-er7 = "0.5"
-# er7-redact = "0.7"   # only if you are redacting
-# serde-er7 = "0.6"    # only if you need Serde
+er7 = "0.6"
+# er7-redact = "0.8"   # only if you are redacting
+# serde-er7 = "0.7"    # only if you need Serde
 ```
 
 None of these three know what a field *means* — no dictionary of segment
@@ -224,7 +224,10 @@ where `Strict<Message>` catches it.
 
 ## Command-line tools
 
-Both CLIs ship with their crates (`cargo install er7`, `cargo install er7-redact`):
+The `er7` command is the `er7-cli` crate (not yet published: build it from
+the repository, or `cargo install er7-cli`).
+It also writes synthetic messages: `er7 fake`. The other command is
+`cargo install er7-redact`:
 
 ```sh
 er7 message.er7                       # outline: one line per value, labelled with its HL7 path

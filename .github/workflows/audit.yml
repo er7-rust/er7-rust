@@ -29,4 +29,4 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
         with:
-          manifest-path: er7/fuzz/Cargo.toml
+          manifest-path: er7-core/fuzz/Cargo.toml

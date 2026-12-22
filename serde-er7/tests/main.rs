@@ -53,10 +53,10 @@ fn message_display_writes_incrementally_and_propagates_errors() {
     }
 }
 
-const ORU: &str = include_str!("../../er7/samples/oru_r01.er7");
-const ADT: &str = include_str!("../../er7/samples/adt_a08.er7");
-const BATCH: &str = include_str!("../../er7/samples/batch.er7");
-const MULTILINGUAL: &str = include_str!("../../er7/samples/multilingual.er7");
+const ORU: &str = include_str!("../../er7-core/samples/oru_r01.er7");
+const ADT: &str = include_str!("../../er7-core/samples/adt_a08.er7");
+const BATCH: &str = include_str!("../../er7-core/samples/batch.er7");
+const MULTILINGUAL: &str = include_str!("../../er7-core/samples/multilingual.er7");
 
 fn round_trips_through_json(text: &str) {
     let text = sample(text);
@@ -458,7 +458,7 @@ fn the_crate_has_exactly_two_runtime_dependencies() {
         manifest_dependencies("[dependencies]"),
         [
             r#"serde = "1""#,
-            r#"er7 = { path = "../er7", version = "0.5" }"#
+            r#"er7 = { package = "er7-core", path = "../er7-core", version = "0.1" }"#
         ]
     );
 }

@@ -144,8 +144,8 @@ line and message size (the default is unlimited).
 ## Where next
 
 - [Glossary](../glossary/index.md): every term above, with its Rust type.
-- [The `er7` tutorial](../../er7/docs/usage/index.md) and
-  [path notation](../../er7/docs/paths/index.md).
+- [The `er7` tutorial](../../er7-core/docs/usage/index.md) and
+  [path notation](../../er7-core/docs/paths/index.md).
 - [Which crate do I need?](../which-crate/index.md)
 
 ---

@@ -181,11 +181,13 @@ def main() -> None:
     (stage / "src").mkdir(parents=True, exist_ok=True)
     packages_dir.mkdir(parents=True, exist_ok=True)
 
-    for crate, ver in versions.items():
+    # er7 is a facade: the crates behind it, optional or not, must resolve too.
+    local = {name: read_cargo_version(name) for name in ("er7-core", "er7-fake", "er7-cli")}
+    for crate, ver in (versions | local).items():
         archive = WORKSPACE / f"target/package/{crate}-{ver}.crate"
         if not archive.is_file():
             raise SystemExit(
-                f"missing {archive}: run cargo package -p er7 -p er7-redact -p serde-er7 first"
+                f"missing {archive}: run cargo package for every published crate first"
             )
         with tarfile.open(archive, "r:gz") as tf:
             tf.extractall(packages_dir, filter="data")
@@ -236,6 +238,11 @@ serde_json = "1"
 
 [patch.crates-io]
 er7 = {{ path = "packages/er7-{versions['er7']}" }}
+er7-core = {{ path = "packages/er7-core-{local['er7-core']}" }}
+er7-fake = {{ path = "packages/er7-fake-{local['er7-fake']}" }}
+er7-cli = {{ path = "packages/er7-cli-{local['er7-cli']}" }}
+er7-redact = {{ path = "packages/er7-redact-{versions['er7-redact']}" }}
+serde-er7 = {{ path = "packages/serde-er7-{versions['serde-er7']}" }}
 """
     (stage / "Cargo.toml").write_text(cargo_toml, encoding="utf-8")
 

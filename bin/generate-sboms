@@ -2,7 +2,7 @@
 
 # Generate the four CycloneDX documents specified by
 # spec/software-bills-of-materials/index.md. Run from anywhere after the
-# `cargo package -p er7 -p er7-redact -p serde-er7` of family-policy §1.6
+# `cargo package` step of family-policy §1.6
 # has completed.
 
 set -eu
@@ -32,14 +32,17 @@ if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
 fi
 
 stage_package() {
-  er7_version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' er7/Cargo.toml | head -1)
-  echo "resolving $1 against the packaged er7 $er7_version"
+  echo "resolving $1 against the other packaged crates"
   mkdir -p "$2"
   cp -R "$1/." "$2"
   grep -q '^\[workspace\]' "$2/Cargo.toml" || printf '\n[workspace]\n' >>"$2/Cargo.toml"
-  printf '\n[patch.crates-io]\ner7 = { path = "%s" }\n' \
-    "$workspace/target/package/er7-$er7_version" >>"$2/Cargo.toml"
-  # Not --locked: this records the path `er7` in place of the registry entry.
+  printf '\n[patch.crates-io]\n' >>"$2/Cargo.toml"
+  for name in er7 er7-core er7-redact serde-er7 er7-fake er7-cli; do
+    [ "$name" = "$3" ] && continue
+    v=$(sed -n 's/^version = "\([^"]*\)"/\1/p' "$name/Cargo.toml" | head -1)
+    printf '%s = { path = "%s" }\n' "$name" "$workspace/target/package/$name-$v" >>"$2/Cargo.toml"
+  done
+  # Not --locked: this records local paths in place of the registry entries.
   rm -f "$2/Cargo.lock"
   cargo generate-lockfile --manifest-path "$2/Cargo.toml"
 }
@@ -52,13 +55,13 @@ generate_package() {
     echo "missing $package_dir; run cargo package --locked -p $crate first" >&2
     exit 1
   fi
-  # A sibling's packaged lockfile names `er7` on crates.io. Before a release
+  # A packaged lockfile names the other crates on crates.io. Before a release
   # that version is not there yet, or differs from the one packaged here, so
-  # resolve a copy against the packaged `er7` instead.
+  # resolve a copy against the packaged ones instead.
   rm -rf "target/sbom-stage/$crate-$version"
   if ! cargo metadata --locked --format-version 1 \
       --manifest-path "$package_dir/Cargo.toml" >/dev/null 2>&1; then
-    stage_package "$package_dir" "target/sbom-stage/$crate-$version"
+    stage_package "$package_dir" "target/sbom-stage/$crate-$version" "$crate"
     package_dir="target/sbom-stage/$crate-$version"
   fi
   manifest="$package_dir/Cargo.toml"
@@ -77,10 +80,10 @@ generate_package er7
 generate_package er7-redact
 generate_package serde-er7
 
-fuzz_generated="$workspace/er7/fuzz/er7-fuzz.cdx.json"
+fuzz_generated="$workspace/er7-core/fuzz/er7-fuzz.cdx.json"
 trap 'rm -f "$fuzz_generated"' EXIT HUP INT TERM
 cargo cyclonedx \
-  --manifest-path er7/fuzz/Cargo.toml \
+  --manifest-path er7-core/fuzz/Cargo.toml \
   --format json \
   --spec-version 1.7 \
   --target "$target"

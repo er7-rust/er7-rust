@@ -7,6 +7,12 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 
+# Git exports GIT_DIR (and friends) to hooks run from a linked worktree. Left
+# set, every `git init`, `git config`, and `git commit` below would act on the
+# real repository instead of the temporary ones.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/er7-test-ci-local.XXXXXX")
 trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
 
@@ -47,20 +53,24 @@ assert_eq "$rust" "false" "site-only rust"
 assert_eq "$site" "true" "site-only site"
 assert_eq "$crates" "" "site-only crates"
 
+out=$(printf '%s\n' "er7-core/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
+eval "$out"
+assert_eq "$rust" "true" "er7-core rust"
+assert_eq "$crates" "all" "er7-core fan-out crates"
+
 out=$(printf '%s\n' "er7/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
 eval "$out"
-assert_eq "$rust" "true" "er7 rust"
-assert_eq "$crates" "all" "er7 fan-out crates"
+assert_eq "$crates" "-p er7" "facade crates"
 
 out=$(printf '%s\n' "er7-redact/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
 eval "$out"
 assert_eq "$rust" "true" "er7-redact rust"
-assert_eq "$crates" "-p er7-redact -p er7-redact-bench" "er7-redact crates"
+assert_eq "$crates" "-p er7 -p er7-redact -p er7-redact-bench" "er7-redact crates"
 
 out=$(printf '%s\n' "serde-er7/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
 eval "$out"
 assert_eq "$rust" "true" "serde-er7 rust"
-assert_eq "$crates" "-p serde-er7" "serde-er7 crates"
+assert_eq "$crates" "-p er7 -p serde-er7" "serde-er7 crates"
 
 out=$(printf '%s\n' "er7-bench/benches/er7.rs" | "$root/bin/ci-changes" --stdin --format=env)
 eval "$out"
@@ -74,8 +84,42 @@ assert_eq "$scripts" "true" "scripts flag"
 assert_eq "$ci" "true" "ci flag"
 assert_eq "$rust" "false" "scripts+ci rust"
 
+out=$(printf '%s\n' "er7-fake/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
+eval "$out"
+assert_eq "$crates" "-p er7 -p er7-cli -p er7-fake" "er7-fake crates"
+
+out=$(printf '%s\n' "er7-cli/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
+eval "$out"
+assert_eq "$crates" "-p er7 -p er7-cli" "er7-cli crates"
+
 human_out=$(printf '%s\n' "er7-redact/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=human)
-assert_contains "$human_out" "crates:  -p er7-redact -p er7-redact-bench" "human format"
+assert_contains "$human_out" "crates:  -p er7 -p er7-redact -p er7-redact-bench" "human format"
+
+# A base that names no commit is an error, never "nothing changed".
+if "$root/bin/ci-changes" --base no-such-ref >/dev/null 2>&1; then
+	fail "ci-changes accepted a base that does not exist"
+fi
+if "$root/bin/ci-local" --changed no-such-ref --list >/dev/null 2>&1; then
+	fail "ci-local --changed accepted a base that does not exist"
+fi
+
+# A file moved out of a crate still counts as a change to that crate.
+mv_repo="$tmpdir/mv-repo"
+mkdir -p "$mv_repo/bin" "$mv_repo/er7/src" "$mv_repo/docs"
+cp "$root/bin/ci-changes" "$mv_repo/bin/ci-changes"
+(
+	cd "$mv_repo"
+	git init -q
+	git config user.email "test@example.com"
+	git config user.name "Test User"
+	printf 'pub fn f() {}\n' >er7/src/lib.rs
+	git add bin er7
+	git -c commit.gpgsign=false commit -q -m "baseline"
+	git mv er7/src/lib.rs docs/moved.md
+	out=$("$mv_repo/bin/ci-changes" --format=env)
+	eval "$out"
+	assert_eq "$rust" "true" "rename out of a crate"
+)
 
 # 2. bin/ci-local --list tests.
 list_smoke=$("$root/bin/ci-local" --list)
@@ -214,6 +258,7 @@ chmod +x "$hook_repo/.githooks/pre-push" "$hook_repo/bin/ci-local"
 	printf 'hello\n' >README.md
 	git add README.md .githooks/pre-push bin/ci-local
 	git commit -q -m "init"
+	git config commit.gpgsign false
 
 	export COUNTER_FILE="$tmpdir/hook.count"
 	export ARGS_FILE="$tmpdir/hook.args"
@@ -254,6 +299,26 @@ chmod +x "$hook_repo/.githooks/pre-push" "$hook_repo/bin/ci-local"
 	assert_contains "$dry1" "dry-run" "CI_PRE_PUSH_DRY_RUN=1 first mirror"
 	assert_contains "$dry2" "already verified" "CI_PRE_PUSH_DRY_RUN=1 second mirror dedup"
 	assert_eq "$(cat "$COUNTER_FILE")" "3" "CI_PRE_PUSH_DRY_RUN=1 did not invoke ci-local"
+
+	# A new untracked file, then a change to its content, each re-run.
+	printf 'one\n' >new.txt
+	"$hook_repo/.githooks/pre-push" origin url </dev/null >/dev/null
+	printf 'two\n' >new.txt
+	"$hook_repo/.githooks/pre-push" origin url </dev/null >/dev/null
+	assert_eq "$(cat "$COUNTER_FILE")" "5" "untracked content invalidates the stamp"
+
+	# Changed mode scopes to what is being pushed: git names it on stdin.
+	head=$(git rev-parse HEAD)
+	: >"$ARGS_FILE"
+	printf 'refs/heads/main %s refs/heads/main %s\n' "$head" "$head" |
+		CI_PRE_PUSH_MODE=changed "$hook_repo/.githooks/pre-push" origin url >/dev/null
+	assert_eq "$(cat "$ARGS_FILE")" "--changed $head" "changed mode uses the pushed base"
+
+	# A new remote branch has no base, so everything is checked.
+	: >"$ARGS_FILE"
+	printf 'refs/heads/new %s refs/heads/new %s\n' "$head" 0000000000000000000000000000000000000000 |
+		CI_PRE_PUSH_MODE=changed "$hook_repo/.githooks/pre-push" origin url >/dev/null
+	assert_eq "$(cat "$ARGS_FILE")" "--smoke" "changed mode without a base checks everything"
 )
 
 echo "test-ci-local passed: ci-changes, ci-local, docs-only zero-Cargo skip, kache sanitization, and 4-mirror pre-push deduplication."

@@ -133,7 +133,7 @@ saves everybody time:
 1. **It crosses a layer boundary.** `er7` is the ER7 *encoding*. Validation,
    typed segment models, code tables, and transports belong to the layer
    above, which is a different project. This is recorded at
-   [`er7` §18.1](er7/spec/18-open-questions-and-divergences/index.md), and
+   [`er7` §18.1](er7-core/spec/18-open-questions-and-divergences/index.md), and
    it is the most common reason a reasonable request is declined.
 2. **It would add a dependency.** The counts are zero, one, and two, each
    justified by name in [§1.1](spec/01-family-policy/index.md). This is not
@@ -211,7 +211,7 @@ Governance here includes deciding what is *not* this project's problem.
 | The HL7® FHIR® standard | Neither. Different standard. |
 
 The split is the point, and it is argued for at
-[`er7` §18.1](er7/spec/18-open-questions-and-divergences/index.md) and on
+[`er7` §18.1](er7-core/spec/18-open-questions-and-divergences/index.md) and on
 the [ecosystem page](https://er7-rust.github.io/ecosystem/). A request to
 add dictionary knowledge to `er7` will be declined here and is welcome
 there.

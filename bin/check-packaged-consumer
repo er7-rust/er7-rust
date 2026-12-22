@@ -2,11 +2,12 @@
 """Build and run packaged-consumer smoke checks against target/package/*.crate.
 
 Runs:
-1. A combined consumer against the current packaged er7, er7-redact, and serde-er7.
+1. A combined consumer against the current packaged crates, with every
+   `er7` feature on.
 2. One isolated consumer per sibling (er7-redact, serde-er7) pinned to the
-   minimum `er7` version declared in that sibling's packaged manifest.
+   minimum `er7-core` version declared in that sibling's packaged manifest.
 
-Each consumer verifies the exact `er7` version resolved in `Cargo.lock` before
+Each consumer verifies the exact `er7-core` version resolved in `Cargo.lock` before
 running its smoke test. See spec/01-family-policy/index.md §1.6.
 """
 
@@ -19,9 +20,11 @@ import shutil
 import subprocess
 import tarfile
 import tomllib
+import urllib.error
 import urllib.request
 
 WORKSPACE = pathlib.Path(__file__).resolve().parent.parent
+PACKAGES = ("er7", "er7-core", "er7-redact", "serde-er7", "er7-fake", "er7-cli")
 
 
 def read_version(manifest_path: pathlib.Path) -> str:
@@ -49,10 +52,16 @@ def sibling_min_er7(manifest_path: pathlib.Path) -> str:
 
 def unpublished(version: str) -> bool:
     """Only allow a local fallback when the public index confirms absence."""
-    with urllib.request.urlopen("https://index.crates.io/3/e/er7", timeout=30) as response:
-        versions = {json.loads(line)["vers"] for line in response}
+    url = "https://index.crates.io/er/7-/er7-core"
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            versions = {json.loads(line)["vers"] for line in response}
+    except urllib.error.HTTPError as error:
+        if error.code == 404:  # the crate has never been published
+            return True
+        raise
     if not versions:
-        raise SystemExit("empty crates.io index entry for er7")
+        raise SystemExit("empty crates.io index entry for er7-core")
     return version not in versions
 
 
@@ -64,29 +73,31 @@ def assert_locked_er7(
     require_registry: bool,
 ) -> None:
     lock = tomllib.loads(lock_path.read_text(encoding="utf-8"))
-    er7_pkgs = [pkg for pkg in lock.get("package", []) if pkg.get("name") == "er7"]
+    er7_pkgs = [pkg for pkg in lock.get("package", []) if pkg.get("name") == "er7-core"]
     if len(er7_pkgs) != 1:
         raise SystemExit(
-            f"{label}: expected exactly 1 er7 package in Cargo.lock, found {len(er7_pkgs)}: {er7_pkgs}"
+            f"{label}: expected exactly 1 er7-core package in Cargo.lock, found {len(er7_pkgs)}: {er7_pkgs}"
         )
     actual = er7_pkgs[0].get("version")
     if actual != expected_version:
         raise SystemExit(
-            f"{label}: expected er7 {expected_version} in Cargo.lock, resolved {actual}"
+            f"{label}: expected er7-core {expected_version} in Cargo.lock, resolved {actual}"
         )
     source = er7_pkgs[0].get("source", "")
     if require_registry and not source.startswith("registry+"):
-        raise SystemExit(f"{label}: expected registry er7, got source {source!r}")
+        raise SystemExit(f"{label}: expected registry er7-core, got source {source!r}")
     if not require_registry and source:
-        raise SystemExit(f"{label}: expected packaged er7, got source {source!r}")
+        raise SystemExit(f"{label}: expected packaged er7-core, got source {source!r}")
 
 
 def main() -> None:
     os.chdir(WORKSPACE)
 
-    er7_version = read_version(WORKSPACE / "er7/Cargo.toml")
-    redact_version = read_version(WORKSPACE / "er7-redact/Cargo.toml")
-    serde_version = read_version(WORKSPACE / "serde-er7/Cargo.toml")
+    versions = {name: read_version(WORKSPACE / name / "Cargo.toml") for name in PACKAGES}
+    er7_version = versions["er7"]
+    core_version = versions["er7-core"]
+    redact_version = versions["er7-redact"]
+    serde_version = versions["serde-er7"]
 
     consumer_root = WORKSPACE / "target/package-consumer"
     if consumer_root.exists():
@@ -94,15 +105,11 @@ def main() -> None:
     packages_dir = consumer_root / "packages"
     packages_dir.mkdir(parents=True, exist_ok=True)
 
-    for crate_ver in (
-        f"er7-{er7_version}",
-        f"er7-redact-{redact_version}",
-        f"serde-er7-{serde_version}",
-    ):
+    for crate_ver in (f"{name}-{version}" for name, version in versions.items()):
         archive = WORKSPACE / "target/package" / f"{crate_ver}.crate"
         if not archive.is_file():
             raise SystemExit(
-                f"missing {archive}: run cargo package -p er7 -p er7-redact -p serde-er7 first"
+                f"missing {archive}: run cargo package {' '.join('-p ' + name for name in PACKAGES)} first"
             )
         with tarfile.open(archive, "r:gz") as tf:
             tf.extractall(packages_dir, filter="data")
@@ -110,7 +117,11 @@ def main() -> None:
     redact_min = sibling_min_er7(packages_dir / f"er7-redact-{redact_version}/Cargo.toml")
     serde_min = sibling_min_er7(packages_dir / f"serde-er7-{serde_version}/Cargo.toml")
 
-    er7_pkg_path = f"../packages/er7-{er7_version}"
+    core_pkg_path = f"../packages/er7-core-{core_version}"
+    patches = "".join(
+        f'{name} = {{ path = "../packages/{name}-{version}" }}\n'
+        for name, version in versions.items()
+    )
     redact_pkg_path = f"../packages/er7-redact-{redact_version}"
     serde_pkg_path = f"../packages/serde-er7-{serde_version}"
 
@@ -133,10 +144,10 @@ def main() -> None:
         try:
             subprocess.run(generate, check=True)
         except subprocess.CalledProcessError:
-            if not require_registry or expected_er7 != er7_version or not unpublished(expected_er7):
+            if not require_registry or expected_er7 != core_version or not unpublished(expected_er7):
                 raise
-            print(f"{name}: er7 {expected_er7} unpublished, testing the local archive")
-            fallback_patch = f'\n[patch.crates-io]\ner7 = {{ path = "{er7_pkg_path}" }}\n'
+            print(f"{name}: er7-core {expected_er7} unpublished, testing the local archive")
+            fallback_patch = f'\n[patch.crates-io]\ner7-core = {{ path = "{core_pkg_path}" }}\n'
             manifest_path.write_text(cargo_toml + fallback_patch, encoding="utf-8")
             subprocess.run(generate, check=True)
             require_registry = False
@@ -161,14 +172,13 @@ publish = false
 [workspace]
 
 [dependencies]
-er7 = "={er7_version}"
+er7 = {{ version = "={er7_version}", features = ["full"] }}
 er7-redact = {{ path = "{redact_pkg_path}" }}
 serde-er7 = {{ path = "{serde_pkg_path}" }}
 serde_json = "1"
 
 [patch.crates-io]
-er7 = {{ path = "{er7_pkg_path}" }}
-"""
+{patches}"""
 
     combined_main = """fn main() {
     assert!(matches!(
@@ -197,7 +207,7 @@ er7 = {{ path = "{er7_pkg_path}" }}
     println!("packaged consumer (current): ok");
 }
 """
-    run_consumer("current", combined_toml, combined_main, er7_version, require_registry=False)
+    run_consumer("current", combined_toml, combined_main, core_version, require_registry=False)
 
     redact_toml = f"""[package]
 name = "packaged-consumer-er7-redact"
@@ -208,7 +218,7 @@ publish = false
 [workspace]
 
 [dependencies]
-er7 = "={redact_min}"
+er7 = {{ package = "er7-core", version = "={redact_min}" }}
 er7-redact = {{ path = "{redact_pkg_path}" }}
 """
     redact_main = f"""fn main() {{
@@ -225,7 +235,7 @@ er7-redact = {{ path = "{redact_pkg_path}" }}
     let reparsed = er7::parse(&message.to_er7()).expect("redacted output parses");
     assert_eq!(reparsed.segments.len(), 3);
     assert!(!message.to_er7().contains("SAMPLE"));
-    println!("packaged consumer (er7-redact min er7 {redact_min}): ok");
+    println!("packaged consumer (er7-redact min er7-core {redact_min}): ok");
 }}
 """
     run_consumer(
@@ -245,7 +255,7 @@ publish = false
 [workspace]
 
 [dependencies]
-er7 = "={serde_min}"
+er7 = {{ package = "er7-core", version = "={serde_min}" }}
 serde-er7 = {{ path = "{serde_pkg_path}" }}
 serde_json = "1"
 """
@@ -259,7 +269,7 @@ serde_json = "1"
     let json = serde_json::to_string(&message).expect("serializes");
     let back: serde_er7::Message = serde_json::from_str(&json).expect("deserializes");
     assert_eq!(back.to_er7(), text);
-    println!("packaged consumer (serde-er7 min er7 {serde_min}): ok");
+    println!("packaged consumer (serde-er7 min er7-core {serde_min}): ok");
 }}
 """
     run_consumer(

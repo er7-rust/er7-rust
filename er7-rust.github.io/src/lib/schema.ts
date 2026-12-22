@@ -83,7 +83,7 @@ export function jsonLdScript(data: Record<string, unknown>): string {
   return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 }
 
-/** Structured data for the home page: WebSite, maintainer Person, and all three crates. */
+/** Structured data for the home page: WebSite, maintainer Person, and the crates. */
 export function homeJsonLd(): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
@@ -122,7 +122,7 @@ export type FaqItem = {
 /**
  * Official FAQ items rendered visibly on `/about/` and emitted verbatim as
  * Schema.org `FAQPage` JSON-LD so visible text and markup stay identical.
- * Derived from `er7/docs/faq/index.md`, `er7-redact/docs/faq/index.md`, and
+ * Derived from `er7-core/docs/faq/index.md`, `er7-redact/docs/faq/index.md`, and
  * `serde-er7/docs/faq/index.md`.
  */
 export const aboutFaqItems: FaqItem[] = [

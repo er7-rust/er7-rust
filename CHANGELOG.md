@@ -17,6 +17,39 @@ and never lands in a patch
 
 ## Unreleased
 
+## 2026-12-22
+
+`er7` 0.6.0, `er7-core` 0.1.0, `er7-redact` 0.8.0, `serde-er7` 0.7.0,
+`er7-fake` 0.1.0, `er7-cli` 0.1.0.
+
+### Added
+
+- **Breaking:** `er7` is a thin wrapper over the new `er7-core`, with
+  `redact`, `serde`, `fake`, `cli`, and `full` features. `er7-redact` and
+  `serde-er7` build on `er7-core`, so use them with `er7` 0.6.
+- `er7-cli` (new crate): the `er7` command, its arguments read by `clap`.
+- `er7-fake` (new crate): synthetic messages, and the `er7 fake` command.
+- `bin/homebrew-formula`: generates the Homebrew formula for `er7-cli`
+  ([`spec/homebrew/`](spec/homebrew/index.md)). Not yet published.
+- `bin/build-linux-binaries`, `bin/build-deb`, `bin/build-apt-repository`:
+  build an `er7` Debian package and signed apt repository
+  ([`spec/apt/`](spec/apt/index.md)). Not yet published.
+
+### Changed
+
+- **Breaking:** `er7` is now a library only; its `er7` binary moved to
+  `er7-cli`. The next `er7` release therefore needs a minor version bump.
+  Existing options, output, and exit codes are unchanged. A file literally
+  named `fake` must now be written `./fake` or `-- fake`, and some
+  argument errors are worded differently.
+
+### Fixed
+
+- Local CI: a pre-push hook run from a linked worktree could write into the
+  real repository; a misspelled `--changed` base, a file renamed out of a
+  crate, and the hook's `changed` mode each skipped checks; a benchmark-only
+  change failed the run.
+
 ## 2026-12-20 — `er7` 0.5.4, `serde-er7` 0.6.3, and `er7-redact` 0.7.4
 
 Synchronized maintenance patch releases across all three crates. No API,
@@ -439,8 +472,8 @@ Patch: purely additive, no existing signature changed.
   searched for by path. Raised by the `hl7-2-5-to-xml-using-rust` and
   `hl7-2-5-to-json-using-rust` port (T5, shipped in 0.1.0): both wrote the
   identical eight-line helper to read `OBX-2` while iterating a message's
-  own `OBX` segments, evidence [`er7` §10.2](er7/spec/10-msh-conveniences/index.md)
-  asks for before adding a convenience. [`er7` §5.4](er7/spec/05-value-tree/index.md).
+  own `OBX` segments, evidence [`er7` §10.2](er7-core/spec/10-msh-conveniences/index.md)
+  asks for before adding a convenience. [`er7` §5.4](er7-core/spec/05-value-tree/index.md).
   Closes T8.
 
 ## 2026-08-29 — `er7` 0.2.0, `serde-er7` 0.2.0, `er7-redact` 0.3.0
@@ -487,14 +520,14 @@ changes of its own on top of that.
   builder API — `parse_with` is the builder for anything already
   expressible as ER7 text, which an ACK almost always is. Documentation
   only; no API surface changed.
-  [`er7` §5.5](er7/spec/05-value-tree/index.md). Closes T7.
+  [`er7` §5.5](er7-core/spec/05-value-tree/index.md). Closes T7.
 
 ## 2026-08-26 — `er7` 0.1.4, `serde-er7` 0.1.4, `er7-redact` 0.2.2
 
 Metadata only. **No API changed**, no `Error` variant was added, and no
 command-line option or outline label format moved, so all three are patch
 releases under
-[`er7` §14.2](er7/spec/14-compatibility-and-versioning/index.md).
+[`er7` §14.2](er7-core/spec/14-compatibility-and-versioning/index.md).
 
 ### Changed
 
@@ -522,7 +555,7 @@ releases under
 Documentation, policy, and build posture. **No API changed**, no `Error`
 variant was added, and no command-line option or outline label format
 moved, so all three are patch releases under
-[`er7` §14.2](er7/spec/14-compatibility-and-versioning/index.md).
+[`er7` §14.2](er7-core/spec/14-compatibility-and-versioning/index.md).
 
 What reaches a user of the published crates: the `®` on the first use of a
 word mark in every doc comment and both `--help` outputs, a trademark
@@ -708,7 +741,7 @@ Documentation only.
 ### Added
 
 - **Fuzz targets** for `er7`: `parse_roundtrip`, `escape_roundtrip`, and
-  `query_paths`, under [`er7/fuzz/`](er7/fuzz/).
+  `query_paths`, under [`er7/fuzz/`](er7-core/fuzz/).
 - **Criterion benchmarks**, in the unpublished workspace member
   [`er7-bench/`](er7-bench/) — deliberately not in `er7` itself, so that
   `er7` can keep both `[dependencies]` and `[dev-dependencies]` empty.

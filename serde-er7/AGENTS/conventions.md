@@ -4,7 +4,7 @@
 
 How code in this crate is written. Match the existing style; do not invent
 new ones. This crate follows `er7`'s own
-[`AGENTS/conventions.md`](../../er7/AGENTS/conventions.md) — the sibling
+[`AGENTS/conventions.md`](../../er7-core/AGENTS/conventions.md) — the sibling
 workspace member's copy, not a remote snapshot — wherever it applies
 unmodified; this file only states what differs or adds to it.
 

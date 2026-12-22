@@ -69,10 +69,10 @@ No lockfile in the published crates' trees holds a cryptographic library.
 
 | Package | Where | Why it is listed |
 | ------- | ----- | ---------------- |
-| `getrandom` | `er7/fuzz/Cargo.lock` only | Reads operating system randomness, reached through the fuzzing build tools. Not published |
+| `getrandom` | `er7-core/fuzz/Cargo.lock` only | Reads operating system randomness, reached through the fuzzing build tools. Not published |
 
 [`bin/check-cryptography`](../../../bin/check-cryptography) reads
-`Cargo.lock`, `er7/fuzz/Cargo.lock`, and the site's `pnpm-lock.yaml`, and
+`Cargo.lock`, `er7-core/fuzz/Cargo.lock`, and the site's `pnpm-lock.yaml`, and
 fails if one of them holds a package on its list that this table does not
 name. CI runs it. It knows only the names on its list, so a library that is
 not on the list passes: add the name when one is found.

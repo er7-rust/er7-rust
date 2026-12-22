@@ -21,6 +21,9 @@ on:
         type: choice
         options:
           - er7
+          - er7-core
+          - er7-cli
+          - er7-fake
           - er7-redact
           - serde-er7
       version:
@@ -120,6 +123,9 @@ jobs:
 
           case "$RELEASE_CRATE" in
             er7) manifest=er7/Cargo.toml ;;
+            er7-core) manifest=er7-core/Cargo.toml ;;
+            er7-cli) manifest=er7-cli/Cargo.toml ;;
+            er7-fake) manifest=er7-fake/Cargo.toml ;;
             er7-redact) manifest=er7-redact/Cargo.toml ;;
             serde-er7) manifest=serde-er7/Cargo.toml ;;
             *) echo "::error::unsupported crate"; exit 1 ;;

@@ -1,13 +1,15 @@
 # er7
 
-> Parse, query, edit, write, and redact HL7® v2 messages in the ER7 pipe-hat encoding — three independently-versioned Rust crates, from zero runtime dependencies at the bottom of the stack.
+> Parse, query, edit, write, and redact HL7® v2 messages in the ER7 pipe-hat encoding — independently-versioned Rust crates, from zero runtime dependencies at the bottom of the stack.
 
-er7-rust is a Cargo workspace of three crates for HL7 v2 integration work
-in Rust. `er7` is the ER7 encoding itself: parse, query, edit, write, and
+er7-rust is a Cargo workspace of crates for HL7 v2 integration work
+in Rust. `er7-core` is the ER7 encoding itself: parse, query, edit, write, and
 split batch input, with a byte-for-byte round trip and zero dependencies.
 `er7-redact` removes patient detail from a message without changing its
 shape, by a policy of HL7 paths and actions. `serde-er7` gives every `er7`
-type a Serialize/Deserialize implementation. None of the three include a
+type a Serialize/Deserialize implementation. `er7` is a thin wrapper over `er7-core` with the rest behind feature
+flags, `er7-cli` is the command, and `er7-fake` writes synthetic messages.
+None of them include a
 data-type dictionary, message-structure grammars, or validation — that is
 a deliberate layer above, built by the sibling `hl7-rust` project.
 
@@ -50,7 +52,7 @@ endorsement by HL7.
 
 ## Source
 
-- [GitHub repository](https://github.com/er7-rust/er7-rust): Source for all three crates: specifications (one file per section, the single source of truth for behaviour), examples, and tests.
+- [GitHub repository](https://github.com/er7-rust/er7-rust): Source for all the crates: specifications (one file per section, the single source of truth for behaviour), examples, and tests.
 - [er7 on crates.io](https://crates.io/crates/er7): The published crate; API reference at <https://docs.rs/er7/>.
 - [er7-redact on crates.io](https://crates.io/crates/er7-redact): The published crate; API reference at <https://docs.rs/er7-redact/>.
 - [serde-er7 on crates.io](https://crates.io/crates/serde-er7): The published crate; API reference at <https://docs.rs/serde-er7/>.

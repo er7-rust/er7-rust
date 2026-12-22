@@ -7,16 +7,23 @@ changed in the code, change by change; this file records what is worth
 telling someone who is not reading diffs. The same material, written for
 readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 
+## 2026-12-22 · er7 0.6.0
+
+er7 is now a thin wrapper over the new er7-core, with redact, serde, fake, and cli feature flags. The er7 command moved to er7-cli, and gains er7 fake for synthetic messages. It also installs with brew install er7-rust/tap/er7.
+
+**Upgrading:** install the command with `cargo install er7-cli`;
+`er7-redact` 0.8 and `serde-er7` 0.7 go with `er7` 0.6.
+
 ## Status at a glance
 
 | | |
 |---|---|
 | First published | 2026-08-15 (`er7`); the workspace was assembled 2026-08-19 |
-| Crates | Three, versioned and published independently |
+| Crates | Six, versioned and published independently |
 | Maturity | `0.x`. New, and the API may still break in a minor bump. |
 | Maintainers | One — [`MAINTAINERS.md`](MAINTAINERS.md) states the bus factor plainly |
 | Scope | The ER7 pipe-hat *encoding*: parse, query, edit, write, redact, and Serde. Not validation, not a typed segment model, not a transport, not the HL7® FHIR® standard |
-| Runtime dependencies | `er7` zero, `er7-redact` one, `serde-er7` two |
+| Runtime dependencies | `er7-core` none; `er7` only `er7-core` unless a feature is on |
 | Rust | Current stable minus two releases; today 1.98 |
 | License | MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0 |
 

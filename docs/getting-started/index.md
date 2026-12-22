@@ -14,7 +14,7 @@ cd hello-er7
 cargo add er7
 ```
 
-`er7` has no dependencies of its own, so this builds in seconds. It needs
+`er7` has no third-party dependencies, so this builds in seconds. It needs
 Rust 1.98 or later.
 
 ## 2. Save a message (30 seconds)
@@ -106,7 +106,7 @@ Four things to notice:
 ## 4. The same from the command line (1 minute)
 
 ```sh
-cargo install er7
+cargo install er7-cli
 er7 message.er7
 ```
 
@@ -197,7 +197,7 @@ messages.
 
 - [Which crate do I need?](../which-crate/index.md)
 - [HL7 v2 for Rust developers](../hl7-v2-for-rust-developers/index.md)
-- [The full `er7` tutorial](../../er7/docs/usage/index.md)
+- [The full `er7` tutorial](../../er7-core/docs/usage/index.md)
 
 ---
 

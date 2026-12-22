@@ -10,7 +10,8 @@ endorsement by HL7. See [`TRADEMARKS.md`](TRADEMARKS.md).
 
 | Crate | What it does |
 | ----- | ------------- |
-| [`er7`](er7/) | Parse, query, edit, and write ER7 messages, with zero dependencies |
+| [`er7`](er7/) | A thin wrapper over the family: parsing by default, the rest behind feature flags |
+| [`er7-core`](er7-core/) | The logic: parse, query, edit, and write ER7 messages, with zero dependencies |
 | [`er7-redact`](er7-redact/) | Redact patient detail from an ER7 message without changing its shape |
 | [`serde-er7`](serde-er7/) | Serialize and deserialize ER7 message trees with Serde |
 
@@ -51,11 +52,12 @@ and a [glossary](docs/glossary/index.md) mapping HL7 terms to Rust types.
 ## Install
 
 ```sh
-cargo install er7          # the command-line tool
+cargo install er7-cli         # the `er7` command
+brew install er7-rust/tap/er7 # or with Homebrew
 cargo add er7              # the library
 ```
 
-[`INSTALL.md`](INSTALL.md) covers all three crates, the two binaries, the
+[`INSTALL.md`](INSTALL.md) covers the crates, the two binaries, the
 requirements, and building from source.
 
 ## Building
@@ -91,7 +93,7 @@ The questions an evaluation asks, answered in one place each:
 | [`LICENSE.md`](LICENSE.md) | Under which of the seven licenses may I use it? |
 | [`CITATION.cff`](CITATION.cff) | How do I cite it? |
 | [`TRADEMARKS.md`](TRADEMARKS.md) | Whose trademarks are these, and what does this project claim about them? |
-| [`spec/`](spec/index.md) | What policy do the three crates share, and why? |
+| [`spec/`](spec/index.md) | What policy do the crates share, and why? |
 
 **On AI oversight, specifically:** the maintainer alone decides what a
 crate does and what a released version claims — an agent scopes nothing

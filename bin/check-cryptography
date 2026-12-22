@@ -14,7 +14,7 @@ import sys
 
 INVENTORY = "spec/post-quantum-cryptography/inventory/index.md"
 
-CARGO_LOCKS = ("Cargo.lock", "er7/fuzz/Cargo.lock")
+CARGO_LOCKS = ("Cargo.lock", "er7-core/fuzz/Cargo.lock")
 PNPM_LOCKS = ("er7-rust.github.io/pnpm-lock.yaml",)
 
 CARGO_NAMES = set("""

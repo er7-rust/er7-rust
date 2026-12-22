@@ -11,18 +11,20 @@ section map); this file states the reasoning behind the pattern once.
 Every crate in this family treats a dependency as an audit surface, not a
 convenience. This is healthcare-adjacent code — `er7` parses HL7® v2
 messages, `er7-redact` strips patient identifiers from them, `serde-er7`
-carries them through JSON — and each crate is meant to sit low in a stack
+carries them through JSON — and each library is meant to sit low in a stack
 that a downstream integrator has to review, not just trust. A dependency is
 one more thing that reviewer has to read, and one more supply-chain risk
 they inherit.
 
-That produces three different specific rules, not one shared number:
+That produces a specific rule per crate, not one shared number:
 
 | Crate | Runtime dependencies | Why |
 | ----- | --------------------- | --- |
 | `er7` | **Zero.** (`er7` R25) | It is the bottom of the stack; nothing above it needs it to depend on anything. |
 | `er7-redact` | **Exactly one: `er7`.** (`er7-redact` D16) | `er7` is the value tree being edited; there is no way to redact an HL7 message without a way to represent one. |
 | `serde-er7` | **Exactly two: `serde` and `er7`.** (`serde-er7` S1, S2) | `serde` is the trait vocabulary this crate implements against; `er7` is the tree it wraps. No format crate (`serde_json`, `serde_yaml`, …) is a runtime dependency — this crate is format-agnostic by design. |
+| `er7-fake` | **Exactly two: `er7` and `fastrand`.** ([spec](../../er7-fake/spec/index.md)) | A random number generator is not written in this workspace. |
+| `er7-cli` | **Exactly three: `clap`, `er7`, and `er7-fake`.** | It is a program at the top of the stack, not something a library user inherits. |
 
 A pull request that adds a dependency to any of the three needs to justify
 it against this table, in that crate's own spec, not just in a commit
@@ -57,7 +59,7 @@ excludes the two benchmark-only crates, and evaluates merged LCOV source-line
 records. The merge matters because LLVM otherwise counts copies of the same
 generic and linked function in every test and example binary, including
 zero-test example harnesses. A passing result means every executable source
-line in `er7/src`, `er7-redact/src`, and `serde-er7/src` ran in at least one
+line in `er7-core/src`, `er7-redact/src`, and `serde-er7/src` ran in at least one
 target; no source module is excluded.
 
 Clippy's pedantic lints are on (`[lints.clippy] pedantic = "warn"`) and the
@@ -148,7 +150,7 @@ safe to claim about its own output.
 
 ### Multilingual test data
 
-The shared UTF-8 [fixture](../../er7/samples/multilingual.er7) exercises
+The shared UTF-8 [fixture](../../er7-core/samples/multilingual.er7) exercises
 Arabic and Japanese text, a decomposed Latin accent, and an escaped field
 separator. The parser and Serde suites compare canonical ER7 bytes across
 their round trips. The redaction suite checks the selected leaf and the

@@ -9,7 +9,7 @@
   <title>{data.title}</title>
   <meta
     name="description"
-    content="Install er7, er7-redact, and serde-er7: the command-line tools, the libraries, building from source, the requirements, and how to verify the install."
+    content="Install the er7 command with cargo or Homebrew, and the er7 library: the command-line tools, the libraries, building from source, the requirements, and how to verify the install."
   />
 </svelte:head>
 
@@ -30,7 +30,7 @@
       — no JVM, no interpreter, no service, no configuration file.
     </p>
   </div>
-  <pre><code>{`cargo install er7           # installs \`er7\`
+  <pre><code>{`cargo install er7-cli       # installs \`er7\`
 cargo install er7-redact    # installs \`er7-redact\``}</code></pre>
   <div class="prose">
     <p>
@@ -38,7 +38,8 @@ cargo install er7-redact    # installs \`er7-redact\``}</code></pre>
       adds to your <code>PATH</code>.
     </p>
   </div>
-  <pre><code>{`er7 message.er7                        # every value, with the path that names it
+  <pre><code>{`er7 fake oru-r01 > message.er7         # a synthetic message
+er7 message.er7                        # every value, with the path that names it
 er7 --query PID-5.1 message.er7        # read one value
 er7 --query OBX-5 message.er7          # every match, one per line
 er7 --raw --query OBX-5 message.er7    # text as sent, escapes not decoded
@@ -69,19 +70,38 @@ er7-redact -r "NTE-3 clear" m.er7      # or one rule, inline`}</code></pre>
 </section>
 
 <section class="section">
+  <h2 class="section-heading">Homebrew</h2>
+  <pre><code>brew install er7-rust/tap/er7</code></pre>
+  <div class="prose">
+    <p>This builds the <code>er7</code> command from source.</p>
+  </div>
+</section>
+
+<section class="section">
+  <h2 class="section-heading">apt (Debian and Ubuntu)</h2>
+  <div class="prose">
+    <p>
+      No apt repository is published yet. The package can be built from a checkout; see
+      <a href="{links.repository}/blob/main/spec/apt/index.md">the apt specification</a>.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading">As a library</h2>
   <div class="prose">
     <p>Take the layer you want, and skip what you do not.</p>
   </div>
-  <pre><code>{`cargo add er7           # parse, query, edit, write. Zero dependencies.
-cargo add er7-redact    # redaction. One dependency: er7.
-cargo add serde-er7     # Serde support. Two: serde and er7.`}</code></pre>
+  <pre><code>{`cargo add er7                   # parse, query, edit, write. No third-party code.
+cargo add er7 --features redact # also er7::redact
+cargo add er7 --features serde  # also er7::serde
+cargo add er7 --features full   # redact, serde, fake, and cli`}</code></pre>
   <div class="prose">
     <p>
       Current releases: <code>er7</code> {versions.er7}, <code>er7-redact</code>
-      {versions['er7-redact']}, <code>serde-er7</code> {versions['serde-er7']}. The last two
-      require <code>er7</code> 0.5, and code that calls <code>er7::parse</code> needs
-      <code>er7</code> as a direct dependency.
+      {versions['er7-redact']}, <code>serde-er7</code> {versions['serde-er7']}. <code>er7</code> is a
+      thin wrapper over <code>er7-core</code>; the other crates build on <code>er7-core</code> too, so
+      their types are the same ones.
     </p>
   </div>
   <pre><code>{`let message = er7::parse(text)?;
@@ -90,15 +110,9 @@ assert_eq!(message.query("PID-5.1")?.as_deref(), Some("EVERYWOMAN"));
 assert_eq!(message.to_er7(), text);   // byte for byte`}</code></pre>
   <div class="prose">
     <p>
-      Nothing forces you to take all three. <code>er7</code> depends on nothing at all — that is the
-      entire tree, which matters where dependency trees get audited.
-      <code>serde-er7</code> is a separate crate rather than a feature flag for exactly that reason:
-      adding Serde to <code>er7</code> would cost every user of <code>er7</code> a dependency they
-      may not want.
-    </p>
-    <p>
-      There are <strong>no feature flags</strong> on any of the three. Nothing is optional because
-      nothing optional exists.
+      With no features, <code>er7</code> pulls in only <code>er7-core</code>, which depends on nothing,
+      which matters where dependency trees get audited. Each feature adds one module:
+      <code>redact</code>, <code>serde</code>, <code>fake</code>, and <code>cli</code>.
     </p>
   </div>
 </section>
@@ -119,7 +133,7 @@ cargo test --workspace`}</code></pre>
   <pre><code>{`cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --check
-for c in er7 er7-redact serde-er7; do
+for c in er7 er7-core er7-redact serde-er7 er7-fake er7-cli; do
     cargo rustdoc -p "$c" --lib -- -D warnings -D missing-docs
 done`}</code></pre>
   <div class="prose">
@@ -169,7 +183,7 @@ printf 'MSH|^~\\\\&|LAB|ACME|EHR|CLINIC|20260814080000||ADT^A08|MSG1|P|2.5\\r' |
 
 <section class="section">
   <h2 class="section-heading">Uninstalling</h2>
-  <pre><code>{`cargo uninstall er7
+  <pre><code>{`cargo uninstall er7-cli
 cargo uninstall er7-redact`}</code></pre>
   <div class="prose">
     <p>

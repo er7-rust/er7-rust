@@ -37,6 +37,6 @@ for minor_version in "$msrv" "$n_minus_1"; do
   echo "==> $tc"
   cargo +"$tc" check --locked --all-targets --workspace
   cargo +"$tc" test --locked --workspace
-  cargo +"$tc" check --locked --all-targets --manifest-path er7/fuzz/Cargo.toml
+  cargo +"$tc" check --locked --all-targets --manifest-path er7-core/fuzz/Cargo.toml
 done
 echo "OK: MSRV $msrv and N-1 $n_minus_1 pass"

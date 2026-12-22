@@ -14,8 +14,8 @@ check = runpy.run_path(str(pathlib.Path(__file__).with_name("check-packaged-cons
 class PackageSource(unittest.TestCase):
     def test_only_an_absent_version_allows_the_local_patch(self):
         index = (
-            b'{"name":"er7","vers":"0.5.0","yanked":true}\n'
-            b'{"name":"er7","vers":"0.5.1","yanked":false}\n'
+            b'{"name":"er7-core","vers":"0.5.0","yanked":true}\n'
+            b'{"name":"er7-core","vers":"0.5.1","yanked":false}\n'
         )
         for version, absent in [("0.5.0", False), ("0.5.1", False), ("0.5.2", True)]:
             with patch("urllib.request.urlopen", return_value=io.BytesIO(index)):
@@ -31,7 +31,7 @@ class PackageSource(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             lock = pathlib.Path(tmp) / "Cargo.lock"
             for source, registry in [("", False), ('source = "registry+test"', True)]:
-                lock.write_text(f'[[package]]\nname = "er7"\nversion = "0.5.1"\n{source}\n')
+                lock.write_text(f'[[package]]\nname = "er7-core"\nversion = "0.5.1"\n{source}\n')
                 check["assert_locked_er7"](lock, "0.5.1", "test", require_registry=registry)
                 with self.assertRaises(SystemExit):
                     check["assert_locked_er7"](lock, "0.5.1", "test", require_registry=not registry)

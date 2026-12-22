@@ -18,9 +18,9 @@ toolchain the code in this workspace may assume.
   (`1.(N-2).x`) are all acceptable; the recorded value uses `.0`.
 - Pre-release channels (beta, nightly) are never the MSRV and MUST NOT be
   required by any workspace target, including the fuzz targets — see
-  [`er7/spec/13-testing-strategy/index.md`](../../er7/spec/13-testing-strategy/index.md),
+  [`er7-core/spec/13-testing-strategy/index.md`](../../er7-core/spec/13-testing-strategy/index.md),
   which keeps the nightly-only fuzz crate in its own workspace
-  (`er7/fuzz/`, not a member of the root one) precisely so this rule
+  (`er7-core/fuzz/`, not a member of the root one) precisely so this rule
   holds.
 
 ## Where the MSRV is recorded

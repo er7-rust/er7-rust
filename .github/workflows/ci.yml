@@ -80,14 +80,24 @@ jobs:
         with:
           toolchain: stable
           components: clippy, rustfmt
-      # Phase 1: the three published crates. No criterion anywhere in this
+      # Phase 1: the libraries and the command. No criterion anywhere in this
       # phase's dependency graph.
-      - run: cargo +stable test --locked -p er7 -p er7-redact -p serde-er7
-      - run: cargo +stable clippy --locked -p er7 -p er7-redact -p serde-er7 --all-targets -- -D warnings
+      - run: cargo +stable test --locked -p er7 -p er7-core -p er7-redact -p serde-er7 -p er7-cli -p er7-fake
+      - run: cargo +stable clippy --locked -p er7 -p er7-core -p er7-redact -p serde-er7 -p er7-cli -p er7-fake --all-targets -- -D warnings
       - run: cargo +stable fmt --check
+      - run: cargo +stable test --locked -p er7 --all-features
+      - run: cargo +stable rustdoc --locked -p er7-core --lib -- -D warnings -D missing-docs
+      - run: cargo +stable rustdoc --locked -p er7-cli --lib -- -D warnings -D missing-docs
       - run: cargo +stable rustdoc --locked -p er7 --lib -- -D warnings -D missing-docs
       - run: cargo +stable rustdoc --locked -p serde-er7 --lib -- -D warnings -D missing-docs
       - run: cargo +stable rustdoc --locked -p er7-redact --lib -- -D warnings -D missing-docs
+      - run: cargo +stable rustdoc --locked -p er7-fake --lib -- -D warnings -D missing-docs
+      - name: self-test the local CI scripts and pre-push hook
+        run: bin/test-ci-local
+      - name: self-test the Homebrew formula generator
+        run: bin/homebrew-formula-selftest
+      - name: self-test the Debian package and apt repository builders
+        run: bin/apt-selftest
       - name: clean phase 1's target/ before building criterion
         run: cargo clean
       # Phase 2: both benchmark crates share the criterion build.
@@ -145,7 +155,7 @@ jobs:
       # er7 version, which crates.io does not have until it is published.
       # Packaging them together lets Cargo verify each sibling against the
       # packaged er7 instead (family-policy §1.6).
-      - run: cargo +stable package --locked -p er7 -p er7-redact -p serde-er7
+      - run: cargo +stable package --locked -p er7 -p er7-core -p er7-redact -p serde-er7 -p er7-fake -p er7-cli
       - name: test registry and archive source checks
         run: python3 bin/check-packaged-consumer-selftest
       - name: build a consumer against the packaged crates
@@ -182,7 +192,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
-      - run: cargo +stable test --locked -p er7 -p er7-redact --test main
+      - run: cargo +stable test --locked -p er7 -p er7-core -p er7-redact -p er7-cli --test main
 
   # The declared floor (rust-version in every publishable crate's own
   # Cargo.toml) actually builds and tests, so the pin cannot silently
@@ -232,9 +242,9 @@ jobs:
       - run: cargo +${{ steps.msrv.outputs.version }} check --locked --workspace --all-targets
       - run: cargo +${{ steps.msrv.outputs.version }} test --locked --workspace
 
-  # Every fuzz target under er7/fuzz/ — a build plus a brief smoke
+  # Every fuzz target under er7-core/fuzz/ — a build plus a brief smoke
   # run over each, not a fuzzing campaign: it proves the targets still
-  # compile and run. er7/fuzz/ is deliberately its own workspace (its
+  # compile and run. er7-core/fuzz/ is deliberately its own workspace (its
   # Cargo.toml explains why), so the jobs above never touch it.
   #
   # libfuzzer-sys needs nightly. rustfmt and clippy are named explicitly:
@@ -273,8 +283,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cargo/bin/cargo-fuzz
-            er7/fuzz/target
-          key: ${{ runner.os }}-cargo-fuzz-0.13.2-${{ hashFiles('er7/fuzz/Cargo.toml', 'er7/fuzz/Cargo.lock') }}
+            er7-core/fuzz/target
+          key: ${{ runner.os }}-cargo-fuzz-0.13.2-${{ hashFiles('er7-core/fuzz/Cargo.toml', 'er7-core/fuzz/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-fuzz-0.13.2-
       - name: ensure pinned cargo-fuzz is available
@@ -283,16 +293,16 @@ jobs:
             cargo +nightly install cargo-fuzz --version 0.13.2 --locked --force
           fi
       - run: cargo +nightly fmt --all -- --check
-        working-directory: er7/fuzz
+        working-directory: er7-core/fuzz
       - run: cargo +nightly clippy --all-targets -- -D warnings
-        working-directory: er7/fuzz
+        working-directory: er7-core/fuzz
       - run: cargo +nightly fuzz build
-        working-directory: er7/fuzz
+        working-directory: er7-core/fuzz
       # corpus/ is generated and gitignored, so it does not exist in a
       # fresh checkout; libFuzzer errors on a missing corpus directory
       # rather than creating one.
       - name: run each target briefly
-        working-directory: er7/fuzz
+        working-directory: er7-core/fuzz
         run: |
           mkdir -p logs
           targets=$(cargo +nightly fuzz list)
@@ -360,7 +370,7 @@ jobs:
 
   # deny.toml governs advisories, licenses, bans, and sources — checked
   # against both workspaces in this repository: the root one, and
-  # er7/fuzz's own [workspace] (its Cargo.toml explains why it is
+  # er7-core/fuzz's own [workspace] (its Cargo.toml explains why it is
   # separate). cargo-deny finds deny.toml by walking up from either.
   # No disk-headroom step here either: cargo-deny resolves the dependency
   # graph and downloads the advisory database, it does not compile
@@ -376,7 +386,7 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
         with:
-          manifest-path: er7/fuzz/Cargo.toml
+          manifest-path: er7-core/fuzz/Cargo.toml
 
   # Build-only check of the documentation site (same Node, pnpm, and
   # scripts as er7-rust.github.io/.github/workflows/deploy.yml). Runs on

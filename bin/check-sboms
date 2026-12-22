@@ -108,7 +108,7 @@ def main():
     check_document(
         one_file(directory, "er7-fuzz-"),
         "er7-fuzz",
-        workspace / "er7" / "fuzz" / "Cargo.toml",
+        workspace / "er7-core" / "fuzz" / "Cargo.toml",
         target,
     )
     print(f"SBOM check passed: four CycloneDX 1.7 documents match Cargo for {target}.")

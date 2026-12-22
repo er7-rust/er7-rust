@@ -1,0 +1,27 @@
+[package]
+name = "er7-cli"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
+description = "The er7 command: read, query, normalize, and fake HL7® v2 messages in the ER7 encoding. HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7. This project is an independent work."
+license = "MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0"
+repository = "https://github.com/er7-rust/er7-rust"
+homepage = "https://er7-rust.github.io/"
+readme = "README.md"
+keywords = ["hl7", "er7", "healthcare", "cli", "parser"]
+include = ["src/**/*", "spec/**/*", "/LICENSE.md", "/README.md", "/index.md"]
+
+[dependencies]
+clap = { version = "4.6", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+er7 = { package = "er7-core", path = "../er7-core", version = "0.1" }
+er7-fake = { path = "../er7-fake", version = "0.1" }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[[bin]]
+name = "er7"
+# `er7` the library is documented; a binary of the same name would collide.
+path = "src/main.rs"
+doc = false

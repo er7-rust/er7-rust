@@ -26,6 +26,10 @@
   <h2 class="section-heading">Why the encoding is its own layer</h2>
   <div class="prose">
     <p>
+      <code>er7-core</code> is the encoding. <code>er7</code> wraps it, and adds the tools below
+      behind feature flags.
+    </p>
+    <p>
       ER7 is <strong>one small encoding, stable across every HL7 v2 release</strong> from v2.1 in
       1990 to v2.9. The data-type tables and message structures that give a field its meaning are
       <strong>specific to a version</strong>, and there are nine of them.
@@ -56,7 +60,7 @@
                           depends on │
                                      ▼
   ┌──────────────────────────────────────────────────────────────────────┐
-  │  er7                                                                 │
+  │  er7-core                                                            │
   │  delimiters, value tree, escapes, batch input                        │
   └──────────────────────────────────────────────────────────────────────┘   Encoding
                                      │
@@ -93,12 +97,12 @@
         </tr>
       </thead>
       <tbody>
-        <tr><td>Delimiters, read from MSH-1 and MSH-2</td><td><code>er7</code></td></tr>
-        <tr><td>The six-level value tree</td><td><code>er7</code></td></tr>
-        <tr><td>Escape sequences</td><td><code>er7</code></td></tr>
-        <tr><td>Batch splitting</td><td><code>er7</code></td></tr>
-        <tr><td>Absent / empty / null</td><td><code>er7</code></td></tr>
-        <tr><td>Byte-for-byte round trip</td><td><code>er7</code></td></tr>
+        <tr><td>Delimiters, read from MSH-1 and MSH-2</td><td><code>er7-core</code></td></tr>
+        <tr><td>The six-level value tree</td><td><code>er7-core</code></td></tr>
+        <tr><td>Escape sequences</td><td><code>er7-core</code></td></tr>
+        <tr><td>Batch splitting</td><td><code>er7-core</code></td></tr>
+        <tr><td>Absent / empty / null</td><td><code>er7-core</code></td></tr>
+        <tr><td>Byte-for-byte round trip</td><td><code>er7-core</code></td></tr>
         <tr><td>Which positions carry patient detail</td><td><code>er7-redact</code></td></tr>
         <tr><td>Masking a value without moving the shape</td><td><code>er7-redact</code></td></tr>
         <tr><td>Stable pseudonyms across messages</td><td><code>er7-redact</code></td></tr>

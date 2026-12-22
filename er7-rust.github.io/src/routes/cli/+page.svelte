@@ -39,8 +39,19 @@ OBX[2]-3.2  Triglycerides`;
   <h1>Command line</h1>
   <p class="hero-tagline">
     Read a pipe-hat message without counting pipes. Install with
-    <code>cargo install er7</code>.
+    <code>cargo install er7-cli</code> or
+    <code>brew install er7-rust/tap/er7</code>.
   </p>
+</section>
+
+<section class="section">
+  <h2 class="section-heading">Fake messages</h2>
+  <pre><code>{`er7 fake                          # one ADT^A01
+er7 fake oru-r01 --count 10       # ten results: adt-a01, adt-a08, or oru-r01
+er7 fake --seed 1 -o message.er7  # repeatable, written to a file`}</code></pre>
+  <div class="prose">
+    <p>Every value is invented, and every message is marked as a test (MSH-11 is <code>T</code>).</p>
+  </div>
 </section>
 
 <section class="section">

@@ -101,7 +101,7 @@ The load-bearing constraints. Each maps to a numbered rule in
 6. Run `cargo test` to confirm a green baseline before changing anything.
 
 The sibling workspace member [`../er7`](../er7/) supplies the encoding
-layer, and its spec (`../er7/spec/index.md`) settles everything about
+layer, and its spec (`../er7-core/spec/index.md`) settles everything about
 parsing, escape sequences, and the absent/empty/null distinction. Do not
 reimplement any of it here.
 

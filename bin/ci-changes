@@ -75,6 +75,11 @@ if [ "$mode" != "stdin" ]; then
 	cd "$root"
 fi
 
+if [ "$mode" = "base" ] && ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
+	echo "ci-changes: base is not a commit: $base" >&2
+	exit 2
+fi
+
 collect_files() {
 	case "$mode" in
 	stdin)
@@ -82,17 +87,17 @@ collect_files() {
 		;;
 	base)
 		if git rev-parse --verify HEAD >/dev/null 2>&1; then
-			git diff --name-only "$base"...HEAD 2>/dev/null ||
-				git diff --name-only "$base" HEAD 2>/dev/null ||
-				git diff --name-only "$base" 2>/dev/null || true
+			git diff --no-renames --name-only "$base"...HEAD 2>/dev/null ||
+				git diff --no-renames --name-only "$base" HEAD 2>/dev/null ||
+				git diff --no-renames --name-only "$base" 2>/dev/null || true
 		fi
-		git diff --name-only 2>/dev/null || true
-		git diff --cached --name-only 2>/dev/null || true
+		git diff --no-renames --name-only 2>/dev/null || true
+		git diff --no-renames --cached --name-only 2>/dev/null || true
 		git ls-files --others --exclude-standard 2>/dev/null || true
 		;;
 	worktree)
-		git diff --name-only 2>/dev/null || true
-		git diff --cached --name-only 2>/dev/null || true
+		git diff --no-renames --name-only 2>/dev/null || true
+		git diff --no-renames --cached --name-only 2>/dev/null || true
 		git ls-files --others --exclude-standard 2>/dev/null || true
 		;;
 	esac
@@ -108,29 +113,56 @@ ci=false
 benches=false
 
 pkg_er7=false
+pkg_er7_core=false
 pkg_er7_redact=false
 pkg_serde_er7=false
 pkg_er7_bench=false
 pkg_er7_redact_bench=false
+pkg_er7_cli=false
+pkg_er7_fake=false
 
-mark_er7() {
+mark_er7_core() {
 	rust=true
-	# er7 is depended on by er7-redact, serde-er7, er7-bench, and er7-redact-bench.
+	# Every other crate depends on er7-core.
 	all_crates=true
+	pkg_er7_core=true
 	pkg_er7=true
 	pkg_er7_redact=true
 	pkg_serde_er7=true
 	pkg_er7_bench=true
 	pkg_er7_redact_bench=true
+	pkg_er7_cli=true
+	pkg_er7_fake=true
+}
+
+mark_er7() {
+	rust=true
+	pkg_er7=true
+}
+
+mark_er7_cli() {
+	mark_er7
+	rust=true
+	pkg_er7_cli=true
+}
+
+mark_er7_fake() {
+	mark_er7
+	rust=true
+	pkg_er7_fake=true
+	# er7-cli is built on er7-fake.
+	pkg_er7_cli=true
 }
 
 mark_er7_redact() {
+	mark_er7
 	rust=true
 	pkg_er7_redact=true
 	pkg_er7_redact_bench=true
 }
 
 mark_serde_er7() {
+	mark_er7
 	rust=true
 	pkg_serde_er7=true
 }
@@ -180,13 +212,13 @@ if [ -n "$raw_files" ]; then
 			ci=true
 			all_crates=true
 			;;
-		er7/fuzz/*)
+		er7-core/fuzz/*)
 			ci=true
 			case "$path" in
 			*.md) docs=true ;;
 			esac
 			;;
-		er7/docs/* | er7/AGENTS/* | er7/AGENTS.md | er7/index.md | er7/README.md | er7/help/* | er7/CHANGELOG.md | er7/LICENSE*)
+		er7-core/docs/* | er7-core/AGENTS/* | er7-core/AGENTS.md | er7-core/index.md | er7-core/README.md | er7-core/help/* | er7-core/CHANGELOG.md | er7-core/LICENSE* | er7/AGENTS.md | er7/CLAUDE.md | er7/index.md | er7/README.md | er7/LICENSE*)
 			docs=true
 			;;
 		er7-redact/docs/* | er7-redact/AGENTS/* | er7-redact/AGENTS.md | er7-redact/index.md | er7-redact/README.md | er7-redact/help/* | er7-redact/CHANGELOG.md | er7-redact/LICENSE*)
@@ -198,9 +230,30 @@ if [ -n "$raw_files" ]; then
 		er7-bench/README.md | er7-bench/index.md | er7-redact-bench/README.md | er7-redact-bench/index.md)
 			docs=true
 			;;
+		er7-cli/index.md | er7-cli/README.md | er7-cli/AGENTS.md | er7-cli/CLAUDE.md | er7-fake/AGENTS.md | er7-fake/CLAUDE.md | er7-cli/LICENSE* | er7-fake/LICENSE*)
+			docs=true
+			;;
+		er7-cli/spec/*)
+			docs=true
+			mark_er7_cli
+			;;
+		er7-fake/spec/*)
+			docs=true
+			mark_er7_fake
+			;;
+		er7-cli/*)
+			mark_er7_cli
+			;;
+		er7-fake/*)
+			mark_er7_fake
+			;;
 		er7/spec/*)
 			docs=true
 			mark_er7
+			;;
+		er7-core/spec/*)
+			docs=true
+			mark_er7_core
 			;;
 		er7-redact/spec/*)
 			docs=true
@@ -212,6 +265,9 @@ if [ -n "$raw_files" ]; then
 			;;
 		er7/*)
 			mark_er7
+			;;
+		er7-core/*)
+			mark_er7_core
 			;;
 		er7-redact/*)
 			mark_er7_redact
@@ -248,6 +304,7 @@ crates=""
 if [ "$rust" = "true" ]; then
 	if [ "$all_crates" = "true" ] || {
 		[ "$pkg_er7" = "true" ] &&
+			[ "$pkg_er7_core" = "true" ] &&
 			[ "$pkg_er7_redact" = "true" ] &&
 			[ "$pkg_serde_er7" = "true" ] &&
 			[ "$pkg_er7_bench" = "true" ] &&
@@ -257,10 +314,13 @@ if [ "$rust" = "true" ]; then
 	else
 		for pair in \
 			"pkg_er7:er7" \
+			"pkg_er7_core:er7-core" \
 			"pkg_er7_redact:er7-redact" \
 			"pkg_serde_er7:serde-er7" \
 			"pkg_er7_bench:er7-bench" \
-			"pkg_er7_redact_bench:er7-redact-bench"; do
+			"pkg_er7_redact_bench:er7-redact-bench" \
+			"pkg_er7_cli:er7-cli" \
+			"pkg_er7_fake:er7-fake"; do
 			var=${pair%%:*}
 			pkg=${pair#*:}
 			eval "val=\$$var"

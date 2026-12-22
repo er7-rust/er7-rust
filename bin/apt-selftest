@@ -1,0 +1,43 @@
+#!/bin/sh
+# Tests bin/build-deb and bin/build-apt-repository. See spec/apt/index.md.
+# Needs dpkg-deb and gpg.
+set -eu
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d /tmp/apt-selftest.XXXXXX)
+trap 'GNUPGHOME="$tmp/gnupg" gpgconf --kill all > /dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+
+fail() { echo "apt-selftest: $1" >&2; exit 1; }
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' er7-cli/Cargo.toml)
+
+printf '#!/bin/sh\necho stand-in\n' > "$tmp/er7"
+for arch in amd64 arm64; do
+    bin/build-deb "$tmp/er7" "$arch" "$tmp/out" > /dev/null
+done
+deb="$tmp/out/er7_${version}-1_amd64.deb"
+[ -f "$deb" ] || fail "no package"
+[ "$(dpkg-deb -f "$deb" Package)" = er7 ] || fail "wrong name"
+[ "$(dpkg-deb -f "$deb" Version)" = "$version-1" ] || fail "wrong version"
+[ "$(dpkg-deb -f "$deb" Architecture)" = amd64 ] || fail "wrong architecture"
+dpkg-deb -c "$deb" > "$tmp/list"
+grep -q '^-rwxr-xr-x root/root .* \./usr/bin/er7$' "$tmp/list" || fail "bad binary entry"
+grep -q '\./usr/share/doc/er7/copyright$' "$tmp/list" || fail "no copyright file"
+if bin/build-deb "$tmp/er7" sparc "$tmp/out" > /dev/null 2>&1; then fail "accepted an unknown architecture"; fi
+if bin/build-deb "$tmp/missing" amd64 "$tmp/out" > /dev/null 2>&1; then fail "accepted a missing binary"; fi
+
+export GNUPGHOME="$tmp/gnupg"
+mkdir -m 700 "$GNUPGHOME"
+gpg --batch --quiet --passphrase '' --quick-gen-key 'er7 selftest <selftest@example.invalid>' ed25519 sign never
+if bin/build-apt-repository "$tmp/repo" "$tmp"/out/*.deb > /dev/null 2>&1; then fail "built unsigned"; fi
+APT_SIGNING_KEY=selftest@example.invalid bin/build-apt-repository "$tmp/repo" "$tmp"/out/*.deb > /dev/null
+
+packages="$tmp/repo/dists/stable/main/binary-amd64/Packages"
+grep -q '^Filename: pool/main/e/er7/er7_.*_amd64\.deb$' "$packages" || fail "no Filename"
+grep -q "^SHA256: $(shasum -a 256 "$deb" | cut -d ' ' -f 1)$" "$packages" || fail "wrong package hash"
+[ "$(grep -c '^Package: ' "$packages")" = 1 ] || fail "mixed architectures"
+release="$tmp/repo/dists/stable/Release"
+grep -q "^ $(shasum -a 256 "$packages" | cut -d ' ' -f 1) .* main/binary-amd64/Packages$" "$release" || fail "wrong index hash"
+gpg --batch --quiet --verify "$tmp/repo/dists/stable/InRelease" 2> /dev/null || fail "bad InRelease"
+gpg --batch --quiet --verify "$release.gpg" "$release" 2> /dev/null || fail "bad Release.gpg"
+[ -s "$tmp/repo/er7.asc" ] || fail "no public key"
+
+echo "apt-selftest: ok"

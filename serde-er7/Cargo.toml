@@ -1,6 +1,6 @@
 [package]
 name = "serde-er7"
-version = "0.6.3"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.98"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
@@ -26,7 +26,7 @@ include = [
 # tree it wraps. See spec/03-dependencies-and-format-agnosticism/index.md.
 [dependencies]
 serde = "1"
-er7 = { path = "../er7", version = "0.5" }
+er7 = { package = "er7-core", path = "../er7-core", version = "0.1" }
 
 # Pedantic lints are on, and the four checks run clippy with `-D warnings`,
 # so a pedantic finding fails the build like any other. See

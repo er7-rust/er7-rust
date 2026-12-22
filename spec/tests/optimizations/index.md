@@ -19,7 +19,7 @@ None of these optimizations weaken any gate: `-D warnings` remains enabled on Cl
 
 ## §17.2 Changed-file classification (`bin/ci-changes`)
 
-`bin/ci-changes` accepts `--stdin`, `--base REF`, or inspects the working tree, index, and untracked files by default. Output is emitted in `--format=env` (for shell evaluation) or `--format=human`.
+`bin/ci-changes` accepts `--stdin`, `--base REF`, or inspects the working tree, index, and untracked files by default. A `--base` that names no commit is an error (exit 2), and a renamed file counts under both its old and new paths. Output is emitted in `--format=env` (for shell evaluation) or `--format=human`.
 
 1. **Workspace dependency fan-out.** Because `er7-redact`, `serde-er7`, `er7-bench`, and `er7-redact-bench` all depend on `er7`, any Rust, sample, or crate-spec change in `er7/` sets `rust=true` and `crates='all'`.
 2. **Scoped crate subsets.**
@@ -56,6 +56,8 @@ By default, `bin/ci-local` clears ambient compiler/runner wrappers (`RUSTC_WRAPP
 
 - The hook computes `stamp_key` from `HEAD`, `CI_PRE_PUSH_MODE` (`smoke`, `changed`, `fast`, `full`, or `off`; default `smoke`), and a checksum of `git status --porcelain --untracked-files=all` plus tracked diffs (and a distinct `dry-run` suffix when `CI_PRE_PUSH_DRY_RUN=1`).
 - After the first mirror passes, it writes `stamp_key` to `$(git rev-parse --git-dir)/ci-local-pre-push.stamp`. Subsequent mirror invocations with the same key skip execution cleanly.
+- In `changed` mode without `CI_PRE_PUSH_BASE`, the base is the remote commit Git names on standard input. Without exactly one known commit there (a new branch, a deletion, several refs), the hook runs `--smoke` on everything. The base is part of `stamp_key`, as is the content of untracked files.
+- The hook and `bin/test-ci-local` unset Git's repository variables (`git rev-parse --local-env-vars`): Git exports `GIT_DIR` to hooks in a linked worktree, and it would redirect the self-test's temporary repositories onto the real one.
 - `CI_PRE_PUSH_NO_CACHE=1` bypasses reading the stamp file and forces a fresh run.
 - `CI_PRE_PUSH_DRY_RUN=1` prints the command that would run and tests dry-run deduplication without touching the real-mode stamp.
 
@@ -81,7 +83,7 @@ To keep the default `--smoke` loop under two seconds, the following checks are d
 
 - **Deferred to `--fast` (and hosted CI):** integration test binaries (`tests/main.rs`), rustdoc doctests (`cargo test --doc`), `cargo rustdoc --lib -- -D warnings -D missing-docs` across published crates, and `pnpm check` on `er7-rust.github.io/`.
 - **Deferred to `--full` (and hosted CI):** `cargo clippy --all-features`, `cargo package --locked`, `bin/check-packaged-consumer-selftest`, `bin/check-packaged-consumer`, `bin/check-site-examples`, `bin/test-coverage` (`cargo-llvm-cov` merged LCOV 100% source-line check), and `pnpm build` on `er7-rust.github.io/`.
-- **Deferred to hosted CI (`.github/workflows/ci.yml` and `audit.yml`):** Windows CLI integration tests (`windows-latest`), MSRV N-2 check (`er7/Cargo.toml` `rust-version`, runnable locally via `make ci-minimum-supported-rust-version`), nightly `er7/fuzz/` build and smoke runs, `cargo-deny` advisory/license/source audits, `cargo-cyclonedx` SBOM generation and `bin/check-sboms`, and Criterion benchmarks (`make test-benchmarks`).
+- **Deferred to hosted CI (`.github/workflows/ci.yml` and `audit.yml`):** Windows CLI integration tests (`windows-latest`), MSRV N-2 check (`er7/Cargo.toml` `rust-version`, runnable locally via `make ci-minimum-supported-rust-version`), nightly `er7-core/fuzz/` build and smoke runs, `cargo-deny` advisory/license/source audits, `cargo-cyclonedx` SBOM generation and `bin/check-sboms`, and Criterion benchmarks (`make test-benchmarks`).
 
 ---
 

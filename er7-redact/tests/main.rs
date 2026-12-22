@@ -2,7 +2,7 @@
 //! input/output contract. Rules about one module's internals are tested
 //! next to that module instead.
 
-#[path = "../../er7/tests/support/cli.rs"]
+#[path = "../../er7-core/tests/support/cli.rs"]
 mod cli_support;
 
 use er7::Message;
@@ -75,7 +75,7 @@ fn multilingual_known_values_in_notes() {
 
 #[test]
 fn masking_one_multilingual_leaf_preserves_the_surrounding_wire_text() {
-    let source = include_str!("../../er7/samples/multilingual.er7").trim_end_matches('\r');
+    let source = include_str!("../../er7-core/samples/multilingual.er7").trim_end_matches('\r');
     let mut message = parse(source);
     let before = shape(&message);
     let policy = Policy::accept_all()
@@ -360,7 +360,7 @@ fn the_crate_has_one_runtime_dependency() {
     }
     assert_eq!(
         dependencies,
-        [r#"er7 = { path = "../er7", version = "0.5.3" }"#]
+        [r#"er7 = { package = "er7-core", path = "../er7-core", version = "0.1" }"#]
     );
 }
 

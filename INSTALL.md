@@ -21,9 +21,15 @@ executable with no runtime to install alongside it — no JVM, no
 interpreter, no service.
 
 ```sh
-cargo install er7           # installs `er7`
+cargo install er7-cli       # installs `er7`
 cargo install er7-redact    # installs `er7-redact`
 ```
+
+The `er7` command now comes from the `cargo install er7` no longer installs a command: `er7` is a library.
+
+With [Homebrew](spec/homebrew/index.md): `brew install er7-rust/tap/er7`.
+A Debian package can be built from a checkout ([`spec/apt/`](spec/apt/index.md));
+no apt repository is published yet.
 
 `cargo install` puts them in `~/.cargo/bin`, which Rust's installer adds to
 your `PATH`.
@@ -54,7 +60,7 @@ read a path off the output and paste it straight back in.
 Reading is from a named file or standard input, writing to standard output
 or a named file with `-o`. `er7 --help` and `er7-redact --help` list the
 rest; the full contracts are
-[`er7/spec/12-command-line-interface/index.md`](er7/spec/12-command-line-interface/index.md)
+[`er7-cli/spec/index.md`](er7-cli/spec/index.md)
 and
 [`er7-redact/spec/10-command-line-interface/index.md`](er7-redact/spec/10-command-line-interface/index.md).
 
@@ -68,9 +74,10 @@ can safely go into a ticket.
 Take the layer you want, and skip what you do not:
 
 ```sh
-cargo add er7           # parse, query, edit, write. Zero dependencies.
-cargo add er7-redact    # redaction. One dependency: er7.
-cargo add serde-er7     # Serde support. Two: serde and er7.
+cargo add er7           # parse, query, edit, write. No third-party code.
+cargo add er7 --features full  # also redaction, Serde, fake data, the CLI
+cargo add er7-redact    # redaction on its own
+cargo add serde-er7     # Serde support on its own
 ```
 
 ```rust
@@ -80,15 +87,9 @@ assert_eq!(message.query("PID-5.1")?.as_deref(), Some("EVERYWOMAN"));
 assert_eq!(message.to_er7(), text);   // byte for byte
 ```
 
-Nothing forces you to take all three. `er7` depends on nothing at all —
-that is the entire tree, which matters where dependency trees get audited.
-`serde-er7` exists as a separate crate rather than a feature flag for
-exactly that reason: adding Serde to `er7` would cost every user of `er7` a
-dependency they may not want. See
-[§1.1 of the family policy](spec/01-family-policy/index.md).
-
-There are **no feature flags** on any of the three. Nothing is optional
-because nothing optional exists.
+With no features, `er7` pulls in only `er7-core`, which depends on nothing,
+which matters where dependency trees get audited. Each feature adds one
+module: `redact`, `serde`, `fake`, and `cli`; `full` adds all four.
 
 ## From source
 
@@ -104,7 +105,7 @@ not carry its own. Use `-p <crate>` to scope a command to one member:
 
 ```sh
 cargo test -p er7-redact
-cargo run -p er7 --bin er7 -- --query PID-5.1 er7/samples/oru_r01.er7
+cargo run -p er7-cli -- --query PID-5.1 er7-core/samples/oru_r01.er7
 cargo bench -p er7-bench
 ```
 

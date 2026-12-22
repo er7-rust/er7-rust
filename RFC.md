@@ -78,7 +78,7 @@ outline gets visibly wrong.
 **What an answer changes:** the value tree is the foundation everything
 else sits on, so a genuine mismatch here is the most consequential thing
 anyone could report. Spec:
-[`er7` §5](er7/spec/05-value-tree/index.md).
+[`er7` §5](er7-core/spec/05-value-tree/index.md).
 
 ### Q2. Are escape sequences decoded in the right places?
 
@@ -94,7 +94,7 @@ apply, read as a sequence?
 **What an answer changes:** the current position is "rare in practice, and
 `Subcomponent::raw` is always available as an override". One real example
 would move that from an argument to a measurement. Spec:
-[`er7` §18.2](er7/spec/18-open-questions-and-divergences/index.md).
+[`er7` §18.2](er7-core/spec/18-open-questions-and-divergences/index.md).
 
 ### Q3. Is the path syntax the one you would have guessed?
 
@@ -107,7 +107,7 @@ tool with its own notation.
 
 **What an answer changes:** path syntax is user-facing and cheap to extend
 before 1.0.0, and expensive after. Spec:
-[`er7` §8](er7/spec/08-paths-and-queries/index.md).
+[`er7` §8](er7-core/spec/08-paths-and-queries/index.md).
 
 ### Q4. What does the built-in redaction policy miss?
 
@@ -205,7 +205,7 @@ have not solved.
 (`er7::read_messages` / `MessageReader`) shipped alongside `er7-redact-bench`
 for benchmarking redaction throughput (`BENCHMARKS.md`). Real workload reports
 now shape optimization priorities rather than basic availability. Spec:
-[`er7` §16.1](er7/spec/16-roadmap/index.md), and
+[`er7` §16.1](er7-core/spec/16-roadmap/index.md), and
 [`BENCHMARKS.md`](BENCHMARKS.md).
 
 ### Q11. What is missing that stops you adopting this at all?
@@ -221,7 +221,7 @@ you want them *here*, or were you content to get them from another crate?
 because the boundary is deliberate. It is likely to change the
 documentation, which is currently better at saying what is out of scope
 than at saying where to get it. Spec:
-[`er7` §18.1](er7/spec/18-open-questions-and-divergences/index.md).
+[`er7` §18.1](er7-core/spec/18-open-questions-and-divergences/index.md).
 
 ### Q12. Does the documentation earn trust or spend it?
 
@@ -304,8 +304,8 @@ precisely so it can be argued with rather than repeated:
 
 | Decision | Recorded at |
 | -------- | ----------- |
-| The crate stops at the encoding: no dictionary, no validation, no transport | [`er7` §18.1](er7/spec/18-open-questions-and-divergences/index.md) |
-| Escape sequences are decoded in every field | [`er7` §18.2](er7/spec/18-open-questions-and-divergences/index.md) |
+| The crate stops at the encoding: no dictionary, no validation, no transport | [`er7` §18.1](er7-core/spec/18-open-questions-and-divergences/index.md) |
+| Escape sequences are decoded in every field | [`er7` §18.2](er7-core/spec/18-open-questions-and-divergences/index.md) |
 | Only `Action::Null` (D6) collapses a field; `Clear`, `Replace`, `Mask`, and `Pseudonym` preserve leaf structure | [`er7-redact` §16.1](er7-redact/spec/16-open-questions-and-declined-decisions/index.md) |
 | No pattern matching for identifiers — it false-positives on lab values | [`er7-redact` §16.2](er7-redact/spec/16-open-questions-and-declined-decisions/index.md) |
 | The postures are **accept** and **reject**, not allow and deny | [`er7-redact` §16.8](er7-redact/spec/16-open-questions-and-declined-decisions/index.md) |

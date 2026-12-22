@@ -43,7 +43,7 @@ cargo rustdoc --lib -- -D warnings -D missing-docs
 ## The sibling fixtures
 
 `tests/main.rs` reads `er7`'s own `samples/*.er7` files directly via
-`include_str!("../../er7/samples/...")`. This means:
+`include_str!("../../er7-core/samples/...")`. This means:
 
 - These tests **require the sibling workspace member** to exist at
   `../er7` relative to this crate — the same layout the path

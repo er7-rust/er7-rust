@@ -1,7 +1,7 @@
 # `er7-redact` crate specification
 
 **Status:** living document. Updated alongside every behavioural change.
-**Applies to:** `er7-redact` 0.7.4.
+**Applies to:** `er7-redact` 0.8.0.
 **Audience:** maintainers, AI agents, and downstream integrators reading
 the crate's contract.
 **Companion docs:** [`AGENTS.md`](../AGENTS.md) for agent guidance,
@@ -14,7 +14,7 @@ code disagree, the spec is the source of truth and the code is a bug — or
 the spec needs updating *before* the code changes.
 
 This crate is a companion to [`er7`](../../er7/), a sibling member of the
-same workspace, and its own spec (`../../er7/spec/index.md`, hereafter
+same workspace, and its own spec (`../../er7-core/spec/index.md`, hereafter
 "the `er7` spec"). This document does not restate anything the `er7` spec
 already settles — how text is parsed, what an escape sequence means, how
 absent, empty, and null differ. It specifies only the one thing this crate

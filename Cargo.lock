@@ -94,6 +94,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "50066ca966813ca8957ee15361752f19424a8ff620dbe9c8993d9f99d99b04b3"
 dependencies = [
  "clap_builder",
+ "clap_derive",
 ]
 
 [[package]]
@@ -104,6 +105,18 @@ checksum = "a0ed97c96ef4efb3cc84e09fa388df4463e7cc3224ec38d7b1d9e45749333590"
 dependencies = [
  "anstyle",
  "clap_lex",
+]
+
+[[package]]
+name = "clap_derive"
+version = "4.6.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b4c174f11f949b9ca8c60580925e282b9cbd5454750e506f08648b2038080cd7"
+dependencies = [
+ "heck",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -180,21 +193,50 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
 name = "er7"
-version = "0.5.4"
+version = "0.6.0"
+dependencies = [
+ "er7-cli",
+ "er7-core",
+ "er7-fake",
+ "er7-redact",
+ "serde",
+ "serde-er7",
+]
 
 [[package]]
 name = "er7-bench"
 version = "0.0.0"
 dependencies = [
  "criterion",
- "er7",
+ "er7-core",
+]
+
+[[package]]
+name = "er7-cli"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "er7-core",
+ "er7-fake",
+]
+
+[[package]]
+name = "er7-core"
+version = "0.1.0"
+
+[[package]]
+name = "er7-fake"
+version = "0.1.0"
+dependencies = [
+ "er7-core",
+ "fastrand",
 ]
 
 [[package]]
 name = "er7-redact"
-version = "0.7.4"
+version = "0.8.0"
 dependencies = [
- "er7",
+ "er7-core",
 ]
 
 [[package]]
@@ -202,9 +244,15 @@ name = "er7-redact-bench"
 version = "0.0.0"
 dependencies = [
  "criterion",
- "er7",
+ "er7-core",
  "er7-redact",
 ]
+
+[[package]]
+name = "fastrand"
+version = "2.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "find-msvc-tools"
@@ -222,6 +270,12 @@ dependencies = [
  "crunchy",
  "zerocopy",
 ]
+
+[[package]]
+name = "heck"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "itertools"
@@ -355,9 +409,9 @@ dependencies = [
 
 [[package]]
 name = "serde-er7"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
- "er7",
+ "er7-core",
  "postcard",
  "serde",
  "serde_json",

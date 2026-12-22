@@ -141,8 +141,8 @@ Performance work is only safe next to correctness work. The crate carries
 cd er7 && cargo +nightly fuzz run parse_roundtrip -- -max_total_time=60
 ```
 
-Seven targets: `parse_roundtrip`, `parse_with_total`, `escape_roundtrip`, `query_paths`, `malformed_header`, `escape_custom_delimiters`, and `repeating_fields`. See [`er7/fuzz/`](er7/fuzz/) and
-[`er7/spec/13-testing-strategy/index.md`](er7/spec/13-testing-strategy/index.md)
+Seven targets: `parse_roundtrip`, `parse_with_total`, `escape_roundtrip`, `query_paths`, `malformed_header`, `escape_custom_delimiters`, and `repeating_fields`. See [`er7-core/fuzz/`](er7-core/fuzz/) and
+[`er7-core/spec/13-testing-strategy/index.md`](er7-core/spec/13-testing-strategy/index.md)
 §13.6, which cites the actual run counts.
 
 ## `er7-redact`

@@ -1,0 +1,57 @@
+#!/bin/sh
+# Builds the er7 Debian package from a Linux binary. See spec/apt/index.md.
+#
+# Usage: bin/build-deb BINARY ARCH OUTDIR
+#   BINARY  statically linked er7 for ARCH
+#   ARCH    amd64 or arm64
+set -eu
+umask 022
+
+[ "$#" -eq 3 ] || { echo "usage: bin/build-deb BINARY ARCH OUTDIR" >&2; exit 2; }
+binary=$1 arch=$2 outdir=$3
+[ -f "$binary" ] || { echo "build-deb: no such binary: $binary" >&2; exit 2; }
+case $arch in
+    amd64 | arm64) ;;
+    *) echo "build-deb: unknown architecture: $arch" >&2; exit 2 ;;
+esac
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+manifest="$root/er7-cli/Cargo.toml"
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$manifest")
+maintainer=$(sed -n 's/^authors = \["\([^"]*\)".*/\1/p' "$manifest")
+[ -n "$version" ] && [ -n "$maintainer" ] || { echo "build-deb: cannot read $manifest" >&2; exit 1; }
+
+tree=$(mktemp -d)
+trap 'rm -rf "$tree"' EXIT
+chmod 755 "$tree"
+doc="$tree/usr/share/doc/er7"
+mkdir -p "$tree/DEBIAN" "$tree/usr/bin" "$doc"
+cp "$binary" "$tree/usr/bin/er7"
+chmod 755 "$tree/usr/bin/er7"
+cp "$root/er7-cli/LICENSE.md" "$doc/copyright"
+chmod 644 "$doc/copyright"
+size=$(du -sk "$tree/usr" | cut -f 1)
+
+cat > "$tree/DEBIAN/control" <<CONTROL
+Package: er7
+Version: $version-1
+Architecture: $arch
+Maintainer: $maintainer
+Installed-Size: $size
+Section: utils
+Priority: optional
+Homepage: https://er7-rust.github.io/
+Description: read, query, normalize, and fake HL7 v2 messages
+ The er7 command works with HL7 v2 messages in the ER7 encoding. It is
+ statically linked and has no dependencies.
+ .
+ HL7®, and FHIR® are the registered trademarks of Health Level Seven
+ International and their use of these trademarks does not constitute an
+ endorsement by HL7.
+CONTROL
+
+mkdir -p "$outdir"
+out="$outdir/er7_$version-1_$arch.deb"
+# xz: every supported Debian and Ubuntu release reads it.
+dpkg-deb --root-owner-group -Zxz --build "$tree" "$out" > /dev/null
+echo "$out"

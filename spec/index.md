@@ -2,9 +2,10 @@
 
 # Workspace-level specification
 
-This is the **workspace root** of a Cargo monorepo holding three crates —
-[`er7`](../er7/), [`er7-redact`](../er7-redact/), and
-[`serde-er7`](../serde-er7/) — each maintained separately in its own git
+This is the **workspace root** of a Cargo monorepo. [`er7`](../er7/) is a
+thin wrapper over [`er7-core`](../er7-core/), [`er7-redact`](../er7-redact/),
+[`serde-er7`](../serde-er7/), [`er7-fake`](../er7-fake/), and
+[`er7-cli`](../er7-cli/). The three original crates were each maintained separately in its own git
 history before being merged in here, each still following its own
 spec-driven development discipline in its own `spec/` directory.
 
@@ -37,6 +38,8 @@ specific crate does.
 | [§15 Software bills of materials](software-bills-of-materials/index.md) | CycloneDX format and generator pins, separate release and fuzz inventories, explicit target scope, semantic validation against Cargo metadata, CI retention, and the boundary between an inventory and provenance |
 | [§16 Cryptography inventory](post-quantum-cryptography/inventory/index.md) | Where this workspace relies on cryptography, which connections negotiated a post-quantum hybrid when measured, and the check on lockfiles, following the [post-quantum cryptography guidance](post-quantum-cryptography/index.md) |
 | [§17 Test and local CI optimizations](tests/optimizations/index.md) | Tiered local CI (`bin/ci-local`), changed-file scoping (`bin/ci-changes`), `nextest` `smoke` profile, wrapper sanitization, 4-mirror `pre-push` stamp deduplication, measured timings, and what stays deferred to hosted CI |
+| [§18 Homebrew](homebrew/index.md) | The `er7` formula: tap, generator, publishing steps, and why plain `brew install er7` is not yet possible |
+| [§19 apt](apt/index.md) | The `er7` Debian package: static binaries, signed repository, publishing steps, and why a fresh system needs the repository added first |
 
 ## What belongs here vs. in a crate's own spec
 

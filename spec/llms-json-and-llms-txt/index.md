@@ -8,7 +8,7 @@ content, in two places, for two different readers:
 - **The workspace root** (`llms.txt`, `llms.json`) — for a reader
   working *in* a clone of this repository: an agent with the checkout on
   disk, a contributor browsing `github.com/er7-rust/er7-rust`. Every
-  link is **repo-relative** (`AGENTS.md`, `spec/index.md`, `er7/AGENTS.md`
+  link is **repo-relative** (`AGENTS.md`, `spec/index.md`, `er7-core/AGENTS.md`
   and the like), which only resolves inside a checkout of this
   repository, not as a URL fetched from anywhere else.
 - **The published site** (`er7-rust.github.io/llms.txt`,

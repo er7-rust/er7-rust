@@ -4,7 +4,7 @@
 
 Operational checklists at the workspace level — things that are true of
 the repository as a whole, not of one crate. Each crate has its own
-`help/` for crate-specific checklists (`er7/help/`, `er7-redact/help/`,
+`help/` for crate-specific checklists (`er7-core/help/`, `er7-redact/help/`,
 `serde-er7/help/`).
 
 | Page | What it covers |

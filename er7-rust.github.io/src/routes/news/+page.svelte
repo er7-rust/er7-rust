@@ -37,15 +37,27 @@ Henderson. https://er7-rust.github.io`;
     <table class="table">
       <tbody>
         <tr><th>First published</th><td>2026-08-15; the workspace was assembled 2026-08-19</td></tr>
-        <tr><th>Crates</th><td>Three, versioned and published independently</td></tr>
+        <tr><th>Crates</th><td>Six, versioned and published independently</td></tr>
         <tr><th>Maturity</th><td><code>0.x</code>. New, and the API may still break in a minor bump.</td></tr>
         <tr><th>Maintainers</th><td>One. The bus factor is stated plainly in <code>MAINTAINERS.md</code>.</td></tr>
         <tr><th>Scope</th><td>The ER7 pipe-hat <em>encoding</em>. Not validation, not a typed segment model, not a transport, not the HL7® FHIR® standard.</td></tr>
-        <tr><th>Runtime dependencies</th><td><code>er7</code> zero, <code>er7-redact</code> one, <code>serde-er7</code> two</td></tr>
+        <tr><th>Runtime dependencies</th><td><code>er7-core</code> none; <code>er7</code> only <code>er7-core</code> unless a feature is on</td></tr>
         <tr><th>Rust</th><td>Current stable minus two releases; today 1.98</td></tr>
         <tr><th>License</th><td>MIT, Apache-2.0, BSD-3-Clause, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or CC-BY-SA-4.0</td></tr>
       </tbody>
     </table>
+  </div>
+</section>
+
+<section class="section">
+  <h2 class="section-heading-eyebrow">2026-12-22 · er7 0.6.0 · er7-redact 0.8.0 · serde-er7 0.7.0</h2>
+  <div class="prose">
+    <p>
+      <code>er7</code> is now a thin wrapper over the new <code>er7-core</code>, with
+      <code>redact</code>, <code>serde</code>, <code>fake</code>, and <code>cli</code> feature flags.
+      The <code>er7</code> command moved to <code>er7-cli</code>, and gains <code>er7 fake</code> for
+      synthetic messages. It also installs with <code>brew install er7-rust/tap/er7</code>.
+    </p>
   </div>
 </section>
 

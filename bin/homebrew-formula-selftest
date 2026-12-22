@@ -1,0 +1,27 @@
+#!/bin/sh
+# Tests bin/homebrew-formula. See spec/homebrew/index.md.
+set -eu
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+fail() { echo "homebrew-formula-selftest: $1" >&2; exit 1; }
+
+printf 'not really a tarball' > "$tmp/source.tar.gz"
+bin/homebrew-formula "$tmp/source.tar.gz" > "$tmp/er7.rb"
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' er7-cli/Cargo.toml)
+sha=$(shasum -a 256 "$tmp/source.tar.gz" | cut -d ' ' -f 1)
+
+grep -q '^class Er7 < Formula$' "$tmp/er7.rb" || fail "wrong class"
+grep -qF "/refs/tags/er7-cli-v$version.tar.gz\"" "$tmp/er7.rb" || fail "wrong url"
+grep -qF "sha256 \"$sha\"" "$tmp/er7.rb" || fail "wrong sha256"
+grep -qF 'std_cargo_args(path: "er7-cli")' "$tmp/er7.rb" || fail "wrong crate path"
+if command -v ruby > /dev/null; then
+    ruby -c "$tmp/er7.rb" > /dev/null || fail "not valid Ruby"
+fi
+if bin/homebrew-formula > /dev/null 2>&1; then fail "accepted no argument"; fi
+if bin/homebrew-formula "$tmp/missing" > /dev/null 2>&1; then fail "accepted a missing file"; fi
+: > "$tmp/empty"
+if bin/homebrew-formula "$tmp/empty" > /dev/null 2>&1; then fail "accepted an empty file"; fi
+
+echo "homebrew-formula-selftest: ok"

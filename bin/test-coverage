@@ -1,5 +1,5 @@
 #!/bin/sh
-# Require every executable line in the three published crates' source trees
+# Require every executable line in each non-benchmark crate's source tree
 # to run in at least one test target. cargo-llvm-cov's summary adds duplicate
 # monomorphizations from every integration/example binary; LCOV instead gives
 # one merged DA record per source line, which is the stable quantity this gate
@@ -29,6 +29,7 @@ else
         --exclude er7-bench \
         --exclude er7-redact-bench \
         --all-targets \
+        --all-features \
         --lcov \
         --output-path "$report"
 fi
@@ -37,7 +38,9 @@ awk '
 function crate_of(path) {
     if (path ~ /\/er7-redact\/src\//) return "er7-redact"
     if (path ~ /\/serde-er7\/src\//) return "serde-er7"
-    if (path ~ /\/er7\/src\//) return "er7"
+    if (path ~ /\/er7-core\/src\//) return "er7-core"
+    if (path ~ /\/er7-cli\/src\//) return "er7-cli"
+    if (path ~ /\/er7-fake\/src\//) return "er7-fake"
     return ""
 }
 
@@ -59,7 +62,7 @@ function crate_of(path) {
 }
 
 END {
-    n = split("er7 er7-redact serde-er7", crates, " ")
+    n = split("er7-core er7-redact serde-er7 er7-cli er7-fake", crates, " ")
     bad = 0
     for (i = 1; i <= n; i++) {
         c = crates[i]

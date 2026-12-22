@@ -192,7 +192,7 @@ cd hello-er7
 cargo add er7`}</code></pre>
   <div class="prose">
     <p>
-      <code>er7</code> has no dependencies of its own, so this builds in seconds. It needs Rust
+      <code>er7</code> has no third-party dependencies, so this builds in seconds. It needs Rust
       1.98 or later.
     </p>
   </div>
@@ -246,7 +246,7 @@ cargo add er7`}</code></pre>
   </div>
 
   <h3>4. The same from the command line (1 minute)</h3>
-  <pre><code>{`cargo install er7
+  <pre><code>{`cargo install er7-cli
 er7 message.er7
 er7 -q PID-5.1 -q PID-13 message.er7`}</code></pre>
   <div class="prose">
@@ -274,7 +274,7 @@ er7-redact --report message.er7`}</code></pre>
 <section class="section" id="which-crate">
   <h2 class="section-heading">Which crate do I need?</h2>
   <div class="prose">
-    <p>Three crates, one layer each. Start at the top and stop at the first &ldquo;yes&rdquo;.</p>
+    <p>One layer per crate. Start at the top and stop at the first &ldquo;yes&rdquo;.</p>
   </div>
   <pre><code>{decisionTree}</code></pre>
   <div class="table-wrap">
@@ -291,8 +291,8 @@ er7-redact --report message.er7`}</code></pre>
         <tr>
           <td><a href="/api/"><code>er7</code></a></td>
           <td><code>cargo add er7</code></td>
-          <td>nothing</td>
-          <td><code>parse</code>, <code>Message</code>, paths and <code>query</code>, escapes, <code>to_er7</code>, batch reading, and the <code>er7</code> CLI</td>
+          <td><code>er7-core</code></td>
+          <td><code>parse</code>, <code>Message</code>, paths and <code>query</code>, escapes, <code>to_er7</code>, batch reading; features add the rest</td>
         </tr>
         <tr>
           <td><a href="/er7-redact/"><code>er7-redact</code></a></td>

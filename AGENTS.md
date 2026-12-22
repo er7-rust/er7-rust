@@ -1,14 +1,17 @@
 # AGENTS.md
 
-This is the **workspace root** of the `er7-rust` Cargo monorepo: three
+This is the **workspace root** of the `er7-rust` Cargo monorepo: five
 crates, each still maintained and released independently, sharing one
 workspace `Cargo.toml` and one `Cargo.lock`.
 
 | Crate | What it does | Its own agent entry point |
 | ----- | ------------- | -------------------------- |
-| [`er7`](er7/) | Parse, query, edit, and write HL7® v2 messages in ER7, with zero dependencies | [`er7/AGENTS.md`](er7/AGENTS.md) |
+| [`er7`](er7/) | Thin wrapper: re-exports `er7-core`, and the rest behind features | [`er7/AGENTS.md`](er7/AGENTS.md) |
+| [`er7-core`](er7-core/) | The logic: parse, query, edit, and write HL7® v2 messages in ER7, with zero dependencies | [`er7-core/AGENTS.md`](er7-core/AGENTS.md) |
 | [`er7-redact`](er7-redact/) | Redact patient detail from an ER7 message without changing its shape | [`er7-redact/AGENTS.md`](er7-redact/AGENTS.md) |
 | [`serde-er7`](serde-er7/) | Serialize and deserialize ER7 message trees with Serde | [`serde-er7/AGENTS.md`](serde-er7/AGENTS.md) |
+| [`er7-cli`](er7-cli/) | The `er7` command, including `er7 fake` | [`er7-cli/AGENTS.md`](er7-cli/AGENTS.md) |
+| [`er7-fake`](er7-fake/) | Synthetic messages for tests and demonstrations | [`er7-fake/AGENTS.md`](er7-fake/AGENTS.md) |
 
 `er7-redact` and `serde-er7` depend on `er7` via a path dependency
 (`{ path = "../er7", version = "0.5" }`, or the later patch a sibling
@@ -112,12 +115,12 @@ cd er7 && cargo +nightly fuzz list                # eight targets; see er7/spec 
 cd er7 && cargo +nightly fuzz run parse_roundtrip -- -max_total_time=60
 ```
 
-`er7/fuzz` is its own workspace (nightly plus `libfuzzer-sys`), and each
+`er7-core/fuzz` is its own workspace (nightly plus `libfuzzer-sys`), and each
 target asserts a property the spec states rather than merely checking for
 panics — rendering is a fixed point, tokenizing is lossless, encoding then
 decoding is the identity, `query` agrees with the head of `query_all`,
 `parse_with` is total on arbitrary bytes the same way `parse` is. A crash
-writes its input to `er7/fuzz/artifacts/<target>/`; reproduce it with
+writes its input to `er7-core/fuzz/artifacts/<target>/`; reproduce it with
 `cargo +nightly fuzz run <target> <that file>`. Corpus and artifacts are
 gitignored.
 

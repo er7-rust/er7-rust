@@ -34,7 +34,7 @@ OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F
 Structure is what reproduces a parsing bug: the delimiters, the field
 positions, the repetition separators, the component depth. Names,
 identifiers, dates of birth, and addresses are not. Start from one of the
-repository's synthetic fixtures (such as `er7/samples/adt_a08.er7`) and
+repository's synthetic fixtures (such as `er7-core/samples/adt_a08.er7`) and
 change only the delimiter, field position, or invented value that shows the
 problem. Never attach a redacted real message to an issue or pull request.
 
@@ -94,7 +94,7 @@ None of these need permission, and none need Rust.
 1. **The crate and its version** — `cargo tree -p er7` if you are not sure
    what resolved.
 2. **A minimal synthetic message that reproduces it.** Start from a named
-   fixture (for example `er7/samples/adt_a08.er7`) and change only the
+   fixture (for example `er7-core/samples/adt_a08.er7`) and change only the
    delimiter, field position, or invented value that shows the problem. One
    segment is often enough. Never attach a transformed real record: redaction
    leaves identifiers in free text and sender-specific fields

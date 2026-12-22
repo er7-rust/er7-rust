@@ -209,7 +209,7 @@ for path in walk("Cargo.toml"):
             "publishable crate description lacks the verbatim disclaimer",
         )
 
-for path in ("er7/src/main.rs", "er7-redact/src/main.rs"):
+for path in ("er7-cli/src/lib.rs", "er7-redact/src/main.rs"):
     if not os.path.exists(path):
         continue
     match = re.search(

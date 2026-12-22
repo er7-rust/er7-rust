@@ -1,0 +1,53 @@
+#!/bin/sh
+# Builds a signed apt repository from er7 packages. See spec/apt/index.md.
+#
+# Usage: APT_SIGNING_KEY=<gpg key id> bin/build-apt-repository OUTDIR DEB...
+set -eu
+umask 022
+
+[ "$#" -ge 2 ] || { echo "usage: bin/build-apt-repository OUTDIR DEB..." >&2; exit 2; }
+[ -n "${APT_SIGNING_KEY:-}" ] || { echo "build-apt-repository: set APT_SIGNING_KEY" >&2; exit 2; }
+out=$1
+shift
+[ ! -e "$out" ] || { echo "build-apt-repository: already exists: $out" >&2; exit 2; }
+
+pool=pool/main/e/er7
+dist="$out/dists/stable"
+mkdir -p "$out/$pool"
+for deb in "$@"; do
+    cp "$deb" "$out/$pool/"
+done
+
+for arch in amd64 arm64; do
+    index="$dist/main/binary-$arch"
+    mkdir -p "$index"
+    for deb in "$out/$pool"/*_"$arch".deb; do
+        [ -f "$deb" ] || continue
+        dpkg-deb -f "$deb"
+        echo "Filename: $pool/${deb##*/}"
+        echo "Size: $(wc -c < "$deb" | tr -d ' ')"
+        echo "SHA256: $(shasum -a 256 "$deb" | cut -d ' ' -f 1)"
+        echo
+    done > "$index/Packages"
+    gzip -9 -n -c "$index/Packages" > "$index/Packages.gz"
+done
+
+{
+    echo "Origin: er7-rust"
+    echo "Label: er7-rust"
+    echo "Suite: stable"
+    echo "Codename: stable"
+    echo "Architectures: amd64 arm64"
+    echo "Components: main"
+    echo "Date: $(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S UTC')"
+    echo "SHA256:"
+    for file in main/binary-amd64/Packages main/binary-amd64/Packages.gz \
+        main/binary-arm64/Packages main/binary-arm64/Packages.gz; do
+        echo " $(shasum -a 256 "$dist/$file" | cut -d ' ' -f 1) $(wc -c < "$dist/$file" | tr -d ' ') $file"
+    done
+} > "$dist/Release"
+
+gpg --batch --yes --local-user "$APT_SIGNING_KEY" --clearsign --output "$dist/InRelease" "$dist/Release"
+gpg --batch --yes --local-user "$APT_SIGNING_KEY" --armor --detach-sign --output "$dist/Release.gpg" "$dist/Release"
+gpg --batch --yes --armor --export "$APT_SIGNING_KEY" > "$out/er7.asc"
+echo "$out"

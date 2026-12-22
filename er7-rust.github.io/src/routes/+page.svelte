@@ -256,7 +256,7 @@ cat batch.er7 | er7 --message 2`}</code></pre>
     </figure>
     <figure>
       <figcaption>Command-line tool</figcaption>
-      <pre><code>cargo install er7</code></pre>
+      <pre><code>cargo install er7-cli</code></pre>
     </figure>
   </div>
   <div class="button-row">

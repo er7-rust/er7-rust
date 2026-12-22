@@ -2,7 +2,7 @@
   "name": "er7",
   "summary": "Parse, query, edit, write, and redact HL7® v2 messages in the ER7 pipe-hat encoding — three independently-versioned Rust crates, from zero runtime dependencies at the bottom of the stack.",
   "context": [
-    "er7-rust is a Cargo workspace of three crates for HL7 v2 integration work in Rust. `er7` is the ER7 encoding itself: parse, query, edit, write, and split batch input, with a byte-for-byte round trip and zero dependencies. `er7-redact` removes patient detail from a message without changing its shape, by a policy of HL7 paths and actions. `serde-er7` gives every `er7` type a Serialize/Deserialize implementation. None of the three include a data-type dictionary, message-structure grammars, or validation — that is a deliberate layer above, built by the sibling `hl7-rust` project.",
+    "er7-rust is a Cargo workspace of crates for HL7 v2 integration work in Rust. `er7-core` is the ER7 encoding itself: parse, query, edit, write, and split batch input, with a byte-for-byte round trip and zero dependencies. `er7-redact` removes patient detail from a message without changing its shape, by a policy of HL7 paths and actions. `serde-er7` gives every `er7` type a Serialize/Deserialize implementation. `er7` is a thin wrapper over `er7-core` with the rest behind feature flags, `er7-cli` is the command, and `er7-fake` writes synthetic messages. None of them include a data-type dictionary, message-structure grammars, or validation — that is a deliberate layer above, built by the sibling `hl7-rust` project.",
     "Absent, empty, and explicit null are three different facts a field can carry, and collapsing them is the most common way integration code corrupts a clinical record — read the ER7 format page before writing code against any of these crates."
   ],
   "trademark_notice": "HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.",
@@ -42,7 +42,7 @@
     {
       "title": "Source",
       "links": [
-        { "title": "GitHub repository", "url": "https://github.com/er7-rust/er7-rust", "description": "Source for all three crates: specifications (one file per section, the single source of truth for behaviour), examples, and tests." },
+        { "title": "GitHub repository", "url": "https://github.com/er7-rust/er7-rust", "description": "Source for all the crates: specifications (one file per section, the single source of truth for behaviour), examples, and tests." },
         { "title": "er7 on crates.io", "url": "https://crates.io/crates/er7", "description": "The published crate; API reference at https://docs.rs/er7/." },
         { "title": "er7-redact on crates.io", "url": "https://crates.io/crates/er7-redact", "description": "The published crate; API reference at https://docs.rs/er7-redact/." },
         { "title": "serde-er7 on crates.io", "url": "https://crates.io/crates/serde-er7", "description": "The published crate; API reference at https://docs.rs/serde-er7/." }

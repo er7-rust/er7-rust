@@ -1,6 +1,6 @@
 # er7-rust
 
-> A Cargo workspace of three independently-versioned Rust crates for HL7® v2 integration in the ER7 pipe-hat encoding — er7 (the encoding itself, zero dependencies), er7-redact (removes patient detail without changing shape), and serde-er7 (Serde support for the value tree).
+> A Cargo workspace of independently-versioned Rust crates for HL7® v2 integration in the ER7 pipe-hat encoding — er7-core (the encoding itself, zero dependencies), er7-redact (removes patient detail without changing shape), and serde-er7 (Serde support for the value tree).
 
 This file curates the workspace's own files, with repo-relative links —
 `AGENTS.md`, `spec/index.md`, and the like — that resolve only inside a
@@ -8,7 +8,7 @@ clone or checkout of this repository, not as URLs. For the same content
 addressed by absolute URL, so it resolves from anywhere, see the
 published site's own map at <https://er7-rust.github.io/llms.txt>.
 
-None of the three crates include a data-type dictionary, message-structure
+None of the crates include a data-type dictionary, message-structure
 grammars, or validation — that is a deliberate layer above, built by the
 sibling `hl7-rust` project. Absent, empty, and explicit null are three
 different facts a field can carry, and collapsing them is the most common
@@ -31,8 +31,10 @@ endorsement by HL7.
 ## Crates
 
 - [er7/index.md](er7/index.md): Parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding, with zero dependencies.
-- [er7/AGENTS.md](er7/AGENTS.md): Agent entry point for er7 — the rules that bind every change, and the documentation map.
-- [er7/spec/index.md](er7/spec/index.md): er7's own specification: the rule index (R1-R27), roadmap, and open tasks.
+- [er7-core/AGENTS.md](er7-core/AGENTS.md): Agent entry point for er7 — the rules that bind every change, and the documentation map.
+- [er7-core/spec/index.md](er7-core/spec/index.md): er7's own specification: the rule index (R1-R27), roadmap, and open tasks.
+- [er7-cli/index.md](er7-cli/index.md): The er7 command, including er7 fake.
+- [er7-fake/index.md](er7-fake/index.md): Synthetic HL7 v2 messages for tests and demonstrations.
 - [er7-redact/index.md](er7-redact/index.md): Redact patient detail from an ER7 message without changing its shape.
 - [er7-redact/AGENTS.md](er7-redact/AGENTS.md): Agent entry point for er7-redact.
 - [er7-redact/spec/index.md](er7-redact/spec/index.md): er7-redact's own specification: policies, actions, pseudonyms, the rule index (D1-D26).

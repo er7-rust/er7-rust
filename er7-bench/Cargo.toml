@@ -14,7 +14,7 @@ publish = false
 # here instead, one directory over, where it cannot reach the audit surface
 # of the crate being measured.
 [dev-dependencies]
-er7 = { path = "../er7", version = "0" }
+er7 = { package = "er7-core", path = "../er7-core", version = "0.1" }
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 
 [lib]

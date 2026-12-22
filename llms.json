@@ -1,9 +1,9 @@
 {
   "name": "er7-rust",
-  "summary": "A Cargo workspace of three independently-versioned Rust crates for HL7® v2 integration in the ER7 pipe-hat encoding — er7 (the encoding itself, zero dependencies), er7-redact (removes patient detail without changing shape), and serde-er7 (Serde support for the value tree).",
+  "summary": "A Cargo workspace of independently-versioned Rust crates for HL7® v2 integration in the ER7 pipe-hat encoding — er7-core (the encoding itself, zero dependencies), er7-redact (removes patient detail without changing shape), and serde-er7 (Serde support for the value tree).",
   "context": [
     "This file curates the workspace's own files, with repo-relative links — `AGENTS.md`, `spec/index.md`, and the like — that resolve only inside a clone or checkout of this repository, not as URLs. For the same content addressed by absolute URL, so it resolves from anywhere, see the published site's own map at https://er7-rust.github.io/llms.json.",
-    "None of the three crates include a data-type dictionary, message-structure grammars, or validation — that is a deliberate layer above, built by the sibling `hl7-rust` project. Absent, empty, and explicit null are three different facts a field can carry, and collapsing them is the most common way integration code corrupts a clinical record — read `er7/index.md` before writing code against any of these crates."
+    "None of the crates include a data-type dictionary, message-structure grammars, or validation — that is a deliberate layer above, built by the sibling `hl7-rust` project. Absent, empty, and explicit null are three different facts a field can carry, and collapsing them is the most common way integration code corrupts a clinical record — read `er7/index.md` before writing code against any of these crates."
   ],
   "trademark_notice": "HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.",
   "sections": [
@@ -22,8 +22,10 @@
       "title": "Crates",
       "links": [
         { "title": "er7/index.md", "url": "er7/index.md", "description": "Parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding, with zero dependencies." },
-        { "title": "er7/AGENTS.md", "url": "er7/AGENTS.md", "description": "Agent entry point for er7 — the rules that bind every change, and the documentation map." },
-        { "title": "er7/spec/index.md", "url": "er7/spec/index.md", "description": "er7's own specification: the rule index (R1-R27), roadmap, and open tasks." },
+        { "title": "er7-core/AGENTS.md", "url": "er7-core/AGENTS.md", "description": "Agent entry point for er7 — the rules that bind every change, and the documentation map." },
+        { "title": "er7-core/spec/index.md", "url": "er7-core/spec/index.md", "description": "er7's own specification: the rule index (R1-R27), roadmap, and open tasks." },
+        { "title": "er7-cli/index.md", "url": "er7-cli/index.md", "description": "The er7 command, including er7 fake." },
+        { "title": "er7-fake/index.md", "url": "er7-fake/index.md", "description": "Synthetic HL7 v2 messages for tests and demonstrations." },
         { "title": "er7-redact/index.md", "url": "er7-redact/index.md", "description": "Redact patient detail from an ER7 message without changing its shape." },
         { "title": "er7-redact/AGENTS.md", "url": "er7-redact/AGENTS.md", "description": "Agent entry point for er7-redact." },
         { "title": "er7-redact/spec/index.md", "url": "er7-redact/spec/index.md", "description": "er7-redact's own specification: policies, actions, pseudonyms, the rule index (D1-D26)." },

@@ -1,41 +1,40 @@
 [package]
 name = "er7"
-version = "0.5.4"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.98"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
-description = "Parse, query, edit, and write HL7® v2 messages in the ER7 pipe-hat encoding, with zero dependencies. HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7. This project is an independent work."
+description = "Parse, query, edit, and write HL7® v2 messages in the ER7 pipe-hat encoding, with redaction, serde, fake data, and the command line as optional features. HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7. This project is an independent work."
 license = "MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0"
 repository = "https://github.com/er7-rust/er7-rust"
 homepage = "https://er7-rust.github.io/"
 readme = "README.md"
 keywords = ["hl7", "er7", "healthcare", "parser", "pipe-delimited"]
-categories = ["parser-implementations", "encoding", "command-line-utilities"]
-# Leading slashes anchor to the package root; without them these patterns
-# would also match the per-directory README.md and index.md files.
-include = [
-    "src/**/*",
-    "spec/**/*",
-    "docs/**/*",
-    "examples/**/*",
-    "samples/**/*",
-    "/LICENSE.md",
-    "/README.md",
-    "/index.md",
-]
+categories = ["parser-implementations", "encoding"]
+include = ["src/**/*", "spec/**/*", "/LICENSE.md", "/README.md", "/index.md"]
 
-# This table is empty on purpose, and stays empty: see
-# spec/15-dependencies-and-build/index.md §15.1, rule R25. Healthcare integration
-# code gets audited, this crate is meant to sit at the bottom of a stack of
-# HL7 crates, and nothing in ER7 needs a dependency.
+# A facade: every line of logic is in the crates below. With no features, the
+# only dependency is er7-core, which has none. See spec/index.md.
 [dependencies]
+er7-core = { path = "../er7-core", version = "0.1" }
+er7-cli = { path = "../er7-cli", version = "0.1", optional = true }
+er7-fake = { path = "../er7-fake", version = "0.1", optional = true }
+er7-redact = { path = "../er7-redact", version = "0.8", optional = true }
+serde-er7 = { path = "../serde-er7", version = "0.7", optional = true }
 
-# Pedantic lints are on, and the four checks run clippy with `-D warnings`,
-# so a pedantic finding fails the build like any other. See
-# spec/15-dependencies-and-build/index.md §15.7.
+[features]
+default = []
+cli = ["dep:er7-cli"]
+fake = ["dep:er7-fake"]
+redact = ["dep:er7-redact"]
+serde = ["dep:serde-er7"]
+full = ["cli", "fake", "redact", "serde"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[dev-dependencies]
+serde = "1"
+
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }
-
-[[bin]]
-name = "er7"
-path = "src/main.rs"

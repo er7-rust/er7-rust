@@ -143,11 +143,13 @@ sanitize_cache_env() {
 sanitize_cache_env
 
 if [ "$changed_mode" -eq 1 ]; then
+	# Assigned first: `eval "$(...)"` would discard a failing exit status.
 	if [ -n "$base_ref" ]; then
-		eval "$("$root/bin/ci-changes" --base "$base_ref" --format=env)"
+		scope=$("$root/bin/ci-changes" --base "$base_ref" --format=env)
 	else
-		eval "$("$root/bin/ci-changes" --format=env)"
+		scope=$("$root/bin/ci-changes" --format=env)
 	fi
+	eval "$scope"
 	if [ "$changed" != "true" ]; then
 		if [ "$list_only" -eq 1 ]; then
 			echo "mode=$mode changed=true (no changed files; 0 steps)"
@@ -208,10 +210,10 @@ published_crates=""
 if [ "$rust" = "true" ]; then
 	if [ "$crates" = "all" ]; then
 		crate_args="--workspace"
-		published_crates="er7 serde-er7 er7-redact"
+		published_crates="er7 er7-core serde-er7 er7-redact er7-fake"
 	else
 		crate_args="$crates"
-		for pkg in er7 serde-er7 er7-redact; do
+		for pkg in er7 er7-core serde-er7 er7-redact er7-fake; do
 			case " $crates " in
 			*" -p $pkg "*) published_crates="${published_crates}${published_crates:+ }$pkg" ;;
 			esac
@@ -247,7 +249,7 @@ if [ "$rust" = "true" ]; then
 
 	if [ "$use_nextest" -eq 1 ]; then
 		# shellcheck disable=SC2086
-		run_step "cargo nextest (smoke --lib)" cargo nextest run --locked --profile smoke --lib $crate_args
+		run_step "cargo nextest (smoke --lib)" cargo nextest run --locked --no-tests=pass --profile smoke --lib $crate_args
 	else
 		# shellcheck disable=SC2086
 		run_step "cargo test (smoke --lib)" cargo test --locked --lib $crate_args
@@ -259,13 +261,17 @@ if [ "$mode" = "fast" ] || [ "$mode" = "full" ]; then
 	if [ "$rust" = "true" ]; then
 		if [ "$use_nextest" -eq 1 ]; then
 			# shellcheck disable=SC2086
-			run_step "cargo nextest (ci all targets)" cargo nextest run --locked --profile ci $crate_args
+			run_step "cargo nextest (ci all targets)" cargo nextest run --locked --no-tests=pass --profile ci $crate_args
 		else
 			# shellcheck disable=SC2086
 			run_step "cargo test (all targets)" cargo test --locked $crate_args --lib --bins --tests
 		fi
 		# shellcheck disable=SC2086
 		run_step "cargo doctests" cargo test --locked --doc $crate_args
+		# The facade's features are off by default, so no step above tests them.
+		case " $published_crates " in
+		*" er7 "*) run_step "cargo test (er7, all features)" cargo test --locked -p er7 --all-features ;;
+		esac
 		for pkg in $published_crates; do
 			run_step "cargo rustdoc ($pkg)" cargo rustdoc --locked -p "$pkg" --lib -- -D warnings -D missing-docs
 		done
@@ -282,7 +288,7 @@ if [ "$mode" = "full" ]; then
 		# shellcheck disable=SC2086
 		run_step "cargo clippy (all-features)" cargo clippy --locked $crate_args --all-targets --all-features -- -D warnings
 		run_step "packaged consumer selftest" python3 "$root/bin/check-packaged-consumer-selftest"
-		run_step "cargo package" cargo package --locked -p er7 -p er7-redact -p serde-er7
+		run_step "cargo package" cargo package --locked -p er7 -p er7-core -p er7-redact -p serde-er7 -p er7-fake -p er7-cli
 		run_step "packaged consumer" "$root/bin/check-packaged-consumer"
 		run_step "site examples" "$root/bin/check-site-examples"
 		if command -v cargo-llvm-cov >/dev/null 2>&1; then

@@ -99,7 +99,7 @@
       </li>
       <li>
         <strong>Fuzzed on the untrusted-input surface</strong> &mdash; eight targets under
-        <code>er7/fuzz/</code>, smoke-run in CI.
+        <code>er7-core/fuzz/</code>, smoke-run in CI.
       </li>
     </ul>
     <p>

@@ -32,6 +32,29 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Command line and fake data, 2026-12-21
+
+- [x] **`er7-cli` and `er7-fake` crates; `er7 fake` works.** The binary moved
+      from `er7` to `er7-cli` (`clap`); the earlier CLI tests moved with it.
+      Specs: `er7-cli/spec/` (C1–C5) and `er7-fake/spec/` (F1–F4).
+- [x] **Review of the local CI scripts (commit `0012059`).** Fixed, with
+      `bin/test-ci-local` cases: the self-test wrote into the real
+      repository when the hook ran from a linked worktree; `--changed` with
+      a bad base, a rename out of a crate, and the hook's `changed` mode
+      skipped checks; a benchmark-only change failed on "no tests to run".
+      CI now runs the self-test.
+- [ ] **Maintainer: publish `brew install er7-rust/tap/er7`.** The formula
+      generator and its self-test are in place (`spec/homebrew/`). Needs a
+      commit, the signed tag `er7-cli-v0.1.0`, and a new public repository
+      `er7-rust/homebrew-tap`.
+- [ ] **Maintainer: publish the apt repository (`spec/apt/`).** Needs a signing
+      key you keep, and the built repository on the Pages site. Before that,
+      add third-party licence notices (`clap`, `fastrand`, musl, Rust `std`)
+      to the package's `copyright` file; it carries only this project's.
+- [ ] **Release 2026-12-22.** `er7` became a facade over `er7-core`; versions
+      `er7` 0.6.0, `er7-core`/`er7-fake`/`er7-cli` 0.1.0, `er7-redact` 0.8.0,
+      `serde-er7` 0.7.0. Still to do after publishing: Trusted Publishing for
+      the three new crates, SBOMs for them, and release tags.
 ### Maintenance, dependency, and release pass, 2026-12-20
 
 - [x] **Fold `serde-er7` integration tests into one binary.** Moved

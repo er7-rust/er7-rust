@@ -15,7 +15,7 @@ publish = false
 # workspace member means that stays true, the way er7 itself stays
 # dependency-free because er7-bench exists.
 [dev-dependencies]
-er7 = { path = "../er7", version = "0" }
+er7 = { package = "er7-core", path = "../er7-core", version = "0.1" }
 er7-redact = { path = "../er7-redact", version = "0" }
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 

@@ -16,9 +16,9 @@ directories and specifications go deeper.
 
 Then:
 
-- the [`er7` tutorial](../er7/docs/usage/index.md), for everything the
+- the [`er7` tutorial](../er7-core/docs/usage/index.md), for everything the
   first page only touches;
-- the [`er7` FAQ](../er7/docs/faq/index.md), which covers repeating fields,
+- the [`er7` FAQ](../er7-core/docs/faq/index.md), which covers repeating fields,
   custom delimiters, and the explicit null;
 - the site's [format page](https://er7-rust.github.io/format/), for ER7
   itself: delimiters, escapes, batches, and the wire.
