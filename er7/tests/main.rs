@@ -26,7 +26,8 @@ fn default_features_add_only_core() {
         .collect();
     assert_eq!(required.len(), 1);
     assert!(required[0].starts_with("er7-core = "));
-    assert!(manifest.contains("\ndefault = []\n"));
+    // By line: a Windows checkout ends lines with CRLF.
+    assert!(manifest.lines().any(|line| line == "default = []"));
 }
 
 #[cfg(feature = "fake")]
