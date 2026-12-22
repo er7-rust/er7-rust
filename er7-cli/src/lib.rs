@@ -102,6 +102,8 @@ fn fail<T>(message: impl Into<String>) -> Result<T, Exit> {
 #[derive(Parser)]
 #[command(
     name = "er7",
+    // Not the file name, which is `er7.exe` on Windows.
+    bin_name = "er7",
     version,
     override_help = USAGE,
     args_conflicts_with_subcommands = true,
