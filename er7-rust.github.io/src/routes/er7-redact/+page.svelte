@@ -332,8 +332,11 @@ known-values on             # sweep every repeat of a value already redacted`}</
       through, or masked whole.
     </p>
     <p>
-      A malformed line is refused at load time, with the line number. That strictness is deliberate:
-      a typo in a policy means a value that silently was not redacted.
+      A malformed line is refused at load time, with the line number, and so is a line naming a
+      segment that is not three characters such as <code>PID</code>. That strictness is deliberate:
+      a typo in a policy means a value that silently was not redacted. A wrong name of the right
+      shape, such as <code>PDI-5</code>, still loads, so check a new policy with
+      <code>--report</code>.
     </p>
   </div>
 

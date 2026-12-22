@@ -252,11 +252,15 @@ er7-redact: error: policy line 4: "PID-5 obfuscate": unknown action "obfuscate"
 
 **A payload that is not ER7 fails the run only when the policy refuses
 one** ([§2.8](../02-redaction-model/index.md)), which the two curated
-policies do, and so does every run that names none. When `er7::parse`
-returns `Error::MissingHeader` with a non-standard leading token, the CLI
-replaces that token with `<unrecognised-header>` on standard error so a
-refused non-ER7 payload cannot leak patient text into diagnostics. A policy
-that passes such a payload through, or masks it whole, exits 0 and writes
+policies do, and so does every run that names none. `er7::Error::MissingHeader`
+carries the first word of the payload, which can be a patient's name, so the
+CLI never prints that word, whatever its shape (D26):
+
+```
+er7-redact: error: message 1: message does not start with an MSH, FHS, or BHS header that declares the delimiters
+```
+
+A policy that passes such a payload through, or masks it whole, exits 0 and writes
 it — the run did what the policy said. This is the one place a CLI
 diagnostic depends on the policy rather than the input.
 

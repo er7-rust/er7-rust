@@ -7,7 +7,7 @@
 //!
 //! Specified by spec §5 (the built-in policies) and §6 (the file format).
 
-use crate::{Action, Error};
+use crate::{Action, Error, is_standard_segment_id};
 use er7::Path;
 use std::fmt;
 
@@ -81,8 +81,9 @@ impl Rule {
     /// # Errors
     ///
     /// [`Error::BadPolicy`] naming the rule and the problem: a line with
-    /// no action, an action that does not exist, or a path that is not a
-    /// path.
+    /// no action, an action that does not exist, a path that is not a
+    /// path, or a segment name that is not the standard shape (D27, spec
+    /// §6.4). [`Rule::new`] accepts any segment name.
     pub fn parse(line: &str) -> Result<Rule, Error> {
         let at = |e: Error| Error::BadPolicy(format!("rule {:?}: {e}", line.trim()));
         let Some((path, action)) = split_line(line) else {
@@ -91,7 +92,7 @@ impl Rule {
             )));
         };
         let action = Action::parse(action).map_err(at)?;
-        Rule::new(path, action).map_err(at)
+        written_rule(path, action).map_err(at)
     }
 }
 
@@ -110,21 +111,26 @@ impl fmt::Display for Rule {
 /// hold. It is no keyword, so the file does not load (spec §6.5).
 const UNWRITABLE: &str = "<unwritable>";
 
-/// `path` as a policy line spells it, if it reads back as itself.
+/// A rule as a policy line spells it. A segment name that cannot be standard
+/// is a mistake, such as a mistyped directive, and would otherwise be a rule
+/// that never matches (D27, spec §6.4).
+fn written_rule(path: &str, action: Action) -> Result<Rule, Error> {
+    let rule = Rule::new(path, action)?;
+    if is_standard_segment_id(&rule.path.segment) {
+        return Ok(rule);
+    }
+    Err(Error::BadPolicy(format!(
+        "{:?} is not a segment name, which is three characters such as PID; the words \
+         that set a default are {ACCEPT}, {REJECT}, {UNRECOGNISED}, and {KNOWN_VALUES}",
+        rule.path.segment
+    )))
+}
+
+/// `path` as a policy line spells it, if it reads back as itself. No word
+/// that starts a directive is a standard segment name.
 fn writable_path(path: &Path) -> Option<String> {
     let text = path.to_string();
-    // A whole-segment path can spell the first word of a directive.
-    let directive = [
-        ACCEPT,
-        REJECT,
-        UNRECOGNISED,
-        UNRECOGNIZED,
-        KNOWN_VALUES,
-        REMOVED_FALLBACK,
-    ]
-    .iter()
-    .any(|word| text.eq_ignore_ascii_case(word));
-    (!directive && Path::parse(&text).ok().as_ref() == Some(path) && !text.contains(['\n', '\r']))
+    (is_standard_segment_id(&path.segment) && Path::parse(&text).ok().as_ref() == Some(path))
         .then_some(text)
 }
 
@@ -868,7 +874,7 @@ impl Policy {
                 )));
             }
             let action = Action::parse(argument).map_err(at)?;
-            policy.rules.push(Rule::new(word, action).map_err(at)?);
+            policy.rules.push(written_rule(word, action).map_err(at)?);
         }
         Ok(policy)
     }
@@ -1153,6 +1159,50 @@ mod tests {
             let error = Rule::parse(text).unwrap_err();
             assert!(error.to_string().contains("expected a path and an action"));
         }
+    }
+
+    #[test]
+    fn refuses_a_segment_name_that_cannot_be_standard() {
+        // D27, spec §6.4: each of these would load as a rule for a segment
+        // that never occurs, and redact nothing.
+        assert_eq!(
+            Policy::parse("PID-5 clear\nrejct mask")
+                .unwrap_err()
+                .to_string(),
+            "policy line 2: \"rejct mask\": \"rejct\" is not a segment name, which is three \
+             characters such as PID; the words that set a default are accept, reject, \
+             unrecognised, and known-values"
+        );
+        for line in [
+            "rejct mask",
+            "pid-5 clear",
+            "Pid clear",
+            "PIDX-5 clear",
+            "5ID clear",
+        ] {
+            for error in [
+                Policy::parse(line).unwrap_err(),
+                Rule::parse(line).unwrap_err(),
+            ] {
+                assert!(
+                    error.to_string().contains("is not a segment name"),
+                    "{error}"
+                );
+            }
+        }
+        // A directive is not a rule, so `Rule::parse` refuses it.
+        assert!(Rule::parse("reject mask").is_err());
+
+        // Rust callers can still name such a segment, but no file can.
+        let policy = Policy::accept_all()
+            .with("ZLOCAL-1", Action::Clear)
+            .unwrap();
+        assert!(
+            policy
+                .to_string()
+                .starts_with("<unwritable> <unwritable>\n")
+        );
+        assert!(Policy::parse("ZP1-1 clear").is_ok());
     }
 
     #[test]

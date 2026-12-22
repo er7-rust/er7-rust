@@ -115,6 +115,10 @@ messages, not one message: a policy covering `GT1` applied to a message
 with no guarantor segment must simply do nothing, or every policy would
 need a variant per message type.
 
+This is about a segment one message lacks. A policy line naming a segment
+that is not the standard three-character shape is refused when it is read
+(D27, [§6.4](../06-policy-file-format/index.md)).
+
 The [report](../08-report/index.md) is where this becomes visible: a rule
 that matched nothing contributes no rows, so an empty report means nothing
 was found to redact — which is either good news or a wrong policy, and the

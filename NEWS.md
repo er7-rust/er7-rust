@@ -7,6 +7,12 @@ changed in the code, change by change; this file records what is worth
 telling someone who is not reading diffs. The same material, written for
 readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 
+## 2026-12-22 · er7-redact 0.9.0
+
+A mistyped policy line such as `rejct mask` or `pid-5 clear` used to load as a rule that never matched, so nothing was redacted. It is now an error. The `er7-redact` command also no longer prints the first word of input it cannot read.
+
+**Upgrading:** upgrade from any earlier version, and check your policies with `er7-redact --report`. A policy file can no longer name a segment that is not three characters; use `reject`, or build the rule in Rust.
+
 ## 2026-12-22 · er7 0.6.0
 
 er7 is now a thin wrapper over the new er7-core, with redact, serde, fake, and cli feature flags. The er7 command moved to er7-cli, and gains er7 fake for synthetic messages. It also installs with brew install er7-rust/tap/er7.

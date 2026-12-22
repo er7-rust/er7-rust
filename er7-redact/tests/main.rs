@@ -795,7 +795,11 @@ fn cli_reports_errors_on_stderr() {
     // D15: the two situations that can fail, plus the argument errors the
     // command adds (spec §10.4).
     for (args, input, expected) in [
-        (vec![], "PID|1", "not the MSH, FHS, or BHS header"),
+        (
+            vec![],
+            "PID|1",
+            "does not start with an MSH, FHS, or BHS header",
+        ),
         (vec![], "", "no HL7 segments"),
         (vec!["-r", "PID-5 obfuscate"], ADT, "unknown action"),
         (vec!["-r", "PID-0 clear"], ADT, "invalid HL7 path"),
@@ -1034,7 +1038,7 @@ fn every_rule_has_a_coverage_row() {
     let declared = rule_ids(include_str!("../spec/01-purpose-and-scope/index.md"));
     let covered = rule_ids(include_str!("../spec/11-testing-strategy/index.md"));
 
-    assert_eq!(declared.len(), 26, "§1.4 should index D1–D26");
+    assert_eq!(declared.len(), 27, "§1.4 should index D1–D27");
     let missing: Vec<&String> = declared.iter().filter(|d| !covered.contains(d)).collect();
     assert!(missing.is_empty(), "no row in §11.1 for {missing:?}");
     let orphan: Vec<&String> = covered.iter().filter(|d| !declared.contains(d)).collect();
@@ -1222,12 +1226,38 @@ fn a_rule_that_spells_a_directive_never_reloads_as_one() {
         let text = policy.to_string();
         assert!(Policy::parse(&text).is_err(), "{name}: {text:?}");
     }
-    let (ok, shown, stderr) = cli(
-        &["--accept-all", "--rule", "REJECT clear", "--show-policy"],
-        "",
-    );
-    assert!(ok, "{stderr}");
-    assert!(shown.contains("<unwritable>"), "{shown}");
+}
+
+/// D27, spec §6.4: a mistake that would redact nothing fails the run.
+#[test]
+fn cli_refuses_a_mistyped_policy_line() {
+    for rule in ["reject mask", "REJECT clear", "pid-5 replace X"] {
+        let (ok, stdout, stderr) = cli(&["--rule", rule], ADT);
+        assert!(!ok, "{rule}");
+        assert!(stdout.is_empty(), "{stdout}");
+        assert!(stderr.contains("is not a segment name"), "{stderr}");
+    }
+
+    let directory = cli_support::TestDirectory::new();
+    let file = directory.path().join("mistyped.policy");
+    std::fs::write(&file, "rejct mask\n").unwrap();
+    let (ok, stdout, stderr) = cli(&["-p", file.to_str().unwrap()], ADT);
+    assert!(!ok);
+    assert!(stdout.is_empty(), "{stdout}");
+    assert!(stderr.contains("policy line 1"), "{stderr}");
+}
+
+/// D26, spec §10.4: a short name in capitals looks like a segment name.
+#[test]
+fn cli_never_prints_the_first_word_of_unreadable_input() {
+    for input in ["LEE CHAN", "EVERYWOMAN EVE"] {
+        let (ok, stdout, stderr) = cli(&[], input);
+        assert!(!ok);
+        assert!(stdout.is_empty(), "{stdout}");
+        for word in input.split(' ') {
+            assert!(!stderr.contains(word), "{stderr}");
+        }
+    }
 }
 
 /// Spec §4.4: a name already written as the placeholder is not a change.
@@ -1351,7 +1381,12 @@ fn a_rewritten_segment_name_never_collides_with_existing_or_rule_paths() {
     assert!(!report.is_empty());
     assert!(redactor.redact(&mut message).unwrap().is_empty());
 
-    let policy = Policy::parse("REDACTED-1 replace TOKEN\nreject replace REDACTED").unwrap();
+    // A policy line cannot name such a segment (D27), but a Rust caller can.
+    let token = || Action::Replace("TOKEN".into());
+    let policy = Policy::parse("reject replace REDACTED")
+        .unwrap()
+        .with("REDACTED-1", token())
+        .unwrap();
     let redactor = Redactor::new(policy);
     let mut message = parse("MSH|^~\\&\rLOCAL|sample");
     redactor.redact(&mut message).unwrap();
@@ -1361,8 +1396,12 @@ fn a_rewritten_segment_name_never_collides_with_existing_or_rule_paths() {
     assert_eq!(message.to_er7(), once);
     assert!(second.is_empty());
 
-    let policy =
-        Policy::parse("REDACTED-1 replace TOKEN\nREDACTED2-1 replace TOKEN\nreject clear").unwrap();
+    let policy = Policy::parse("reject clear")
+        .unwrap()
+        .with("REDACTED-1", token())
+        .unwrap()
+        .with("REDACTED2-1", token())
+        .unwrap();
     let redactor = Redactor::new(policy);
     let mut message = parse("MSH|^~\\&\rLOCAL|sample");
     redactor.redact(&mut message).unwrap();
@@ -1645,7 +1684,7 @@ NTE[1]-3[1].1.1
     assert_eq!(refused.1, "");
     assert_eq!(
         refused.2,
-        "er7-redact: error: message 1: message starts with a NOT segment, not the MSH, FHS, or BHS header that declares the delimiters\n"
+        "er7-redact: error: message 1: message does not start with an MSH, FHS, or BHS header that declares the delimiters\n"
     );
 
     let bad_rule = std::process::Command::new(env!("CARGO_BIN_EXE_er7-redact"))

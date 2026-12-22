@@ -17,6 +17,21 @@ and never lands in a patch
 
 ## Unreleased
 
+- `er7`: the `redact` feature requires `er7-redact` 0.9.
+
+## 2026-12-22, `er7-redact` 0.9.0
+
+### Fixed
+
+- **Breaking:** a policy file or `--rule` line naming a segment that is not
+  the standard three-character shape is an error (D27). A mistyped directive
+  (`rejct mask`) or a lowercase name (`pid-5 clear`) used to load as a rule
+  that never matched, so nothing was redacted and the run exited 0.
+  `Rule::new` and `Policy::with` still accept any name; `Display` writes
+  such a rule as `<unwritable>`.
+- The `er7-redact` command no longer prints the first word of input it cannot
+  read. A three-letter name in capitals used to be printed (D26).
+
 ## 2026-12-22
 
 - The Homebrew formula installs prebuilt binaries from the GitHub release,

@@ -31,6 +31,7 @@ pub enum Error {
 | --------- | ------- |
 | a policy file with an unknown action, a missing action, or a malformed count | `BadPolicy` |
 | a **policy line** naming something that is not an HL7® path | `BadPolicy`, wrapping `er7`'s wording and naming the line number |
+| a **policy line** naming a segment that is not the standard three-character shape (D27) | `BadPolicy` |
 | a `Policy::with`, `Rule::new` **call** naming something that is not an HL7 path | `Er7(er7::Error::BadPath(_))` |
 | `Redactor::unrecognised` with `Unrecognised::Apply(action)` where `action` writes nothing | `NoReplacement { action }` |
 | `Redactor::redact` where an action writes nothing for a leaf that carries text | `NoOutput { action, path }` |
@@ -104,8 +105,8 @@ The crate is strict in exactly one place, and it is deliberate: reading a
 policy ([§6.4](../06-policy-file-format/index.md)). A typo there means a
 value that should have been redacted silently was not.
 
-Everything else is tolerant. A policy naming a segment the message does
-not have, a field beyond the end of a segment, a repetition that is not
+Everything else is tolerant. A policy naming a standard segment the message
+does not have, a field beyond the end of a segment, a repetition that is not
 there — all of it is a no-op.
 
 ## 9.4 Messages

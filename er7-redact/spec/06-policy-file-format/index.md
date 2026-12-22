@@ -99,8 +99,9 @@ known-values  off
 ```
 
 The reserved words are matched **case-insensitively**, like action names,
-and `unrecognized` is accepted for `unrecognised`. Segment names are three
-characters, so none of the four can collide with a path.
+and `unrecognized` is accepted for `unrecognised`. A segment name
+in a policy line has three characters (D27, [§6.4](#64-errors)), so none of
+the four can collide with a path.
 
 A second `accept` or `reject` line replaces the first, and so does a
 second `unrecognised` or `known-values` line: a policy has one of each,
@@ -160,6 +161,25 @@ failure is silent, permanent, and exactly what the crate exists to
 prevent — so it is caught at load time instead
 ([§1.5](../01-purpose-and-scope/index.md), priority 1).
 
+**[D27] A line naming a segment that cannot be standard is an error.** A
+segment name must be one uppercase ASCII letter followed by two uppercase
+ASCII letters or digits (`is_standard_segment_id`). `er7` paths allow any
+run of letters and digits, so without this check a mistyped directive
+(`rejct mask`) or a lowercase name (`pid-5 clear`) would load as a rule
+for a segment that never occurs, and redact nothing:
+
+```
+policy line 3: "rejct mask": "rejct" is not a segment name, which is three characters such as PID; the words that set a default are accept, reject, unrecognised, and known-values
+```
+
+The same check applies to `Rule::parse`, and so to the CLI's `--rule`, which
+takes a rule and never a default line. `Rule::new` and `Policy::with` do not
+make it: a Rust caller may need to name a non-standard segment. To cover one
+from a file, use `reject`.
+
+The check cannot catch a wrong name that has the right shape, such as
+`PDI-5` for `PID-5` ([T9](../15-open-tasks/index.md)).
+
 ## 6.5 Writing a policy back out
 
 `Policy` implements `Display`, and its output re-parses to an equal
@@ -177,10 +197,9 @@ policy. Two kinds of value have no spelling:
   also has no file spelling that preserves its fail-closed meaning and
   writes `unrecognised  <unwritable>`. A rule whose path
   does not read back as itself (possible only by setting the public path
-  fields) is written as `<unwritable> <unwritable>`. So is a whole-segment
-  rule whose path is the first word of a directive in any case (`accept`,
-  `reject`, `unrecognised`, `unrecognized`, `known-values`, `*`), which
-  would otherwise load as that directive;
+  fields) is written as `<unwritable> <unwritable>`. So is a rule whose
+  segment name a policy line refuses (D27), which includes the first word of
+  every directive;
 - a caller-supplied action ([§3.8](../03-actions/index.md)).
 
 Neither marker is a keyword, so loading such a file fails. For a

@@ -58,7 +58,7 @@ A message this crate has redacted is **a message with less in it**, which
 is progress, and is not the same thing as a safe one. See
 [§5.5](../05-built-in-policies/index.md) for how to think about the gap.
 
-## 1.4 Rule index (D1–D26)
+## 1.4 Rule index (D1–D27)
 
 Every behavioural rule the crate guarantees, with a stable ID. Prose,
 tests, code comments, and commit messages cite these. **IDs are never
@@ -93,8 +93,9 @@ test that enforces it.
 | D24 | A caller-supplied action runs the same way a built-in one does; `Action` keeps `Debug`, `Clone`, `PartialEq`, and `Eq`; it has no policy-file spelling. | [§3.8](../03-actions/index.md) |
 | D25 | A `null` that the message's delimiters cannot represent fails the redaction closed, and no action's text ever becomes an explicit null. | [§3.4](../03-actions/index.md), [§9.2](../09-error-handling/index.md) |
 | D26 | Output meant to be shared never copies a segment ID that is not the standard three-character shape: the CLI's `--report` and `--uncovered`, and every error's path. Such an ID is sender text, and is written as a numbered placeholder (`shareable_path`). | [§10.3](../10-command-line-interface/index.md) |
+| D27 | A policy file or `--rule` line that names a segment no standard message can carry is an error, not a rule that never matches. | [§6.4](../06-policy-file-format/index.md) |
 
-The next rule ID is **D27**.
+The next rule ID is **D28**.
 
 ## 1.5 Design priorities, in order
 

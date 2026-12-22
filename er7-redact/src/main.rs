@@ -23,9 +23,7 @@ use std::path::{Path as OsPath, PathBuf};
 use std::process::ExitCode;
 
 use er7::{Message, Path, RenderOptions, Terminator};
-use er7_redact::{
-    Policy, Posture, Redactor, Report, Rule, Unrecognised, is_standard_segment_id, shareable_paths,
-};
+use er7_redact::{Policy, Posture, Redactor, Report, Rule, Unrecognised, shareable_paths};
 
 const USAGE: &str = "\
 Redact patient detail from HL7® v2 messages in the ER7 pipe-hat encoding.
@@ -389,13 +387,11 @@ fn set_start(slot: &mut Option<Start>, next: Start) -> Result<(), Exit> {
     Ok(())
 }
 
-/// Never copy a non-standard leading token from an unrecognised payload into
-/// stderr diagnostics (D26).
+/// Never copy the first word of an unrecognised payload into stderr
+/// diagnostics: even one shaped like a segment name can be a patient's (D26).
 fn shareable_parse_error(error: &er7::Error) -> String {
     match error {
-        er7::Error::MissingHeader(name) if !is_standard_segment_id(name) => {
-            er7::Error::MissingHeader(String::new()).to_string()
-        }
+        er7::Error::MissingHeader(_) => er7::Error::MissingHeader(String::new()).to_string(),
         other => other.to_string(),
     }
 }
