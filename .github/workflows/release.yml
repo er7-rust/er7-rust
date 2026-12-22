@@ -1,0 +1,133 @@
+# Build the er7 command for a signed er7-cli tag and attach the archives to a
+# GitHub release, which the Homebrew formula installs. It publishes no crate.
+# See spec/homebrew/index.md.
+
+name: release binaries
+run-name: release ${{ inputs.tag || github.ref_name }}
+
+on:
+  push:
+    tags: ['er7-cli-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Signed er7-cli tag to build, such as er7-cli-v0.1.0
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  verify:
+    name: verify the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^er7-cli-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::not an er7-cli release tag: $TAG"
+            exit 1
+          fi
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          git -c gpg.ssh.allowedSignersFile=allowed_signers verify-tag "$TAG"
+          commit=$(git rev-parse "$TAG^{commit}")
+          git merge-base --is-ancestor "$commit" HEAD
+          version=${TAG#er7-cli-v}
+          git show "$commit:er7-cli/Cargo.toml" | grep -qx "version = \"$version\""
+          echo "commit=$commit" >>"$GITHUB_OUTPUT"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+
+  build:
+    name: build ${{ matrix.target }}
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-latest, target: x86_64-apple-darwin }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+    steps:
+      # The tagged source is what gets built; the packaging tools come from main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          path: tools
+          persist-credentials: false
+      - name: build and package
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd source
+          rustup target add "$TARGET"
+          cargo build --release --locked -p er7-cli --target "$TARGET"
+          stage="$RUNNER_TEMP/stage"
+          mkdir -p "$stage" ../dist
+          cp "target/$TARGET/release/er7" er7-cli/LICENSE.md "$stage/"
+          cp ../tools/bin/third-party-notices bin/third-party-notices
+          bin/third-party-notices >"$stage/THIRD-PARTY-NOTICES.txt"
+          tar -C "$stage" -czf "../dist/er7-$VERSION-$TARGET.tar.gz" er7 LICENSE.md THIRD-PARTY-NOTICES.txt
+          "$stage/er7" fake --seed 1 >"$RUNNER_TEMP/fake.hl7" || [[ "$TARGET" == x86_64-apple-darwin ]]
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: er7-${{ matrix.target }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: publish the GitHub release
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: checksums
+        run: cd dist && sha256sum er7-*.tar.gz >SHA256SUMS && cat SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: dist/er7-*.tar.gz
+      # Fails if the release exists: published archives are never replaced.
+      - name: create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: >
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag
+          --title "er7 $VERSION"
+          --notes "The er7 command (er7-cli $VERSION). Each archive holds the binary and its licence notices."

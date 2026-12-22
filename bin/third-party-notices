@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Print the licence notices for the code built into the er7 binary.
+
+Covers the crates er7-cli links (or expands macros from), the Rust standard
+library, and musl, which the static Linux builds contain.
+"""
+
+import json
+import pathlib
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+MUSL = """\
+musl as a whole is licensed under the MIT license:
+
+Copyright (c) 2005-2020 Rich Felker, et al.
+"""
+
+MIT = """\
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+"""
+
+
+def dependencies():
+    """Every third-party package reachable from er7-cli, dev-dependencies aside."""
+    metadata = json.loads(
+        subprocess.check_output(
+            ["cargo", "metadata", "--locked", "--format-version", "1"], cwd=ROOT
+        )
+    )
+    packages = {package["id"]: package for package in metadata["packages"]}
+    nodes = {node["id"]: node for node in metadata["resolve"]["nodes"]}
+    pending = [i for i, p in packages.items() if p["name"] == "er7-cli" and p["source"] is None]
+    seen = set()
+    while pending:
+        current = pending.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        for dependency in nodes[current]["deps"]:
+            if any(kind["kind"] is None for kind in dependency["dep_kinds"]):
+                pending.append(dependency["pkg"])
+    return sorted(
+        (packages[i] for i in seen if packages[i]["source"]),
+        key=lambda package: package["name"],
+    )
+
+
+def main():
+    print("Third-party software built into the er7 binary.\n")
+    for package in dependencies():
+        directory = pathlib.Path(package["manifest_path"]).parent
+        files = sorted(directory.glob("LICENSE*"))
+        if not files:
+            sys.exit(f"third-party-notices: no licence file in {directory}")
+        print(f"== {package['name']} {package['version']} ({package['license']})\n")
+        for file in files:
+            print(file.read_text(encoding="utf-8").rstrip() + "\n")
+    print("== Rust standard library (MIT OR Apache-2.0)\n")
+    print("Copyright (c) The Rust Project Contributors\n")
+    print(MIT)
+    print("== musl (MIT), in the Linux builds\n")
+    print(MUSL)
+    print(MIT)
+
+
+if __name__ == "__main__":
+    main()

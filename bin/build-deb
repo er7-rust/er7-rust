@@ -28,7 +28,11 @@ doc="$tree/usr/share/doc/er7"
 mkdir -p "$tree/DEBIAN" "$tree/usr/bin" "$doc"
 cp "$binary" "$tree/usr/bin/er7"
 chmod 755 "$tree/usr/bin/er7"
-cp "$root/er7-cli/LICENSE.md" "$doc/copyright"
+{
+    cat "$root/er7-cli/LICENSE.md"
+    echo
+    "$root/bin/third-party-notices"
+} > "$doc/copyright"
 chmod 644 "$doc/copyright"
 size=$(du -sk "$tree/usr" | cut -f 1)
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tests bin/homebrew-formula. See spec/homebrew/index.md.
+# Tests bin/homebrew-formula and bin/third-party-notices. See spec/homebrew/index.md.
 set -eu
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
@@ -7,21 +7,37 @@ trap 'rm -rf "$tmp"' EXIT
 
 fail() { echo "homebrew-formula-selftest: $1" >&2; exit 1; }
 
-printf 'not really a tarball' > "$tmp/source.tar.gz"
-bin/homebrew-formula "$tmp/source.tar.gz" > "$tmp/er7.rb"
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' er7-cli/Cargo.toml)
-sha=$(shasum -a 256 "$tmp/source.tar.gz" | cut -d ' ' -f 1)
+targets="aarch64-apple-darwin x86_64-apple-darwin aarch64-unknown-linux-musl x86_64-unknown-linux-musl"
+mkdir "$tmp/dist"
+for target in $targets; do
+    printf 'stand-in for %s' "$target" > "$tmp/dist/er7-$version-$target.tar.gz"
+done
+bin/homebrew-formula "$tmp/dist" > "$tmp/er7.rb"
 
 grep -q '^class Er7 < Formula$' "$tmp/er7.rb" || fail "wrong class"
-grep -qF "/refs/tags/er7-cli-v$version.tar.gz\"" "$tmp/er7.rb" || fail "wrong url"
-grep -qF "sha256 \"$sha\"" "$tmp/er7.rb" || fail "wrong sha256"
-grep -qF 'std_cargo_args(path: "er7-cli")' "$tmp/er7.rb" || fail "wrong crate path"
+grep -qF "version \"$version\"" "$tmp/er7.rb" || fail "wrong version"
+for target in $targets; do
+    archive="er7-$version-$target.tar.gz"
+    sha=$(shasum -a 256 "$tmp/dist/$archive" | cut -d ' ' -f 1)
+    grep -qF "/releases/download/er7-cli-v$version/$archive\"" "$tmp/er7.rb" || fail "no url for $target"
+    # The hash must sit on the line after its own archive's url.
+    grep -A1 -F "/$archive\"" "$tmp/er7.rb" | grep -qF "sha256 \"$sha\"" || fail "wrong sha256 for $target"
+done
+grep -qF 'bin.install "er7"' "$tmp/er7.rb" || fail "does not install the binary"
+if grep -q 'depends_on "rust"' "$tmp/er7.rb"; then fail "still needs Rust"; fi
 if command -v ruby > /dev/null; then
     ruby -c "$tmp/er7.rb" > /dev/null || fail "not valid Ruby"
 fi
 if bin/homebrew-formula > /dev/null 2>&1; then fail "accepted no argument"; fi
-if bin/homebrew-formula "$tmp/missing" > /dev/null 2>&1; then fail "accepted a missing file"; fi
-: > "$tmp/empty"
-if bin/homebrew-formula "$tmp/empty" > /dev/null 2>&1; then fail "accepted an empty file"; fi
+if bin/homebrew-formula "$tmp/missing" > /dev/null 2>&1; then fail "accepted a missing directory"; fi
+rm "$tmp/dist/er7-$version-x86_64-apple-darwin.tar.gz"
+if bin/homebrew-formula "$tmp/dist" > /dev/null 2>&1; then fail "accepted a missing archive"; fi
+
+bin/third-party-notices > "$tmp/notices"
+for name in clap clap_builder clap_derive clap_lex fastrand musl "Rust standard library"; do
+    grep -q "^== $name" "$tmp/notices" || fail "no notice for $name"
+done
+if grep -q '^== er7' "$tmp/notices"; then fail "lists this project as third party"; fi
 
 echo "homebrew-formula-selftest: ok"

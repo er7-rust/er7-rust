@@ -10,21 +10,26 @@ Status: published; see the [tap](https://github.com/er7-rust/homebrew-tap).
 - **H1** The formula is named `er7`, lives in the tap repository
   `er7-rust/homebrew-tap` as `Formula/er7.rb`, and is installed with
   `brew install er7-rust/tap/er7`.
-- **H2** It builds `er7-cli` from the source archive of the tag
-  `er7-cli-v<version>`, with the committed `Cargo.lock`, and pins the
-  archive's SHA-256. It does not depend on any crate being on crates.io first
-  for `er7` or `er7-fake`, which come from the same archive.
-- **H3** `bin/homebrew-formula TARBALL` generates the formula; it is not
-  edited by hand. `bin/homebrew-formula-selftest` tests the generator.
+- **H2** It installs the prebuilt binary from the GitHub release of the tag
+  `er7-cli-v<version>`, pinning each archive's SHA-256, for macOS and Linux on
+  arm64 and x86-64. Installing needs no Rust toolchain.
+- **H3** `bin/homebrew-formula DIR` generates the formula from the release's
+  archives; it is not edited by hand. `bin/homebrew-formula-selftest` tests the
+  generator and the notices.
+- **H5** `.github/workflows/release.yml` builds those archives from a signed
+  tag reachable from `main`, adds `LICENSE.md` and the third-party notices
+  (`bin/third-party-notices`), attests their provenance, and creates the
+  release. It never replaces an existing release.
 - **H4** Publishing the tag and the formula is a release, so the maintainer
   scopes it ([GOVERNANCE](../../GOVERNANCE.md#release-authority)).
 
 ## Publishing a version
 
-1. Push the signed tag `er7-cli-v<version>` on the release commit.
-2. Download GitHub's archive of that tag, not a local `git archive`:
-   `curl -fLO https://github.com/er7-rust/er7-rust/archive/refs/tags/er7-cli-v<version>.tar.gz`
-3. `bin/homebrew-formula er7-cli-v<version>.tar.gz > er7.rb`
+1. Push the signed tag `er7-cli-v<version>` on the release commit. This runs
+   the release workflow. (For a tag older than the workflow:
+   `gh workflow run release.yml -f tag=er7-cli-v<version>`.)
+2. `gh release download er7-cli-v<version> --dir dist`
+3. `bin/homebrew-formula dist > er7.rb`, on a checkout of that version.
 4. Commit it to the tap as `Formula/er7.rb`.
 5. Check: `brew install er7-rust/tap/er7 && brew test er7`.
 

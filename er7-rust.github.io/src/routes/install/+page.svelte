@@ -73,7 +73,7 @@ er7-redact -r "NTE-3 clear" m.er7      # or one rule, inline`}</code></pre>
   <h2 class="section-heading">Homebrew</h2>
   <pre><code>brew install er7-rust/tap/er7</code></pre>
   <div class="prose">
-    <p>This builds the <code>er7</code> command from source.</p>
+    <p>This installs a prebuilt <code>er7</code> binary for macOS or Linux; no Rust needed.</p>
   </div>
 </section>
 

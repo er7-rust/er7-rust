@@ -1,25 +1,37 @@
 #!/bin/sh
-# Prints the Homebrew formula for the current er7-cli version.
-# See spec/homebrew/index.md.
+# Prints the Homebrew formula for the current er7-cli version, installing the
+# prebuilt binaries of its GitHub release. See spec/homebrew/index.md.
 #
-# Usage: bin/homebrew-formula TARBALL
-#   TARBALL  the archive GitHub serves for the tag er7-cli-v<version>
+# Usage: bin/homebrew-formula DIR
+#   DIR  holds the release's er7-<version>-<target>.tar.gz archives
 set -eu
 
-[ "$#" -eq 1 ] || { echo "usage: bin/homebrew-formula TARBALL" >&2; exit 2; }
-[ -f "$1" ] && [ -s "$1" ] || { echo "homebrew-formula: no such file, or empty: $1" >&2; exit 2; }
+[ "$#" -eq 1 ] || { echo "usage: bin/homebrew-formula DIR" >&2; exit 2; }
+dir=$1
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/er7-cli/Cargo.toml")
 [ -n "$version" ] || { echo "homebrew-formula: no version in er7-cli/Cargo.toml" >&2; exit 1; }
-sha=$(shasum -a 256 "$1" | cut -d ' ' -f 1)
+
+# Check every archive before printing anything.
+for target in aarch64-apple-darwin x86_64-apple-darwin \
+    aarch64-unknown-linux-musl x86_64-unknown-linux-musl; do
+    archive="$dir/er7-$version-$target.tar.gz"
+    [ -s "$archive" ] || { echo "homebrew-formula: no such file, or empty: $archive" >&2; exit 2; }
+done
+
+# stanza TARGET: the url and sha256 lines for one platform.
+stanza() {
+    archive="er7-$version-$1.tar.gz"
+    echo "      url \"https://github.com/er7-rust/er7-rust/releases/download/er7-cli-v$version/$archive\""
+    echo "      sha256 \"$(shasum -a 256 "$dir/$archive" | cut -d ' ' -f 1)\""
+}
 
 cat <<FORMULA
 class Er7 < Formula
   desc "Read, query, normalize, and fake HL7 v2 messages in the ER7 encoding"
   homepage "https://er7-rust.github.io/"
-  url "https://github.com/er7-rust/er7-rust/archive/refs/tags/er7-cli-v$version.tar.gz"
-  sha256 "$sha"
+  version "$version"
   license any_of: [
     "MIT",
     "Apache-2.0",
@@ -29,12 +41,27 @@ class Er7 < Formula
     "OGL-UK-3.0",
     "CC-BY-SA-4.0",
   ]
-  head "https://github.com/er7-rust/er7-rust.git", branch: "main"
 
-  depends_on "rust" => :build
+  on_macos do
+    on_arm do
+$(stanza aarch64-apple-darwin)
+    end
+    on_intel do
+$(stanza x86_64-apple-darwin)
+    end
+  end
+
+  on_linux do
+    on_arm do
+$(stanza aarch64-unknown-linux-musl)
+    end
+    on_intel do
+$(stanza x86_64-unknown-linux-musl)
+    end
+  end
 
   def install
-    system "cargo", "install", *std_cargo_args(path: "er7-cli")
+    bin.install "er7"
   end
 
   test do

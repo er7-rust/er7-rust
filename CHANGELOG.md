@@ -19,6 +19,10 @@ and never lands in a patch
 
 ## 2026-12-22
 
+- The Homebrew formula installs prebuilt binaries from the GitHub release,
+  built by `.github/workflows/release.yml`; each archive and the Debian
+  package carry third-party licence notices (`bin/third-party-notices`).
+
 `er7` 0.6.0, `er7-core` 0.1.0, `er7-redact` 0.8.0, `serde-er7` 0.7.0,
 `er7-fake` 0.1.0, `er7-cli` 0.1.0.
 
