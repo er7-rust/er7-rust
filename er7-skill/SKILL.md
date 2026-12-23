@@ -224,8 +224,10 @@ where `Strict<Message>` catches it.
 
 ## Command-line tools
 
-The `er7` command is the `er7-cli` crate (not yet published: build it from
-the repository, or `cargo install er7-cli`).
+The `er7` command is the `er7-cli` crate. Install it with
+`brew install er7-rust/tap/er7` (macOS or Linux; no Rust needed) or
+`cargo install er7-cli` (any platform with Rust). On Windows,
+`winget install er7` is prepared but not available yet; use cargo until it is.
 It also writes synthetic messages: `er7 fake`. The other command is
 `cargo install er7-redact`:
 

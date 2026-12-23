@@ -28,6 +28,12 @@ endorsement by HL7.
 - [plan.md](plan.md): The professionalization workstreams and where the workspace stands.
 - [tasks.md](tasks.md): The verified-done execution checklist for workspace-level work.
 
+## Install the er7 command
+
+- [Homebrew](spec/homebrew/index.md): On macOS or Linux, `brew install er7-rust/tap/er7`. Installs a prebuilt binary; no Rust needed.
+- [winget](spec/winget/index.md): On Windows, `winget install er7`. Not available yet: it starts after the next er7-cli release, so use cargo until then.
+- [cargo](INSTALL.md): On any platform with Rust, `cargo install er7-cli`. The separate er7-redact command installs with `cargo install er7-redact`.
+
 ## Crates
 
 - [er7/index.md](er7/index.md): Parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding: a thin wrapper over er7-core.
@@ -68,7 +74,7 @@ endorsement by HL7.
 - [TRADEMARKS.md](TRADEMARKS.md): The mark-by-mark trademark notice and fair-use posture.
 - [COMPARISONS.md](COMPARISONS.md): How this compares to interface engines, HAPI, and other Rust HL7 crates.
 - [BENCHMARKS.md](BENCHMARKS.md): Measured figures for parsing, writing, escaping, and querying.
-- [INSTALL.md](INSTALL.md): Installing the crates and both binaries, building from source.
+- [INSTALL.md](INSTALL.md): Installing the crates and both binaries with Homebrew, winget, or cargo, and building from source.
 - [CHANGELOG.md](CHANGELOG.md): What changed, dated and versioned, across the crates.
 - [NEWS.md](NEWS.md): Announcements, project status, press contacts.
 - [LICENSE.md](LICENSE.md): The seven licenses this workspace is offered under.

@@ -19,6 +19,14 @@
       ]
     },
     {
+      "title": "Install the er7 command",
+      "links": [
+        { "title": "Homebrew", "url": "spec/homebrew/index.md", "description": "On macOS or Linux, `brew install er7-rust/tap/er7`. Installs a prebuilt binary; no Rust needed." },
+        { "title": "winget", "url": "spec/winget/index.md", "description": "On Windows, `winget install er7`. Not available yet: it starts after the next er7-cli release, so use cargo until then." },
+        { "title": "cargo", "url": "INSTALL.md", "description": "On any platform with Rust, `cargo install er7-cli`. The separate er7-redact command installs with `cargo install er7-redact`." }
+      ]
+    },
+    {
       "title": "Crates",
       "links": [
         { "title": "er7/index.md", "url": "er7/index.md", "description": "Parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding: a thin wrapper over er7-core." },
@@ -65,7 +73,7 @@
         { "title": "TRADEMARKS.md", "url": "TRADEMARKS.md", "description": "The mark-by-mark trademark notice and fair-use posture." },
         { "title": "COMPARISONS.md", "url": "COMPARISONS.md", "description": "How this compares to interface engines, HAPI, and other Rust HL7 crates." },
         { "title": "BENCHMARKS.md", "url": "BENCHMARKS.md", "description": "Measured figures for parsing, writing, escaping, and querying." },
-        { "title": "INSTALL.md", "url": "INSTALL.md", "description": "Installing the crates and both binaries, building from source." },
+        { "title": "INSTALL.md", "url": "INSTALL.md", "description": "Installing the crates and both binaries with Homebrew, winget, or cargo, and building from source." },
         { "title": "CHANGELOG.md", "url": "CHANGELOG.md", "description": "What changed, dated and versioned, across the crates." },
         { "title": "NEWS.md", "url": "NEWS.md", "description": "Announcements, project status, press contacts." },
         { "title": "LICENSE.md", "url": "LICENSE.md", "description": "The seven licenses this workspace is offered under." },

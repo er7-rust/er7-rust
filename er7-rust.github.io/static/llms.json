@@ -12,7 +12,7 @@
       "links": [
         { "title": "Home", "url": "https://er7-rust.github.io/", "description": "A Rust crate and command-line tool to parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding. Byte-for-byte round trip; the library adds no third-party dependencies by default." },
         { "title": "Getting started", "url": "https://er7-rust.github.io/getting-started/", "description": "Onboarding: 5-minute guide, crate selector, HL7 v2 for Rust developers, and glossary." },
-        { "title": "Install", "url": "https://er7-rust.github.io/install/", "description": "Install er7, er7-redact, and serde-er7: the command-line tools, the libraries, building from source, the requirements, and how to verify the install." },
+        { "title": "Install", "url": "https://er7-rust.github.io/install/", "description": "Install the er7 command with cargo or Homebrew, and the er7 library: the command-line tools, the libraries, building from source, the requirements, and how to verify the install." },
         { "title": "ER7 format", "url": "https://er7-rust.github.io/format/", "description": "What ER7 is: the pipe-hat text encoding for HL7 v2 messages. Hierarchy, delimiters, the explicit null, escape sequences, batch files, and why it persists." },
         { "title": "Paths", "url": "https://er7-rust.github.io/paths/", "description": "The HL7 path notation used to name one place in a message: PID-5.1, OBX[2]-5, PID-13[2].1. Grammar, occurrence indices, and the four query methods." },
         { "title": "Escapes", "url": "https://er7-rust.github.io/escapes/", "description": "How an ER7 value carries characters that would otherwise be read as structure — and which sequences this crate deliberately leaves alone." },
@@ -24,6 +24,14 @@
         { "title": "Comparison", "url": "https://er7-rust.github.io/comparison/", "description": "How er7 compares to interface engines, HAPI and the mature libraries, the other Rust HL7 crates, and hand-rolled pipe splitting — including when to choose one of those instead." },
         { "title": "Benchmarks", "url": "https://er7-rust.github.io/benchmarks/", "description": "Measured figures for parsing, writing, escaping, and querying HL7 v2 messages in ER7 — with the machine, the toolchain, the confidence intervals, and how not to read them." },
         { "title": "About", "url": "https://er7-rust.github.io/about/", "description": "About the er7 crate: who maintains it, how it is licensed, how to contribute, and how it is built and documented." }
+      ]
+    },
+    {
+      "title": "Install the er7 command",
+      "links": [
+        { "title": "Homebrew", "url": "https://er7-rust.github.io/install/#homebrew", "description": "On macOS or Linux, `brew install er7-rust/tap/er7`. Installs a prebuilt binary; no Rust needed." },
+        { "title": "winget", "url": "https://er7-rust.github.io/install/#winget", "description": "On Windows, `winget install er7`. Not available yet: it starts after the next er7-cli release, so use cargo until then." },
+        { "title": "cargo", "url": "https://er7-rust.github.io/install/#cargo", "description": "On any platform with Rust, `cargo install er7-cli`. The separate er7-redact command installs with `cargo install er7-redact`." }
       ]
     },
     {

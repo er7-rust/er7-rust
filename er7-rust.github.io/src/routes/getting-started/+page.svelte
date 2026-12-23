@@ -246,7 +246,7 @@ cargo add er7`}</code></pre>
   </div>
 
   <h3>4. The same from the command line (1 minute)</h3>
-  <pre><code>{`cargo install er7-cli
+  <pre><code>{`cargo install er7-cli    # or: brew install er7-rust/tap/er7
 er7 message.er7
 er7 -q PID-5.1 -q PID-13 message.er7`}</code></pre>
   <div class="prose">

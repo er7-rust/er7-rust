@@ -26,7 +26,7 @@ endorsement by HL7.
 
 - [Home](https://er7-rust.github.io/): A Rust crate and command-line tool to parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding. Byte-for-byte round trip; the library adds no third-party dependencies by default.
 - [Getting started](https://er7-rust.github.io/getting-started/): Onboarding: 5-minute guide, crate selector, HL7 v2 for Rust developers, and glossary.
-- [Install](https://er7-rust.github.io/install/): Install er7, er7-redact, and serde-er7: the command-line tools, the libraries, building from source, the requirements, and how to verify the install.
+- [Install](https://er7-rust.github.io/install/): Install the er7 command with cargo or Homebrew, and the er7 library: the command-line tools, the libraries, building from source, the requirements, and how to verify the install.
 - [ER7 format](https://er7-rust.github.io/format/): What ER7 is: the pipe-hat text encoding for HL7 v2 messages. Hierarchy, delimiters, the explicit null, escape sequences, batch files, and why it persists.
 - [Paths](https://er7-rust.github.io/paths/): The HL7 path notation used to name one place in a message: PID-5.1, OBX[2]-5, PID-13[2].1. Grammar, occurrence indices, and the four query methods.
 - [Escapes](https://er7-rust.github.io/escapes/): How an ER7 value carries characters that would otherwise be read as structure — and which sequences this crate deliberately leaves alone.
@@ -38,6 +38,12 @@ endorsement by HL7.
 - [Comparison](https://er7-rust.github.io/comparison/): How er7 compares to interface engines, HAPI and the mature libraries, the other Rust HL7 crates, and hand-rolled pipe splitting — including when to choose one of those instead.
 - [Benchmarks](https://er7-rust.github.io/benchmarks/): Measured figures for parsing, writing, escaping, and querying HL7 v2 messages in ER7 — with the machine, the toolchain, the confidence intervals, and how not to read them.
 - [About](https://er7-rust.github.io/about/): About the er7 crate: who maintains it, how it is licensed, how to contribute, and how it is built and documented.
+
+## Install the er7 command
+
+- [Homebrew](https://er7-rust.github.io/install/#homebrew): On macOS or Linux, `brew install er7-rust/tap/er7`. Installs a prebuilt binary; no Rust needed.
+- [winget](https://er7-rust.github.io/install/#winget): On Windows, `winget install er7`. Not available yet: it starts after the next er7-cli release, so use cargo until then.
+- [cargo](https://er7-rust.github.io/install/#cargo): On any platform with Rust, `cargo install er7-cli`. The separate er7-redact command installs with `cargo install er7-redact`.
 
 ## Project
 

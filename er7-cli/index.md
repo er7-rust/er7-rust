@@ -4,7 +4,8 @@ The `er7` command: read, query, normalize, and fake HL7® v2 messages in
 the ER7 pipe-hat encoding.
 
 ```sh
-cargo install er7-cli    # from a checkout; installs `er7`
+brew install er7-rust/tap/er7   # macOS or Linux; no Rust needed
+cargo install er7-cli           # any platform with Rust
 
 er7 message.er7                 # every value with the path that names it
 er7 -q PID-5.1 message.er7      # the values at a path
@@ -12,6 +13,11 @@ er7 -n -t lf message.er7        # canonical ER7
 er7 fake                        # one synthetic ADT^A01
 er7 fake oru-r01 -c 10 -s 1     # ten results, repeatable
 ```
+
+On Windows, `winget install er7` is prepared but not available yet; use cargo
+until it is. The repository's
+[`INSTALL.md`](https://github.com/er7-rust/er7-rust/blob/main/INSTALL.md) has
+the details.
 
 The contract is [`spec/index.md`](spec/index.md).
 

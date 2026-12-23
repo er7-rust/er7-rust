@@ -23,11 +23,13 @@
 </section>
 
 <section class="section">
-  <h2 class="section-heading">The command line</h2>
+  <h2 class="section-heading" id="cargo">The command line</h2>
   <div class="prose">
     <p>
       Two binaries. Each is a single self-contained executable with nothing to install alongside it
-      — no JVM, no interpreter, no service, no configuration file.
+      — no JVM, no interpreter, no service, no configuration file. With Rust, on any platform,
+      install them with cargo. Without Rust, get <code>er7</code> from
+      <a href="#homebrew">Homebrew</a> on macOS or Linux.
     </p>
   </div>
   <pre><code>{`cargo install er7-cli       # installs \`er7\`
@@ -70,10 +72,33 @@ er7-redact -r "NTE-3 clear" m.er7      # or one rule, inline`}</code></pre>
 </section>
 
 <section class="section">
-  <h2 class="section-heading">Homebrew</h2>
+  <h2 class="section-heading" id="homebrew">Homebrew (macOS and Linux)</h2>
   <pre><code>brew install er7-rust/tap/er7</code></pre>
   <div class="prose">
-    <p>This installs a prebuilt <code>er7</code> binary for macOS or Linux; no Rust needed.</p>
+    <p>
+      This installs a prebuilt <code>er7</code> binary for arm64 or x86-64; no Rust needed. Use the
+      full name: plain <code>brew install er7</code> does not work on a machine without this
+      project&rsquo;s tap. Update with <code>brew upgrade er7</code>.
+    </p>
+  </div>
+</section>
+
+<section class="section">
+  <h2 class="section-heading" id="winget">winget (Windows)</h2>
+  <div class="prose">
+    <p>
+      <strong>Not available yet.</strong> The package is prepared, and will be submitted to Microsoft
+      after the next <code>er7-cli</code> release. Until then, use <a href="#cargo">cargo</a>. Once it
+      is published:
+    </p>
+  </div>
+  <pre><code>winget install er7</code></pre>
+  <div class="prose">
+    <p>
+      This will install a prebuilt <code>er7.exe</code> for x64 or arm64, with no Rust and no
+      administrator rights needed. See
+      <a href="{links.repository}/blob/main/spec/winget/index.md">the winget specification</a>.
+    </p>
   </div>
 </section>
 

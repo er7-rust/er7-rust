@@ -28,6 +28,8 @@ and never lands in a patch
   reorder text, so a terminal cannot show a value in a false order.
 - `er7-cli`: releases include Windows archives for x64 and arm64, and
   `bin/winget-manifest` writes the winget package from them.
+- Install directions for Homebrew and winget in `INSTALL.md`, the READMEs, the
+  website, `llms.txt`, and `llms.json`.
 - The publish workflow compiles and tests in one job and publishes from
   another, so third-party build code never runs beside the publishing token.
   It refuses a version whose signed tag is missing.

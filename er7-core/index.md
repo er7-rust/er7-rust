@@ -46,10 +46,11 @@ cargo add er7
 ```
 
 The command-line tool is the separate [`er7-cli`](../er7-cli/index.md)
-crate. It is not on crates.io yet; from a checkout:
+crate:
 
 ```sh
-cargo install er7-cli
+brew install er7-rust/tap/er7  # macOS or Linux; no Rust needed
+cargo install er7-cli          # any platform with Rust
 ```
 
 ## Command line

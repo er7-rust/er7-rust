@@ -106,7 +106,7 @@ Four things to notice:
 ## 4. The same from the command line (1 minute)
 
 ```sh
-cargo install er7-cli
+cargo install er7-cli    # or: brew install er7-rust/tap/er7
 er7 message.er7
 ```
 

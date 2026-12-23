@@ -52,10 +52,13 @@ and a [glossary](docs/glossary/index.md) mapping HL7 terms to Rust types.
 ## Install
 
 ```sh
-cargo install er7-cli         # the `er7` command
-brew install er7-rust/tap/er7 # or with Homebrew
-cargo add er7              # the library
+brew install er7-rust/tap/er7  # the `er7` command, on macOS or Linux
+cargo install er7-cli          # the `er7` command, on any platform with Rust
+cargo add er7                  # the library
 ```
+
+On Windows, `winget install er7` is prepared but not available yet; use cargo
+until it is.
 
 [`INSTALL.md`](INSTALL.md) covers the crates, the two binaries, the
 requirements, and building from source.

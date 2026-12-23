@@ -20,6 +20,43 @@ Two binaries ship in this workspace. Each is a single self-contained
 executable with no runtime to install alongside it — no JVM, no
 interpreter, no service.
 
+| You have | Install `er7` with |
+| -------- | ------------------ |
+| macOS or Linux | [`brew install er7-rust/tap/er7`](#homebrew-macos-and-linux) |
+| Windows | [`winget install er7`](#winget-windows), not available yet |
+| Rust, on any platform | [`cargo install er7-cli`](#cargo-any-platform) |
+
+`er7-redact` installs with cargo only.
+
+### Homebrew (macOS and Linux)
+
+```sh
+brew install er7-rust/tap/er7
+```
+
+This installs a prebuilt `er7` for arm64 or x86-64, so it needs no Rust. The
+full name `er7-rust/tap/er7` adds this project's
+[tap](https://github.com/er7-rust/homebrew-tap); plain `brew install er7` does
+not work on a machine without it. Update with `brew upgrade er7`. The details
+are in [`spec/homebrew/`](spec/homebrew/index.md).
+
+### winget (Windows)
+
+**Not available yet.** The package is prepared, and will be submitted to
+Microsoft after the next `er7-cli` release. Until then, use cargo. Once it is
+published:
+
+```powershell
+winget install er7
+```
+
+This will install a prebuilt `er7.exe` for x64 or arm64, with no Rust and no
+administrator rights needed. Update with `winget upgrade er7`. If winget ever
+finds a second package of that name, use `winget install --id er7-rust.er7`. The
+details are in [`spec/winget/`](spec/winget/index.md).
+
+### cargo (any platform)
+
 ```sh
 cargo install er7-cli       # installs `er7`
 cargo install er7-redact    # installs `er7-redact`
@@ -28,13 +65,15 @@ cargo install er7-redact    # installs `er7-redact`
 The `er7` command comes from `er7-cli`. `cargo install er7` no longer installs
 a command: `er7` is a library.
 
-With [Homebrew](spec/homebrew/index.md): `brew install er7-rust/tap/er7`.
-A Debian package can be built from a checkout ([`spec/apt/`](spec/apt/index.md));
-no apt repository is published yet. A winget package for Windows is prepared
-([`spec/winget/`](spec/winget/index.md)), but not published yet.
-
 `cargo install` puts them in `~/.cargo/bin`, which Rust's installer adds to
 your `PATH`.
+
+### apt (Debian and Ubuntu)
+
+No apt repository is published yet. A Debian package can be built from a
+checkout ([`spec/apt/`](spec/apt/index.md)).
+
+### Using the commands
 
 The CLI integration suites verify Unicode filenames, UTF-8 pipes, and
 exact CR, LF, and CRLF output on Linux and Windows. They also verify that
@@ -161,8 +200,12 @@ The second prints an outline whose first lines are `MSH-1`, `MSH-2`, and
 
 ## Uninstalling
 
+Use the tool you installed with:
+
 ```sh
-cargo uninstall er7
+brew uninstall er7            # Homebrew
+winget uninstall er7          # winget
+cargo uninstall er7-cli       # cargo: removes `er7`
 cargo uninstall er7-redact
 ```
 

@@ -4,7 +4,7 @@ How the `er7` command ([`er7-cli`](../../er7-cli/spec/index.md)) is offered
 through [winget](https://learn.microsoft.com/windows/package-manager/), the
 Windows Package Manager.
 
-Status: ready to publish with the next `er7-cli` release; not submitted yet.
+Status: ready to publish with the next `er7-cli` release; not available yet.
 Version 0.1.0 has no Windows archives, and a release is never changed.
 
 ## Rules
@@ -43,8 +43,10 @@ Version 0.1.0 has no Windows archives, and a release is never changed.
    add the three files as `manifests/e/er7-rust/er7/<version>/` and open a pull
    request. The first one asks its author to accept Microsoft's contributor
    agreement. Automated checks and a moderator then review it.
-6. When it is merged, check `winget install er7`, and add that command
-   to `INSTALL.md` and the website.
+6. When it is merged, check `winget install er7`. Then remove the
+   "not available yet" wording from `INSTALL.md`, `index.md`,
+   `er7-cli/index.md`, `er7-skill/SKILL.md`, the four `llms` files, and the
+   website's install page. `git grep -in 'not available yet'` finds them.
 
 ---
 
