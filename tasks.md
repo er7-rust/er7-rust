@@ -109,17 +109,19 @@ when", in the crate's own spec.
       a bad base, a rename out of a crate, and the hook's `changed` mode
       skipped checks; a benchmark-only change failed on "no tests to run".
       CI now runs the self-test.
-- [ ] **Maintainer: publish `brew install er7-rust/tap/er7`.** The formula
-      generator and its self-test are in place (`spec/homebrew/`). Needs a
-      commit, the signed tag `er7-cli-v0.1.0`, and a new public repository
-      `er7-rust/homebrew-tap`.
+- [x] **Publish `brew install er7-rust/tap/er7`.** 0.1.0 on 2026-12-22 and
+      0.2.0 on 2026-12-23, which installed and passed `brew test` in a Linux
+      container.
 - [ ] **Maintainer: publish the apt repository (`spec/apt/`).** Needs a signing
       key you keep, and the built repository on the Pages site. The package's
       `copyright` file now carries the third-party notices.
 - [ ] **Maintainer: publish `winget install er7` (`spec/winget/`).**
-      The Windows archives, the manifest generator, and its self-test are in
-      place. Needs an `er7-cli` release after 0.1.0, a check on Windows, and a
-      pull request to `microsoft/winget-pkgs` from your account.
+      `er7-cli` 0.2.0 has the Windows archives. Needs a passing run of
+      `winget-test.yml`, and a pull request to `microsoft/winget-pkgs` from
+      your account.
+- [ ] **Maintainer: approve the `er7-cli` 0.2.0 crates.io run.** Until then
+      `cargo install er7-cli` installs 0.1.0, while GitHub and Homebrew have
+      0.2.0.
 - [ ] **Release 2026-12-22.** `er7` became a facade over `er7-core`; versions
       `er7` 0.6.0, `er7-core`/`er7-fake`/`er7-cli` 0.1.0, `er7-redact` 0.8.0,
       `serde-er7` 0.7.0. Still to do after publishing: Trusted Publishing for

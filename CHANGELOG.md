@@ -24,14 +24,7 @@ and never lands in a patch
 - `er7-redact`: `--key-file <FILE>` reads the pseudonym key from a file, which
   keeps it out of the process list and shell history. An unusable `--key` is no
   longer repeated in the error message.
-- `er7-cli` 0.2.0, **breaking**: an option that would have no effect is an error.
-  `--raw` with `--normalize`, and `--terminator` without `--normalize`, were
-  accepted and ignored; remove the option from any script that passes it.
 - `er7`: the `cli` feature requires `er7-cli` 0.2.
-- `er7-cli`: the outline and `--query` escape the Unicode characters that
-  reorder text, so a terminal cannot show a value in a false order.
-- `er7-cli`: releases include Windows archives for x64 and arm64, and
-  `bin/winget-manifest` writes the winget package from them.
 - Install directions for Homebrew and winget in `INSTALL.md`, the READMEs, the
   website, `llms.txt`, and `llms.json`.
 - The publish workflow compiles and tests in one job and publishes from
@@ -41,6 +34,16 @@ and never lands in a patch
   writes text that parses, and reports exactly what changed.
 - CI compares `rust-version` across every workspace member and makes an SBOM
   for each of the six published crates.
+
+## 2026-12-23, `er7-cli` 0.2.0
+
+- **Breaking:** an option that would have no effect is an error (C6). `--raw`
+  with `--normalize`, and `--terminator` without `--normalize`, were accepted
+  and ignored; remove the option from any script that passes it.
+- The outline and `--query` escape the Unicode characters that reorder text, so
+  a terminal cannot show a value in a false order.
+- Releases include Windows archives for x64 and arm64, and
+  `bin/winget-manifest` writes the winget package from them.
 
 ## 2026-12-22, `er7-redact` 0.9.0
 
@@ -72,7 +75,7 @@ and never lands in a patch
 - `er7-cli` (new crate): the `er7` command, its arguments read by `clap`.
 - `er7-fake` (new crate): synthetic messages, and the `er7 fake` command.
 - `bin/homebrew-formula`: generates the Homebrew formula for `er7-cli`
-  ([`spec/homebrew/`](spec/homebrew/index.md)). Not yet published.
+  ([`spec/homebrew/`](spec/homebrew/index.md)).
 - `bin/build-linux-binaries`, `bin/build-deb`, `bin/build-apt-repository`:
   build an `er7` Debian package and signed apt repository
   ([`spec/apt/`](spec/apt/index.md)). Not yet published.

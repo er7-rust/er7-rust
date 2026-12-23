@@ -4,8 +4,8 @@ How the `er7` command ([`er7-cli`](../../er7-cli/spec/index.md)) is offered
 through [winget](https://learn.microsoft.com/windows/package-manager/), the
 Windows Package Manager.
 
-Status: ready to publish with the next `er7-cli` release; not available yet.
-Version 0.1.0 has no Windows archives, and a release is never changed.
+Status: not available yet. `er7-cli` 0.2.0 is the first release with Windows
+archives; its manifest has not been submitted to Microsoft.
 
 ## Rules
 
@@ -26,7 +26,9 @@ Version 0.1.0 has no Windows archives, and a release is never changed.
   runs it for x64.
 - **W5** `bin/winget-manifest DIR OUTDIR` generates the manifest from the
   release's archives; it is not edited by hand. `bin/winget-manifest-selftest`
-  tests the generator.
+  tests the generator, and `.github/workflows/winget-test.yml` installs, runs,
+  and removes the released package on Windows x64. GitHub does not offer winget
+  on arm64, so that package is only checked by the release build.
 - **W6** Submitting the manifest is a release, so the maintainer scopes it
   ([GOVERNANCE](../../GOVERNANCE.md#release-authority)).
 
@@ -36,8 +38,10 @@ Version 0.1.0 has no Windows archives, and a release is never changed.
    the release workflow.
 2. `gh release download er7-cli-v<version> --dir dist`
 3. `bin/winget-manifest dist winget`, on a checkout of that version.
-4. On Windows: `winget validate winget`, then, from a terminal with
-   administrator rights, `winget settings --enable LocalManifestFiles`, then
+4. `gh workflow run winget-test.yml` on that version, and check that it passes.
+   To do the same by hand on Windows: `winget validate winget`, then, from a
+   terminal with administrator rights,
+   `winget settings --enable LocalManifestFiles`, then
    `winget install --manifest winget` and `er7 fake`.
 5. In a fork of [`microsoft/winget-pkgs`](https://github.com/microsoft/winget-pkgs),
    add the three files as `manifests/e/er7-rust/er7/<version>/` and open a pull

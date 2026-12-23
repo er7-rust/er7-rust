@@ -87,9 +87,8 @@ er7-redact -r "NTE-3 clear" m.er7      # or one rule, inline`}</code></pre>
   <h2 class="section-heading" id="winget">winget (Windows)</h2>
   <div class="prose">
     <p>
-      <strong>Not available yet.</strong> The package is prepared, and will be submitted to Microsoft
-      after the next <code>er7-cli</code> release. Until then, use <a href="#cargo">cargo</a>. Once it
-      is published:
+      <strong>Not available yet.</strong> The package is prepared, but not submitted to Microsoft yet.
+      Until it is published, use <a href="#cargo">cargo</a>. After that:
     </p>
   </div>
   <pre><code>winget install er7</code></pre>

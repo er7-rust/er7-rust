@@ -12,7 +12,8 @@ dir=$1
 out=$2
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-field() { sed -n "s/^$1 = \"\(.*\)\"\$/\1/p" "$root/er7-cli/Cargo.toml"; }
+# A Windows checkout may have CRLF line endings.
+field() { tr -d '\r' < "$root/er7-cli/Cargo.toml" | sed -n "s/^$1 = \"\(.*\)\"\$/\1/p"; }
 version=$(field version)
 license=$(field license)
 [ -n "$version" ] || { echo "winget-manifest: no version in er7-cli/Cargo.toml" >&2; exit 1; }

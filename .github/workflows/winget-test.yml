@@ -1,0 +1,71 @@
+# Install the winget package from its generated manifest, run it, and remove it.
+# Run it after an er7-cli release and before submitting the manifest to
+# Microsoft. It publishes nothing. See spec/winget/index.md.
+
+name: winget package
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/winget-test.yml
+      - bin/winget-manifest
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: install, run, and uninstall
+    # x64 only: GitHub keeps winget off its arm64 images, where setting it up
+    # is unreliable (actions/runner-images issue 14083).
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: write the manifest from the release's archives
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(tr -d '\r' < er7-cli/Cargo.toml | sed -n 's/^version = "\(.*\)"$/\1/p')
+          gh release download "er7-cli-v$version" --pattern '*.zip' --dir dist
+          bin/winget-manifest dist winget
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: set up winget
+        shell: pwsh
+        run: |
+          if (-not (Get-Command winget -ErrorAction Ignore)) {
+            $ProgressPreference = 'SilentlyContinue'
+            Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery
+            Repair-WinGetPackageManager -AllUsers
+          }
+          winget --version
+      - name: validate the manifest
+        shell: pwsh
+        run: winget validate --manifest winget --disable-interactivity
+      - name: install, run, and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          winget settings --enable LocalManifestFiles
+          winget install --manifest winget --disable-interactivity --accept-package-agreements --accept-source-agreements
+
+          # A new terminal would read the PATH that winget changed.
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+            [Environment]::GetEnvironmentVariable('Path', 'User')
+          $command = (Get-Command er7).Source
+          Write-Output "installed as $command"
+
+          $reported = er7 --version
+          if ($reported -ne "er7 $env:VERSION") { throw "er7 --version printed: $reported" }
+          er7 fake --seed 1 --output fake.er7
+          $type = er7 --query MSH-9 fake.er7
+          if ($type -ne 'ADT^A01^ADT_A01') { throw "er7 read MSH-9 as: $type" }
+
+          winget uninstall --manifest winget --disable-interactivity --accept-source-agreements
+          if (Test-Path $command) { throw "still installed: $command" }

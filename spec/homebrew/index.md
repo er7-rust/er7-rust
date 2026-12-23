@@ -27,11 +27,14 @@ Status: published; see the [tap](https://github.com/er7-rust/homebrew-tap).
 
 1. Push the signed tag `er7-cli-v<version>` on the release commit. This runs
    the release workflow. (For a tag older than the workflow:
-   `gh workflow run release.yml -f tag=er7-cli-v<version>`.)
+   `gh workflow run release.yml -f tag=er7-cli-v<version>`.) If GitHub has no
+   macOS machine free, it cancels those builds and nothing is released; run
+   `gh run rerun <run id> --failed`.
 2. `gh release download er7-cli-v<version> --dir dist`
 3. `bin/homebrew-formula dist > er7.rb`, on a checkout of that version.
 4. Commit it to the tap as `Formula/er7.rb`.
-5. Check: `brew install er7-rust/tap/er7 && brew test er7`.
+5. Check: `brew install er7-rust/tap/er7 && brew test er7`. To leave this
+   machine's Homebrew alone, run both in the `homebrew/brew` container.
 
 ## homebrew-core
 

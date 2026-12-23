@@ -42,9 +42,8 @@ are in [`spec/homebrew/`](spec/homebrew/index.md).
 
 ### winget (Windows)
 
-**Not available yet.** The package is prepared, and will be submitted to
-Microsoft after the next `er7-cli` release. Until then, use cargo. Once it is
-published:
+**Not available yet.** The package is prepared, but not submitted to Microsoft
+yet. Until it is published, use cargo. After that:
 
 ```powershell
 winget install er7

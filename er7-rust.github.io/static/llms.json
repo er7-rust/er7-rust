@@ -30,7 +30,7 @@
       "title": "Install the er7 command",
       "links": [
         { "title": "Homebrew", "url": "https://er7-rust.github.io/install/#homebrew", "description": "On macOS or Linux, `brew install er7-rust/tap/er7`. Installs a prebuilt binary; no Rust needed." },
-        { "title": "winget", "url": "https://er7-rust.github.io/install/#winget", "description": "On Windows, `winget install er7`. Not available yet: it starts after the next er7-cli release, so use cargo until then." },
+        { "title": "winget", "url": "https://er7-rust.github.io/install/#winget", "description": "On Windows, `winget install er7`. Not available yet: it has not been submitted to Microsoft, so use cargo until it is published." },
         { "title": "cargo", "url": "https://er7-rust.github.io/install/#cargo", "description": "On any platform with Rust, `cargo install er7-cli`. The separate er7-redact command installs with `cargo install er7-redact`." }
       ]
     },
