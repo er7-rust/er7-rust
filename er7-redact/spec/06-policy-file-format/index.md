@@ -178,7 +178,8 @@ make it: a Rust caller may need to name a non-standard segment. To cover one
 from a file, use `reject`.
 
 The check cannot catch a wrong name that has the right shape, such as
-`PDI-5` for `PID-5` ([T9](../15-open-tasks/index.md)).
+`PDI-5` for `PID-5`. The CLI warns about that one when it runs
+([§10.4](../10-command-line-interface/index.md)).
 
 ## 6.5 Writing a policy back out
 

@@ -54,8 +54,9 @@ when", in the crate's own spec.
 
 - [x] **`er7-redact` T8: refuse a policy segment name that cannot be
       standard [1].** Rule D27.
-- [ ] **Maintainer: `er7-redact` T9, decide how to show a rule that matched
-      nothing [1].** `PDI-5` for `PID-5` still loads and redacts nothing.
+- [x] **`er7-redact` T9: decide how to show a rule that matched nothing
+      [1].** The maintainer chose a warning on 2026-12-23. The command names
+      each segment that is nowhere in the input. It is newer than 0.9.0.
 - [x] **`er7-redact` T10: never print the first word of unreadable input
       [2].** The matching statement in `SECURITY.md` is now true.
 - [ ] **Publish `er7-redact` 0.9.0, then an `er7` release that requires it

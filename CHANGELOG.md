@@ -24,6 +24,11 @@ and never lands in a patch
 - `er7-redact`: `--key-file <FILE>` reads the pseudonym key from a file, which
   keeps it out of the process list and shell history. An unusable `--key` is no
   longer repeated in the error message.
+- `er7-redact`: the command warns on standard error when a `--policy` or
+  `--rule` rule names a segment that is nowhere in the input, such as `PDI-5`
+  for `PID-5`, which used to leave the name in place without a word. The exit
+  code and standard output are unchanged. A script that treats any text on
+  standard error as a failure will notice.
 - `er7`: the `cli` feature requires `er7-cli` 0.2.
 - Install directions for Homebrew and winget in `INSTALL.md`, the READMEs, the
   website, `llms.txt`, and `llms.json`.

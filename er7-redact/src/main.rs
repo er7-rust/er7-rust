@@ -8,7 +8,8 @@
 //! caller turns the built-in default into a file to edit.
 //!
 //! This binary adds no behaviour of its own: everything it writes is the
-//! library's output, formatted. It uses the published public API only, so
+//! library's output, formatted, except a warning about a rule that may be
+//! mistyped (spec §10.4). It uses the published public API only, so
 //! anything it needs, a downstream crate can have too.
 //!
 //! The input/output contract — options, formats, exit codes — is specified
@@ -279,7 +280,7 @@ fn run() -> Result<(), Exit> {
         Parsed::Run(cli) => cli,
     };
 
-    let policy = policy(cli.start, cli.accept_all, &cli.policies, &cli.rules)?;
+    let (policy, built_in) = policy(cli.start, cli.accept_all, &cli.policies, &cli.rules)?;
     if cli.show_policy {
         // Deliberately before any input is read, so this works with no
         // FILE argument and never blocks on standard input (spec §10.3).
@@ -304,7 +305,52 @@ fn run() -> Result<(), Exit> {
             .map(|(_, payload)| payload.to_er7_with(options))
             .collect(),
     };
-    write_output(cli.output.as_deref(), &rendered)
+    write_output(cli.output.as_deref(), &rendered)?;
+
+    for warning in absent_segments(&redactor.policy().rules[built_in..], &payloads) {
+        // The output is already written, so a closed standard error is no
+        // reason to fail.
+        let _ = writeln!(std::io::stderr(), "er7-redact: warning: {warning}");
+    }
+    Ok(())
+}
+
+/// One warning for each segment that `rules` name and no message has, since
+/// such a rule may be mistyped (D8, spec §10.4). Redaction changes no
+/// segment name that a policy line can spell, so these messages will do.
+fn absent_segments(rules: &[Rule], payloads: &[(usize, Payload)]) -> Vec<String> {
+    let mut absent: Vec<(String, Vec<String>)> = Vec::new();
+    for Rule { path, .. } in rules {
+        let present = payloads.iter().any(|(_, payload)| match payload {
+            Payload::Message(message, ..) => {
+                let named = message.segments.iter().filter(|s| s.name == path.segment);
+                named.count() >= path.segment_occurrence.unwrap_or(1)
+            }
+            Payload::Unrecognised(_) => false,
+        });
+        if present {
+            continue;
+        }
+        let rule = path.to_string();
+        let segment = match path.segment_occurrence {
+            Some(n) => format!("{}[{n}]", path.segment),
+            None => path.segment.clone(),
+        };
+        match absent.iter_mut().find(|(name, _)| *name == segment) {
+            Some((_, named)) if named.contains(&rule) => {}
+            Some((_, named)) => named.push(rule),
+            None => absent.push((segment, vec![rule])),
+        }
+    }
+    absent
+        .into_iter()
+        .map(|(segment, named)| {
+            format!(
+                "no {segment} segment in the input, so nothing was done for {}",
+                named.join(", ")
+            )
+        })
+        .collect()
 }
 
 #[derive(Clone, Copy)]
@@ -463,7 +509,8 @@ impl Payload {
     }
 }
 
-/// Assemble the policy the run applies (spec §10.2). The built-in default
+/// Assemble the policy the run applies (spec §10.2), and count the rules at
+/// its start that are built in rather than the caller's. The built-in default
 /// is used only when nothing else is asked for, so that what runs can be
 /// predicted from the arguments.
 fn policy(
@@ -471,7 +518,7 @@ fn policy(
     accept_all: bool,
     policies: &[OsString],
     rules: &[String],
-) -> Result<Policy, Exit> {
+) -> Result<(Policy, usize), Exit> {
     // The CLI's own empty policy still refuses a payload it cannot read,
     // where `Policy::accept_all` passes one: a run that was handed rules
     // and nothing else has been told nothing about what an unreadable
@@ -487,6 +534,7 @@ fn policy(
         Some(Start::AllButTheHeader) => Policy::all_but_the_header(),
         Some(Start::Neutral) | None => neutral(),
     };
+    let built_in = policy.rules.len();
     // The neutral start has no sweep setting of its own to defend, so the
     // first policy file's `known-values` line decides it. Appending then
     // only ever turns it on (D20, spec §10.2). A built-in start keeps its
@@ -517,7 +565,7 @@ fn policy(
     if accept_all {
         policy = policy.posture(Posture::Accept);
     }
-    Ok(policy)
+    Ok((policy, built_in))
 }
 
 fn read_bounded(mut reader: impl Read, max_bytes: Option<u64>) -> std::io::Result<String> {

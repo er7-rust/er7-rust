@@ -1071,12 +1071,119 @@ fn cli_reports_applied_actions_for_unrecognised_payloads() {
 }
 
 #[test]
+fn cli_warns_about_a_rule_whose_segment_is_nowhere_in_the_input() {
+    // D8, spec §10.4: `PDI` for `PID` has the standard shape, so only a
+    // warning can show that the patient's name was left in place.
+    let input = "MSH|^~\\&|LAB\rPID|1||9||SMITH^JOHN\rOBX|1||||5";
+    let mistyped = "er7-redact: warning: no PDI segment in the input, \
+                    so nothing was done for PDI-5, PDI-7\n";
+    let rules = [
+        "-r",
+        "PDI-5 clear",
+        "-r",
+        "PID-3 clear",
+        "-r",
+        "PDI-7 clear",
+    ];
+
+    let (ok, stdout, stderr) = cli(&rules, input);
+    assert!(ok, "{stderr}");
+    assert_eq!(stderr, mistyped);
+    assert_eq!(stdout, "MSH|^~\\&|LAB\rPID|1||||SMITH^JOHN\rOBX|1||||5\r");
+
+    for mode in ["--report", "--uncovered"] {
+        let mut args = rules.to_vec();
+        args.push(mode);
+        let (ok, stdout, stderr) = cli(&args, input);
+        assert!(ok, "{stderr}");
+        assert_eq!(stderr, mistyped, "{mode}");
+        assert!(!stdout.contains("warning"), "{stdout}");
+    }
+
+    // One line for each segment, in rule order, and each rule named once.
+    // An occurrence no message reaches is as absent as a segment.
+    let (ok, _, stderr) = cli(
+        &[
+            "-r",
+            "OBX[2]-5 clear",
+            "-r",
+            "GT1 clear",
+            "-r",
+            "OBX[1]-5 clear",
+            "-r",
+            "GT1 mask",
+        ],
+        input,
+    );
+    assert!(ok, "{stderr}");
+    assert_eq!(
+        stderr,
+        "er7-redact: warning: no OBX[2] segment in the input, so nothing was done for OBX[2]-5\n\
+         er7-redact: warning: no GT1 segment in the input, so nothing was done for GT1\n"
+    );
+
+    // A policy file's rules count too, whatever the starting policy.
+    let directory = cli_support::TestDirectory::new();
+    let policy = directory.path().join("mistyped.policy");
+    std::fs::write(&policy, "PDI-5 keep\n").unwrap();
+    let policy = policy.to_string_lossy().into_owned();
+    let (ok, _, stderr) = cli(&["--reject-all", "-p", &policy], input);
+    assert!(ok, "{stderr}");
+    assert_eq!(
+        stderr,
+        "er7-redact: warning: no PDI segment in the input, so nothing was done for PDI-5\n"
+    );
+}
+
+#[test]
+fn cli_does_not_warn_about_a_rule_that_is_not_suspect() {
+    // Spec §10.4. The built-in policies name segments this message lacks.
+    let input = "MSH|^~\\&|LAB\rPID|1||9";
+    for (args, input) in [
+        (vec![], input),
+        (vec!["--reject-all"], input),
+        (vec!["--all-but-the-header"], input),
+        // The segment is there; the field is not.
+        (vec!["-r", "PID-30 clear"], input),
+        // Nothing was read, so nothing was missing.
+        (vec!["-r", "PDI-5 clear", "--show-policy"], ""),
+    ] {
+        let (ok, _, stderr) = cli(&args, input);
+        assert!(ok, "{args:?}: {stderr}");
+        assert_eq!(stderr, "", "{args:?}");
+    }
+
+    // One message of a batch is enough, unless `--message` leaves it out.
+    let batch = "MSH|^~\\&|A\rPID|1||9\rMSH|^~\\&|B\rGT1|1";
+    let (ok, _, stderr) = cli(&["-r", "GT1-1 clear"], batch);
+    assert!(ok);
+    assert_eq!(stderr, "");
+    let (ok, _, stderr) = cli(&["-r", "GT1-1 clear", "-m", "1"], batch);
+    assert!(ok);
+    assert!(stderr.contains("warning: no GT1 segment"), "{stderr}");
+
+    // A payload that is not ER7 has no segments.
+    let directory = cli_support::TestDirectory::new();
+    let policy = directory.path().join("pass.policy");
+    std::fs::write(&policy, "PID-5 clear\nunrecognised pass\n").unwrap();
+    let policy = policy.to_string_lossy().into_owned();
+    let (ok, _, stderr) = cli(&["-p", &policy], "PID-5 is not a message");
+    assert!(ok, "{stderr}");
+    assert!(stderr.contains("warning: no PID segment"), "{stderr}");
+
+    // A run that fails says why, and nothing else.
+    let (ok, _, stderr) = cli(&["-r", "PDI-5 clear"], "not a message");
+    assert!(!ok);
+    assert!(stderr.starts_with("er7-redact: error: "), "{stderr}");
+    assert_eq!(stderr.lines().count(), 1, "{stderr}");
+}
+
+#[test]
 fn cli_a_policy_that_changes_nothing_is_not_an_error() {
     // Spec §10.4: the message simply carried none of the positions the
     // policy names, which is not a failure.
-    let (ok, stdout, stderr) = cli(&["-r", "ZZZ-1 clear"], ORU);
+    let (ok, stdout, _) = cli(&["-r", "ZZZ-1 clear"], ORU);
     assert!(ok);
-    assert!(stderr.is_empty(), "{stderr}");
     assert_eq!(stdout, format!("{ORU}\r"));
 
     let (ok, stdout, _) = cli(&["-r", "ZZZ-1 clear", "--report"], ORU);

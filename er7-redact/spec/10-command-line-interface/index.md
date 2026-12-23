@@ -8,7 +8,8 @@ detail: scripts depend on it, so it is specified here and pinned by the
 `cli_*` tests in `tests/main.rs`.
 
 The CLI adds **no behaviour** of its own. Everything it writes is the
-library's output, formatted ([§1.1](../01-purpose-and-scope/index.md)).
+library's output, formatted ([§1.1](../01-purpose-and-scope/index.md)),
+except for one warning ([§10.4](#104-exit-codes-and-diagnostics)).
 
 ## 10.1 Synopsis
 
@@ -242,7 +243,7 @@ uses the selected segment terminator on files and pipes on every platform.
 | 0 | success |
 | 1 | any error: bad arguments, an unreadable policy or input, a message that failed to parse, or an unwritable output |
 
-Diagnostics go to standard error, prefixed `er7-redact: error: `, one
+An error goes to standard error, prefixed `er7-redact: error: `, one
 line. A message that failed to parse is identified by its 1-based position
 in the input:
 
@@ -277,6 +278,30 @@ every payload is redacted before any is written.
 out unchanged and the run exits 0 — the message simply carried none of the
 positions the policy names (D8). A script that needs to know should use
 `--report` and test for empty output.
+
+**A rule whose segment is nowhere in the input gets a warning** (D8,
+[§2.5](../02-redaction-model/index.md)), because it may be mistyped. There is
+one line on standard error for each such segment, in rule order, listing the
+rules that named it:
+
+```
+er7-redact: warning: no PDI segment in the input, so nothing was done for PDI-5, PDI-7
+er7-redact: warning: no OBX[9] segment in the input, so nothing was done for OBX[9]-5
+```
+
+- It covers rules from `--policy` and `--rule`. The built-in policies name
+  segments that most messages lack, and cannot be mistyped, so they never
+  cause one.
+- The input is every payload the run used: a segment in any message of a
+  batch is enough, and with `--message` only that message counts. A payload
+  that is not ER7 has no segments.
+- It is about segments only. A field the segment lacks causes no warning,
+  since senders leave fields out all the time.
+- It is the same for `--report` and `--uncovered`. `--show-policy` reads no
+  input, so it gives none.
+- The exit code stays 0, and standard output is unchanged. A run that fails
+  writes its error and no warning.
+- It quotes the policy and never the input.
 
 A closed output pipe (`er7-redact … | head -3`) exits 0 rather than
 reporting a broken-pipe error, which is what every other Unix filter does.

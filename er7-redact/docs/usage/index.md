@@ -212,7 +212,9 @@ same before pasting `change.path` from your own code into a ticket:
 
 An empty report means nothing was found to redact. That is either good news
 or a wrong policy, and the crate does not presume to say which; read it
-before sharing the message.
+before sharing the message. The command does warn on standard error when a
+rule of yours names a segment that is nowhere in the input, since `PDI-5` may
+be a mistyped `PID-5`.
 
 ## 8. What this does not do
 

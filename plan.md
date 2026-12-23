@@ -105,7 +105,8 @@ can turn redaction off without any error. Items are in
    show rules that matched nothing, and stop an error from printing input
    text. This comes first because the failure exposes patient data. 0.8.0 was
    published with the fault, and changing how a policy line is read is a
-   breaking change, so the fix needs 0.9.0. The fix is written; T9 is open.
+   breaking change, so the fix needs 0.9.0. The fix is written. The warning for
+   rules that matched nothing (T9) is written too, for the version after it.
 2. **Finish the current release.** Approve `er7` 0.6.0, which the
    documentation already describes, and push the four missing tags. This does
    not wait for item 1.
@@ -117,9 +118,9 @@ can turn redaction off without any error. Items are in
 5. **Tidy up.** Small command-line gaps, one unnecessary cost in `validate`,
    and documents that still describe three crates.
 
-Two decisions are the maintainer's: whether D8 should allow a notice for a
-rule that matched nothing (`er7-redact` T9), and whether `Rule::new` stays
-open to non-standard segment names (T8).
+Two decisions were the maintainer's: whether D8 should allow a notice for a
+rule that matched nothing (`er7-redact` T9: yes, decided 2026-12-23), and
+whether `Rule::new` stays open to non-standard segment names (T8).
 
 ## Workstreams — professionalization (2026-08 onward)
 

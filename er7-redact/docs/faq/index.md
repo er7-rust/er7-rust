@@ -131,6 +131,17 @@ one: a rule for `GT1` against a message with no guarantor segment has to be
 a no-op, or every policy would need a variant per message type. Use
 `--report` and test for empty output if a script needs to know.
 
+If one of your own rules names a segment that is nowhere in the input, the
+command also warns on standard error, because the name may be mistyped:
+
+```
+er7-redact: warning: no PDI segment in the input, so nothing was done for PDI-5
+```
+
+If the segment really is absent, ignore the warning. If you meant `PID`, the
+patient's name is still in the output
+([spec §10.4](../../spec/10-command-line-interface/index.md)).
+
 ## Will the built-in policy change?
 
 It may **grow** in a minor release, and never shrink

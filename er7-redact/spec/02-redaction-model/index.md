@@ -110,14 +110,19 @@ into it.
 
 ## 2.5 A rule that matches nothing [D8]
 
-Not an error, and not a warning. A policy is written against a family of
-messages, not one message: a policy covering `GT1` applied to a message
-with no guarantor segment must simply do nothing, or every policy would
-need a variant per message type.
+Not an error. A policy is written against a family of messages, not one
+message: a policy covering `GT1` applied to a message with no guarantor
+segment must simply do nothing, or every policy would need a variant per
+message type.
 
-This is about a segment one message lacks. A policy line naming a segment
-that is not the standard three-character shape is refused when it is read
-(D27, [§6.4](../06-policy-file-format/index.md)).
+A mistyped rule looks the same. A segment that is not the standard
+three-character shape is refused when a policy line is read (D27,
+[§6.4](../06-policy-file-format/index.md)), but `PDI-5` for `PID-5` has that
+shape, matches nothing, and leaves the patient's name in place. Only the
+person who wrote the rule can tell the two apart, so the CLI asks them: it
+warns, and still succeeds
+([§10.4](../10-command-line-interface/index.md)). The library does not warn;
+`Policy::rules` and the message give a Rust caller the same facts.
 
 The [report](../08-report/index.md) is where this becomes visible: a rule
 that matched nothing contributes no rows, so an empty report means nothing
