@@ -36,13 +36,21 @@ jobs:
           bin/winget-manifest dist winget
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: update winget
-        shell: pwsh
+        # Windows PowerShell, because Add-AppxPackage is its own module.
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          # The image's winget can be too old to know the manifest's schema.
+          # The image's winget can be too old to know the manifest's schema, and
+          # Repair-WinGetPackageManager cannot replace it there.
           $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
-          Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery
-          Repair-WinGetPackageManager -Latest -Force -AllUsers
+          gh release download --repo microsoft/winget-cli --dir client --pattern '*.msixbundle' --pattern DesktopAppInstaller_Dependencies.zip
+          if ($LASTEXITCODE -ne 0) { throw 'cannot download winget' }
+          Expand-Archive client/DesktopAppInstaller_Dependencies.zip client/dependencies
+          Add-AppxPackage -Path (Get-Item client/*.msixbundle).FullName `
+            -DependencyPath (Get-ChildItem client/dependencies/x64/*.appx).FullName `
+            -ForceApplicationShutdown
           winget --version
       - name: validate the manifest
         shell: pwsh
