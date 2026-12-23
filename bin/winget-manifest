@@ -34,7 +34,7 @@ for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc; do
 done
 
 id=er7-rust.er7
-schema=1.12.0
+schema=1.28.0
 repository=https://github.com/er7-rust/er7-rust
 tag="er7-cli-v$version"
 mkdir -p "$out"
