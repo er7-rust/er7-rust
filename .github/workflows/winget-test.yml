@@ -35,14 +35,14 @@ jobs:
           gh release download "er7-cli-v$version" --pattern '*.zip' --dir dist
           bin/winget-manifest dist winget
           echo "VERSION=$version" >> "$GITHUB_ENV"
-      - name: set up winget
+      - name: update winget
         shell: pwsh
         run: |
-          if (-not (Get-Command winget -ErrorAction Ignore)) {
-            $ProgressPreference = 'SilentlyContinue'
-            Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery
-            Repair-WinGetPackageManager -AllUsers
-          }
+          # The image's winget can be too old to know the manifest's schema.
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery
+          Repair-WinGetPackageManager -Latest -Force -AllUsers
           winget --version
       - name: validate the manifest
         shell: pwsh

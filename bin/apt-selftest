@@ -28,6 +28,13 @@ export GNUPGHOME="$tmp/gnupg"
 mkdir -m 700 "$GNUPGHOME"
 gpg --batch --quiet --passphrase '' --quick-gen-key 'er7 selftest <selftest@example.invalid>' ed25519 sign never
 if bin/build-apt-repository "$tmp/repo" "$tmp"/out/*.deb > /dev/null 2>&1; then fail "built unsigned"; fi
+mkdir "$tmp/broken"
+printf '#!/bin/sh\nexit 1\n' > "$tmp/broken/shasum"
+chmod +x "$tmp/broken/shasum"
+if PATH="$tmp/broken:$PATH" APT_SIGNING_KEY=selftest@example.invalid \
+    bin/build-apt-repository "$tmp/repo" "$tmp"/out/*.deb > /dev/null 2>&1; then
+    fail "accepted a failed checksum"
+fi
 APT_SIGNING_KEY=selftest@example.invalid bin/build-apt-repository "$tmp/repo" "$tmp"/out/*.deb > /dev/null
 
 packages="$tmp/repo/dists/stable/main/binary-amd64/Packages"

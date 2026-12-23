@@ -19,10 +19,18 @@ license=$(field license)
 [ -n "$version" ] || { echo "winget-manifest: no version in er7-cli/Cargo.toml" >&2; exit 1; }
 [ -n "$license" ] || { echo "winget-manifest: no license in er7-cli/Cargo.toml" >&2; exit 1; }
 
+# checksum FILE: its SHA-256, in capitals. Git Bash has only sha256sum.
+checksum() {
+    if command -v shasum > /dev/null; then shasum -a 256 "$1"; else sha256sum "$1"; fi |
+        cut -d ' ' -f 1 | tr a-f A-F
+}
+
 # Check every archive before writing anything.
 for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc; do
     archive="$dir/er7-$version-$target.zip"
     [ -s "$archive" ] || { echo "winget-manifest: no such file, or empty: $archive" >&2; exit 2; }
+    sha=$(checksum "$archive")
+    [ "${#sha}" -eq 64 ] || { echo "winget-manifest: cannot compute the SHA-256 of $archive" >&2; exit 1; }
 done
 
 id=er7-rust.er7
@@ -45,7 +53,7 @@ installer() {
     archive="er7-$version-$2.zip"
     echo "- Architecture: $1"
     echo "  InstallerUrl: $repository/releases/download/$tag/$archive"
-    echo "  InstallerSha256: $(shasum -a 256 "$dir/$archive" | cut -d ' ' -f 1 | tr a-f A-F)"
+    echo "  InstallerSha256: $(checksum "$dir/$archive")"
 }
 
 {

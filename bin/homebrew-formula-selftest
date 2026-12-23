@@ -31,6 +31,10 @@ if command -v ruby > /dev/null; then
 fi
 if bin/homebrew-formula > /dev/null 2>&1; then fail "accepted no argument"; fi
 if bin/homebrew-formula "$tmp/missing" > /dev/null 2>&1; then fail "accepted a missing directory"; fi
+mkdir "$tmp/broken"
+printf '#!/bin/sh\nexit 1\n' > "$tmp/broken/shasum"
+chmod +x "$tmp/broken/shasum"
+if PATH="$tmp/broken:$PATH" bin/homebrew-formula "$tmp/dist" > /dev/null 2>&1; then fail "accepted a failed checksum"; fi
 rm "$tmp/dist/er7-$version-x86_64-apple-darwin.tar.gz"
 if bin/homebrew-formula "$tmp/dist" > /dev/null 2>&1; then fail "accepted a missing archive"; fi
 

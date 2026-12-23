@@ -20,6 +20,9 @@ for target in aarch64-apple-darwin x86_64-apple-darwin \
     [ -s "$archive" ] || { echo "homebrew-formula: no such file, or empty: $archive" >&2; exit 2; }
 done
 
+# In a here-document a failed checksum would only be an empty one.
+printf '' | shasum -a 256 > /dev/null || { echo "homebrew-formula: shasum does not work" >&2; exit 1; }
+
 # stanza TARGET: the url and sha256 lines for one platform.
 stanza() {
     archive="er7-$version-$1.tar.gz"

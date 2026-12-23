@@ -11,6 +11,9 @@ out=$1
 shift
 [ ! -e "$out" ] || { echo "build-apt-repository: already exists: $out" >&2; exit 2; }
 
+# Inside echo a failed checksum would only be an empty one.
+printf '' | shasum -a 256 > /dev/null || { echo "build-apt-repository: shasum does not work" >&2; exit 1; }
+
 pool=pool/main/e/er7
 dist="$out/dists/stable"
 mkdir -p "$out/$pool"
