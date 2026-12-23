@@ -73,7 +73,7 @@ Re-evaluated 2026-11-19 against the crates.io team's current
 | ------- | -------------- | -------------- |
 | GitHub Actions | Supported | GitHub is the canonical repository and already runs this workspace's CI. |
 | GitLab.com CI/CD | Supported in public beta | The GitLab repository is a source mirror; it does not need a second publishing job. |
-| Codeberg/Forgejo | Not supported by crates.io | The Codeberg repository is also a source mirror, so this does not prevent a GitHub release job from eliminating the crates.io API token. |
+| Codefloe/Forgejo | Not supported by crates.io | The Codefloe repository is also a source mirror, so this does not prevent a GitHub release job from eliminating the crates.io API token. |
 | crates.io | Supported destination | This is the only package registry to which the three Rust crates publish. |
 | npm | Not a release destination | The website's private JavaScript dependencies are build inputs; this project does not publish an npm package. |
 

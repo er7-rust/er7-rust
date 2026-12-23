@@ -26,7 +26,7 @@ owner is the maintainer (see [MAINTAINERS.md](../../../MAINTAINERS.md)).
 | Use | Algorithm | Other end | At risk | Note |
 | --- | --------- | --------- | ------- | ---- |
 | Commit and tag signatures, [`allowed_signers`](../../../allowed_signers) | Ed25519 (SSH signature) | Anyone who verifies | Later | Long-lived. The file can list more than one key |
-| `git` over SSH to the four forges | See §16.3 | GitHub, GitLab, Codeberg, CodeFloe | Host keys: later | Key exchange measured as hybrid |
+| `git` over SSH to the three forges | See §16.3 | GitHub, GitLab, Codefloe | Host keys: later | Key exchange measured as hybrid |
 | `git` and `gh` over HTTPS, GitHub private vulnerability reports | TLS | GitHub | **Now** | `github.com` and `api.github.com` refused the hybrid (§16.3). Tokens and unpublished reports cross these |
 | Cargo downloads and publishing | TLS | crates.io | No, as measured | Hybrid |
 | Site dependencies | TLS | registry.npmjs.org | No, as measured | Hybrid (re-measured 2026-12-20) |
@@ -48,7 +48,6 @@ result holds for that day and that network path.
 | `github.com` | Refused (2026-12-04, 2026-12-20) | `mlkem768x25519-sha256` |
 | `api.github.com` | Refused (2026-12-04, 2026-12-20) | |
 | `gitlab.com` | Negotiated | `mlkem768x25519-sha256` |
-| `codeberg.org` | Negotiated | `mlkem768x25519-sha256` |
 | `codefloe.com` | Negotiated | `mlkem768x25519-sha256` (was `sntrup761x25519-sha512@openssh.com` on 2026-12-04) |
 | `crates.io`, `index.crates.io`, `static.crates.io` | Negotiated | |
 | `static.rust-lang.org`, `docs.rs`, `er7-rust.github.io` | Negotiated | |

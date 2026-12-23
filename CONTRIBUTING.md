@@ -76,7 +76,7 @@ None of these need permission, and none need Rust.
 ## Where to file
 
 - **Issues and pull requests**: <https://github.com/er7-rust/er7-rust>.
-- **GitLab and Codeberg carry mirrors**; issues live on GitHub.
+- **GitLab and Codefloe carry mirrors**; issues live on GitHub.
 - **Which crate?** If you are unsure, file it anyway and say what you were
   doing. Sorting it out is the maintainer's job, not yours.
   - Delimiters, escapes, path syntax, byte-for-byte rendering, the

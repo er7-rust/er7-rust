@@ -234,7 +234,7 @@ chmod +x "$kache_repo/bin/"*
 	assert_eq "$keep_line" "WRAP=kache|BUILD_WRAP=|RUSTDOC=|RUNNER=kache test-runner" "CI_KEEP_CACHE=1 preserve"
 )
 
-# 4. Isolated temp-repo 4-mirror .githooks/pre-push stamp deduplication.
+# 4. Isolated temp-repo multi-mirror .githooks/pre-push stamp deduplication.
 hook_repo="$tmpdir/hook-repo"
 mkdir -p "$hook_repo/.githooks" "$hook_repo/bin"
 cp "$root/.githooks/pre-push" "$hook_repo/.githooks/pre-push"
@@ -266,15 +266,14 @@ chmod +x "$hook_repo/.githooks/pre-push" "$hook_repo/bin/ci-local"
 	printf '0\n' >"$COUNTER_FILE"
 	: >"$ARGS_FILE"
 
-	# Simulate 4-mirror push (github, gitlab, codefloe, codeberg)
+	# Simulate a multi-mirror push (github, gitlab, codefloe)
 	for url in \
 		"git@github.com:example/repo.git" \
 		"git@gitlab.com:example/repo.git" \
-		"git@codefloe.com:example/repo.git" \
-		"git@codeberg.org:example/repo.git"; do
+		"git@codefloe.com:example/repo.git"; do
 		"$hook_repo/.githooks/pre-push" origin "$url" </dev/null >/dev/null
 	done
-	assert_eq "$(cat "$COUNTER_FILE")" "1" "4-mirror deduplication count"
+	assert_eq "$(cat "$COUNTER_FILE")" "1" "multi-mirror deduplication count"
 
 	# Stamp file exists in git-dir.
 	stamp_path="$(git rev-parse --git-dir)/ci-local-pre-push.stamp"
@@ -322,4 +321,4 @@ chmod +x "$hook_repo/.githooks/pre-push" "$hook_repo/bin/ci-local"
 	assert_eq "$(cat "$ARGS_FILE")" "--smoke" "changed mode without a base checks everything"
 )
 
-echo "test-ci-local passed: ci-changes, ci-local, docs-only zero-Cargo skip, kache sanitization, and 4-mirror pre-push deduplication."
+echo "test-ci-local passed: ci-changes, ci-local, docs-only zero-Cargo skip, kache sanitization, and multi-mirror pre-push deduplication."

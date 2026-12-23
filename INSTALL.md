@@ -163,7 +163,7 @@ done
 
 Mirrors of the repository are on
 [GitLab](https://gitlab.com/er7-rust) and
-[Codeberg](https://codeberg.org/er7-rust); issues live on GitHub.
+[Codefloe](https://codefloe.com/er7-rust); issues live on GitHub.
 
 ## Requirements
 

@@ -13,8 +13,8 @@ None of these optimizations weaken any gate: `-D warnings` remains enabled on Cl
 | Nextest profiles | [`.config/nextest.toml`](../../../.config/nextest.toml) | Keeps `retries = 0` on `default` and `ci`; adds `smoke` (`retries = 0`, `fail-fast = true`, `status-level = "fail"`, `final-status-level = "slow"`). |
 | Change classifier | [`bin/ci-changes`](../../../bin/ci-changes) | Classifies changed files (`--stdin`, `--base REF`, or working tree plus untracked) into `rust`, `crates`, `docs`, `site`, `scripts`, `ci`, and `benches`. |
 | Tiered local runner | [`bin/ci-local`](../../../bin/ci-local) | Runs `--smoke` (default), `--changed [BASE]`, `--fast`, or `--full`, with `--list`, `--keep-going`, `CARGO_NEXTEST=0`, and clean-room wrapper sanitization (`CI_KEEP_CACHE=1` opt-out). |
-| Self-test suite | [`bin/test-ci-local`](../../../bin/test-ci-local) | Verifies `bin/ci-changes`, `bin/ci-local --list`, docs-only zero-Cargo skipping, wrapper sanitization, and 4-mirror `.githooks/pre-push` stamp deduplication in isolated temporary repositories. |
-| Pre-push hook and installer | [`.githooks/pre-push`](../../../.githooks/pre-push), [`bin/install-hooks`](../../../bin/install-hooks) | Configures `core.hooksPath` to `.githooks` and deduplicates 4-mirror pushes via `$(git rev-parse --git-dir)/ci-local-pre-push.stamp`. |
+| Self-test suite | [`bin/test-ci-local`](../../../bin/test-ci-local) | Verifies `bin/ci-changes`, `bin/ci-local --list`, docs-only zero-Cargo skipping, wrapper sanitization, and multi-mirror `.githooks/pre-push` stamp deduplication in isolated temporary repositories. |
+| Pre-push hook and installer | [`.githooks/pre-push`](../../../.githooks/pre-push), [`bin/install-hooks`](../../../bin/install-hooks) | Configures `core.hooksPath` to `.githooks` and deduplicates multi-mirror pushes via `$(git rev-parse --git-dir)/ci-local-pre-push.stamp`. |
 | Make targets | [`Makefile`](../../../Makefile) | Exposes `smoke`, `test-changed`, `ci-fast`, `test-ci-local`, and `install-hooks` without altering existing targets. |
 
 ## §17.2 Changed-file classification (`bin/ci-changes`)
@@ -52,7 +52,7 @@ By default, `bin/ci-local` clears ambient compiler/runner wrappers (`RUSTC_WRAPP
 
 ## §17.4 Multi-mirror `pre-push` deduplication
 
-`origin` pushes to four remotes (`github.com`, `gitlab.com`, `codefloe.com`, and `codeberg.org`), so Git invokes `.githooks/pre-push` four times per `git push origin main`. To avoid repeating the full local run four times for the same revision:
+`origin` pushes to three remotes (`github.com`, `gitlab.com`, and `codefloe.com`), so Git invokes `.githooks/pre-push` three times per `git push origin main`. To avoid repeating the full local run three times for the same revision:
 
 - The hook computes `stamp_key` from `HEAD`, `CI_PRE_PUSH_MODE` (`smoke`, `changed`, `fast`, `full`, or `off`; default `smoke`), and a checksum of `git status --porcelain --untracked-files=all` plus tracked diffs (and a distinct `dry-run` suffix when `CI_PRE_PUSH_DRY_RUN=1`).
 - After the first mirror passes, it writes `stamp_key` to `$(git rev-parse --git-dir)/ci-local-pre-push.stamp`. Subsequent mirror invocations with the same key skip execution cleanly.

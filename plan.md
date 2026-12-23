@@ -84,7 +84,7 @@ covered. The gaps this sentence used to name here, "no CI", "unsigned
 commits", "no SBOM", and "no Trusted Publishing", are closed and are not
 restated as open.
 The Trusted Publishing support matrix was re-evaluated 2026-11-19: source
-mirrors do not each need registry publishing authority, so Codeberg's lack
+mirrors do not each need registry publishing authority, so Codefloe's lack
 of crates.io OIDC support is not a blocker. The project selected and
 implemented a protected, manually dispatched GitHub release workflow. The
 three crates.io mappings and non-publishing OIDC proofs pass. On 2026-11-20

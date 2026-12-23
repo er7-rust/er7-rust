@@ -83,7 +83,7 @@ bin/ci-local --changed [BASE]    # (make test-changed): scope to changed crates;
 bin/ci-local --fast              # (make ci-fast): --smoke plus all tests, doctests, rustdoc, site check
 bin/ci-local --full              # plus clippy --all-features, packaged checks, site build, coverage
 bin/test-ci-local                # (make test-ci-local): self-tests for ci-changes, ci-local, pre-push hook
-bin/install-hooks                # (make install-hooks): set core.hooksPath=.githooks (4-mirror dedup)
+bin/install-hooks                # (make install-hooks): set core.hooksPath=.githooks (multi-mirror dedup)
 ```
 
 `cargo test --workspace` stays the documented gate. Ignored tests stay ignored

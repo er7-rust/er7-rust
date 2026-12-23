@@ -95,9 +95,10 @@ when", in the crate's own spec.
       `er7-cli/spec/`, `er7-core/spec/index.md`, and
       `er7-core/AGENTS/architecture.md`; the no-I/O statement in
       `SECURITY.md`; and `er7/samples` and `er7/fuzz` in `.vscode/README.md`.
-- [ ] **Maintainer: restore the Codeberg mirror or stop naming it.**
-      `codeberg.org/er7-rust` returned 404 on 2026-12-22, so every
-      `git push origin` ends in an error, and `INSTALL.md` links there.
+- [x] **Replace the Codeberg mirror with Codefloe.** `codeberg.org/er7-rust`
+      returned 404, so every `git push origin` ended in an error, and
+      `INSTALL.md` linked there. On 2026-12-23 the maintainer chose
+      `codefloe.com/er7-rust`, which `origin` already pushed to.
 
 ### Command line and fake data, 2026-12-21
 

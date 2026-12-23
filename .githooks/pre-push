@@ -1,5 +1,5 @@
 #!/bin/sh
-# Git pre-push hook with 4-mirror stamp deduplication.
+# Git pre-push hook with multi-mirror stamp deduplication.
 #
 # Environment:
 #   CI_PRE_PUSH_MODE=smoke|changed|fast|full|off  (default: smoke)

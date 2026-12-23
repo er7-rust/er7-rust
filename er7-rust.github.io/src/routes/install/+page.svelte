@@ -163,7 +163,7 @@ done`}</code></pre>
   <div class="prose">
     <p>
       Mirrors of the repository are on <a href="https://gitlab.com/er7-rust">GitLab</a> and
-      <a href="https://codeberg.org/er7-rust">Codeberg</a>; issues live on
+      <a href="https://codefloe.com/er7-rust">Codefloe</a>; issues live on
       <a href={links.repository}>GitHub</a>.
     </p>
   </div>
