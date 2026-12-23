@@ -88,7 +88,12 @@ when", in the crate's own spec.
       `bin/check-sboms`, and add `er7-cli` to the rustdoc step of
       `bin/ci-local` [10].**
 - [x] **Correct the website's dependency statements and crate count [13].**
-- [ ] **Maintainer: publish the site, once `er7-redact` 0.9.0 is on crates.io.**
+- [x] **Publish the site.** Published 2026-12-23 at the maintainer's request,
+      before `er7-redact` 0.9.0 was on crates.io, so it says so.
+- [ ] **Remove the "Not on crates.io yet" notice when `er7` 0.6.0 and
+      `er7-redact` 0.9.0 are on crates.io, and publish the site again.** It is in
+      `src/lib/AwaitingCratesIo.svelte` on the website and its two uses, the
+      website's news page, `INSTALL.md`, and `NEWS.md`.
 - [x] **Correct documents that predate the `er7-core` split [10].** The
       rustdoc loop in `CLAUDE.md`; the crate count and the dependency
       paragraph in `AGENTS.md`; the `er7-cli` source path in `SECURITY.md`,

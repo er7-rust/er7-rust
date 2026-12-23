@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AwaitingCratesIo from '#lib/AwaitingCratesIo.svelte';
   import { crates, versions } from '#lib/site.js';
   import { crateJsonLd, jsonLdScript } from '#lib/schema.js';
   import type { PageData } from './$types';
@@ -132,6 +133,7 @@
       dependency too: <code>cargo add er7 er7-redact</code>.
     </p>
   </div>
+  <AwaitingCratesIo />
 </section>
 
 <section class="section" id="tutorial">

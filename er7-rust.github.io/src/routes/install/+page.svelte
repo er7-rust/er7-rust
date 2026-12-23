@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AwaitingCratesIo from '#lib/AwaitingCratesIo.svelte';
   import { links, version, versions } from '#lib/site.js';
   import type { PageData } from './$types';
 
@@ -34,6 +35,7 @@
   </div>
   <pre><code>{`cargo install er7-cli       # installs \`er7\`
 cargo install er7-redact    # installs \`er7-redact\``}</code></pre>
+  <AwaitingCratesIo />
   <div class="prose">
     <p>
       <code>cargo install</code> puts them in <code>~/.cargo/bin</code>, which Rust&rsquo;s installer
