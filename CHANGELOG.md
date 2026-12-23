@@ -24,6 +24,10 @@ and never lands in a patch
 - `er7-redact`: `--key-file <FILE>` reads the pseudonym key from a file, which
   keeps it out of the process list and shell history. An unusable `--key` is no
   longer repeated in the error message.
+- `er7-cli` 0.2.0, **breaking**: an option that would have no effect is an error.
+  `--raw` with `--normalize`, and `--terminator` without `--normalize`, were
+  accepted and ignored; remove the option from any script that passes it.
+- `er7`: the `cli` feature requires `er7-cli` 0.2.
 - `er7-cli`: the outline and `--query` escape the Unicode characters that
   reorder text, so a terminal cannot show a value in a false order.
 - `er7-cli`: releases include Windows archives for x64 and arm64, and

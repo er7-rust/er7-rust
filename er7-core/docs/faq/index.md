@@ -82,7 +82,7 @@ output. The CLI's `--normalize` does exactly that.
 ## Why does a message print as one line?
 
 ER7 terminates segments with a carriage return, so a terminal draws them on
-top of each other. Use `--terminator lf` on the CLI, or
+top of each other. Use `--normalize --terminator lf` on the CLI, or
 `Terminator::Lf` in `RenderOptions`, when you want to read it.
 
 ## What is the difference between `to_er7` and `to_text`?

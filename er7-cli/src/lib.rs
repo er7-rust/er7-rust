@@ -53,8 +53,10 @@ Options:
                            or OBX[2]-5; may be given more than once
   -n, --normalize          Rewrite the input as canonical ER7
   -m, --message <N>        Use only the Nth message of the input
-  -r, --raw                Show text as sent, without decoding escapes
-  -t, --terminator <KIND>  Segment terminator to write: cr (default), lf, crlf
+  -r, --raw                Show text as sent, without decoding escapes;
+                           not with --normalize
+  -t, --terminator <KIND>  Segment terminator for --normalize to write:
+                           cr (default), lf, crlf
       --max-bytes <BYTES>  Refuse input larger than BYTES bytes
   -o, --output <FILE>      Write to FILE instead of standard output
   -h, --help               Print help
@@ -255,6 +257,7 @@ fn parse_args() -> Result<Parsed, Exit> {
             }
         }
     };
+    let terminator_given = arguments.terminator.is_some();
     let terminator = match arguments.terminator {
         None => Terminator::Cr,
         Some(value) => {
@@ -283,6 +286,17 @@ fn parse_args() -> Result<Parsed, Exit> {
     }
     if arguments.normalize && !queries.is_empty() {
         return fail("--normalize and --query ask for different output; choose one");
+    }
+    // An ignored option would hide a mistake in a script (spec C6).
+    if arguments.normalize && arguments.raw {
+        return fail(
+            "--raw has no effect with --normalize, which always writes text as sent; remove --raw",
+        );
+    }
+    if terminator_given && !arguments.normalize {
+        return fail(
+            "--terminator has no effect without --normalize; add --normalize or remove --terminator",
+        );
     }
     let action = if arguments.normalize {
         Action::Normalize

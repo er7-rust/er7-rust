@@ -1,4 +1,4 @@
-//! The `er7` command, run as a process (spec C1-C5).
+//! The `er7` command, run as a process (spec C1-C6).
 
 #[path = "../../er7-core/tests/support/cli.rs"]
 mod cli_support;
@@ -191,6 +191,47 @@ fn cli_rejects_invalid_and_incomplete_arguments() {
         assert!(!ok, "expected {args:?} to fail");
         assert!(stdout.is_empty(), "{args:?}: {stdout}");
         assert!(stderr.contains(expected), "{args:?}: {stderr}");
+    }
+}
+
+/// C6: an option that would have no effect is refused, not ignored.
+#[test]
+fn cli_rejects_options_that_have_no_effect() {
+    let raw = "er7: error: --raw has no effect with --normalize, which always writes text as sent; remove --raw\n";
+    let terminator = "er7: error: --terminator has no effect without --normalize; add --normalize or remove --terminator\n";
+    for (args, expected) in [
+        (&["--raw", "--normalize"][..], raw),
+        (&["-n", "-r", "-t", "lf"][..], raw),
+        (&["--terminator", "lf"][..], terminator),
+        // The default, spelled out, has no effect either.
+        (&["-t", "cr"][..], terminator),
+        (&["-t", "crlf", "-q", "PID-5.1"][..], terminator),
+        (&["-t", "lf", "--raw"][..], terminator),
+    ] {
+        let (ok, stdout, stderr) = cli(args, ORU);
+        assert!(!ok, "expected {args:?} to fail");
+        assert_eq!(stdout, "", "{args:?}");
+        assert_eq!(stderr, expected, "{args:?}");
+    }
+
+    // Other mistakes keep their own diagnostics.
+    for (args, expected) in [
+        (&["-t", "line"][..], "wants cr, lf, or crlf"),
+        (&["-n", "-q", "PID-5", "-r"][..], "choose one"),
+    ] {
+        let (ok, _, stderr) = cli(args, ORU);
+        assert!(!ok, "expected {args:?} to fail");
+        assert!(stderr.contains(expected), "{args:?}: {stderr}");
+    }
+
+    // Where they do have an effect, both still work.
+    for args in [
+        &["--raw"][..],
+        &["-r", "-q", "PID-5.1"][..],
+        &["-n", "-t", "lf"][..],
+    ] {
+        let (ok, _, stderr) = cli(args, ORU);
+        assert!(ok, "{args:?}: {stderr}");
     }
 }
 

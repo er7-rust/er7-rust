@@ -77,8 +77,8 @@ when", in the crate's own spec.
 - [x] **`er7-core` T9 and T10: document what `validate` rejects, and stop it
       rendering every segment [7, 8].**
 - [x] **`er7-cli` CT2: escape direction controls in the outline [9].**
-- [ ] **`er7-cli` CT1: ignored options [9].** Making one an error is a
-      breaking change.
+- [x] **`er7-cli` CT1: ignored options are errors [9].** Breaking, so the
+      version is 0.2.0.
 - [x] **Compare `rust-version` across all eight manifests in CI [10].** See
       [`spec/rust-msrv-n-minus-2`](spec/rust-msrv-n-minus-2/index.md).
 - [x] **Turn signing off before the commit in `bin/test-ci-local` [12].** It

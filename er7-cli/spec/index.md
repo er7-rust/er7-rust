@@ -15,6 +15,7 @@ section numbers so that citations stay valid.
 | C3 | Every error exits 1 with one line starting `er7: error: ` (§12.4) | `cli_rejects_invalid_and_incomplete_arguments`, `cli_fake_rejects_bad_arguments` |
 | C4 | `--output` replaces a file in one step (§12.4) | `a_failed_output_write_leaves_the_destination_alone` |
 | C5 | `er7 fake` writes synthetic messages (§12.6) | `cli_fake_writes_readable_messages`, `cli_fake_honours_terminator_and_output` |
+| C6 | An option that would have no effect is an error (§12.1) | `cli_rejects_options_that_have_no_effect` |
 
 # 12. Command-line interface
 
@@ -53,8 +54,8 @@ message late in a batch fails the run rather than producing half an output.
 | `-q, --query <PATH>` | print the values at an HL7® path, one per line; may be repeated, and outputs appear in the order the options were given |
 | `-n, --normalize` | rewrite the input as canonical ER7 ([§7.2](../../er7-core/spec/07-writing/index.md)), with a trailing terminator on every message |
 | `-m, --message <N>` | use only the Nth message of the input, counting from 1 |
-| `-r, --raw` | show text as sent, without decoding escape sequences |
-| `-t, --terminator <KIND>` | segment terminator to write: `cr` (default), `lf`, `crlf` |
+| `-r, --raw` | show text as sent, without decoding escape sequences; not with `--normalize` |
+| `-t, --terminator <KIND>` | segment terminator for `--normalize` to write: `cr` (default), `lf`, `crlf` |
 | `--max-bytes <BYTES>` | refuse input larger than `BYTES` bytes (a positive integer) |
 | `-o, --output <FILE>` | write to `FILE` instead of standard output |
 | `-h, --help` | print usage |
@@ -62,6 +63,16 @@ message late in a batch fails the run rather than producing half an output.
 
 Combining `--query` with `--normalize` is an error: they ask for different
 output, and silently preferring one would hide a mistake in a script.
+
+For the same reason, an option that would have no effect is an error:
+
+- `--raw` with `--normalize`, because the normalizer always writes text as it
+  was sent.
+- `--terminator` without `--normalize`, because the outline and `--query`
+  always write one line per value. This includes `--terminator cr`, the default.
+
+An option's value is checked first, so `--terminator line` is reported as a bad
+value whatever else was given. Version 0.1 accepted and ignored both options.
 
 ## 12.2 Actions
 
@@ -210,12 +221,7 @@ ends with the same error.
 ## 12.8 Open tasks
 
 From the [audit of 2026-12-22](../../docs/audits/2026-12-22.md), finding 9.
-Task IDs are never reused; the next is **CT3**.
-
-- **CT1. Stop ignoring options that have no effect.** `--raw` with
-  `--normalize`, and `--terminator` without `--normalize`, are accepted and
-  ignored. *Done when* §12.1 says for each whether it is an error, and tests
-  pin it. Making one an error is a breaking change (§12.5).
+Task IDs are never reused; the next is **CT3**. Nothing is open.
 
 ---
 

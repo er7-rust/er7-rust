@@ -63,8 +63,8 @@ cargo run -- --help
 ```
 
 Because ER7 uses carriage returns, a message printed with the default
-terminator looks like one line in a terminal. Add `-t lf` when you want to
-read it.
+terminator looks like one line in a terminal. Add `-t lf` to `--normalize`
+when you want to read it.
 
 ## Running examples
 
