@@ -96,6 +96,8 @@ jobs:
         run: bin/test-ci-local
       - name: self-test the Homebrew formula generator
         run: bin/homebrew-formula-selftest
+      - name: self-test the winget manifest generator
+        run: bin/winget-manifest-selftest
       - name: self-test the Debian package and apt repository builders
         run: bin/apt-selftest
       - name: clean phase 1's target/ before building criterion
@@ -193,6 +195,10 @@ jobs:
         with:
           toolchain: stable
       - run: cargo +stable test --locked -p er7 -p er7-core -p er7-redact -p er7-cli --test main
+      # What the release workflow runs, so a release does not find it broken.
+      - name: package the Windows archive
+        shell: bash
+        run: bin/package-windows x86_64-pc-windows-msvc target/dist
 
   # The declared floor (rust-version in every publishable crate's own
   # Cargo.toml) actually builds and tests, so the pin cannot silently

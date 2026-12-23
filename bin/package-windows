@@ -1,0 +1,40 @@
+#!/bin/sh
+# Builds er7.exe for one Windows target and zips it with its licence notices.
+# See spec/winget/index.md. Runs in Git Bash on Windows; needs Python and 7-Zip.
+#
+# Usage: bin/package-windows TARGET OUTDIR
+#   writes OUTDIR/er7-<version>-TARGET.zip
+set -eu
+
+[ "$#" -eq 2 ] || { echo "usage: bin/package-windows TARGET OUTDIR" >&2; exit 2; }
+target=$1
+mkdir -p "$2"
+out=$(cd "$2" && pwd)
+cd "$(dirname "$0")/.."
+
+# A Windows checkout may have CRLF line endings.
+version=$(tr -d '\r' < er7-cli/Cargo.toml | sed -n 's/^version = "\(.*\)"$/\1/p')
+[ -n "$version" ] || { echo "package-windows: no version in er7-cli/Cargo.toml" >&2; exit 1; }
+
+rustup target add "$target"
+# Link the C runtime in, so that er7.exe needs no Visual C++ redistributable.
+RUSTFLAGS="-C target-feature=+crt-static" \
+    cargo build --release --locked -p er7-cli --target "$target"
+
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+cp "target/$target/release/er7.exe" er7-cli/LICENSE.md "$stage/"
+if grep -qai 'vcruntime140' "$stage/er7.exe"; then
+    echo "package-windows: er7.exe needs VCRUNTIME140.dll" >&2
+    exit 1
+fi
+PYTHONUTF8=1 python bin/third-party-notices > "$stage/THIRD-PARTY-NOTICES.txt"
+
+"$stage/er7.exe" fake --seed 1 > "$stage/fake.hl7"
+event=$("$stage/er7.exe" -q MSH-9 "$stage/fake.hl7" | tr -d '\r')
+[ "$event" = "ADT^A01^ADT_A01" ] || { echo "package-windows: er7.exe read MSH-9 as: $event" >&2; exit 1; }
+
+zip="$out/er7-$version-$target.zip"
+rm -f "$zip"
+(cd "$stage" && 7z a -bso0 "$zip" er7.exe LICENSE.md THIRD-PARTY-NOTICES.txt)
+echo "$zip"

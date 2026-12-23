@@ -40,6 +40,7 @@ specific crate does.
 | [§17 Test and local CI optimizations](tests/optimizations/index.md) | Tiered local CI (`bin/ci-local`), changed-file scoping (`bin/ci-changes`), `nextest` `smoke` profile, wrapper sanitization, 4-mirror `pre-push` stamp deduplication, measured timings, and what stays deferred to hosted CI |
 | [§18 Homebrew](homebrew/index.md) | The `er7` formula: tap, generator, publishing steps, and why plain `brew install er7` is not yet possible |
 | [§19 apt](apt/index.md) | The `er7` Debian package: static binaries, signed repository, publishing steps, and why a fresh system needs the repository added first |
+| [§20 winget](winget/index.md) | The `er7` package for Windows: archives, manifest generator, and publishing steps |
 
 ## What belongs here vs. in a crate's own spec
 

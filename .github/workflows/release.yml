@@ -1,6 +1,6 @@
 # Build the er7 command for a signed er7-cli tag and attach the archives to a
-# GitHub release, which the Homebrew formula installs. It publishes no crate.
-# See spec/homebrew/index.md.
+# GitHub release, which the Homebrew formula and the winget package install. It
+# publishes no crate. See spec/homebrew/index.md and spec/winget/index.md.
 
 name: release binaries
 run-name: release ${{ inputs.tag || github.ref_name }}
@@ -68,6 +68,8 @@ jobs:
           - { os: macos-latest, target: x86_64-apple-darwin }
           - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc }
     steps:
       # The tagged source is what gets built; the packaging tools come from main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -80,7 +82,17 @@ jobs:
           ref: main
           path: tools
           persist-credentials: false
+      - name: build and package for Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          cp tools/bin/third-party-notices tools/bin/package-windows source/bin/
+          source/bin/package-windows "$TARGET" dist
       - name: build and package
+        if: runner.os != 'Windows'
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
@@ -100,7 +112,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: er7-${{ matrix.target }}
-          path: dist/*.tar.gz
+          path: dist/er7-*
           if-no-files-found: error
 
   release:
@@ -118,10 +130,10 @@ jobs:
           path: dist
           merge-multiple: true
       - name: checksums
-        run: cd dist && sha256sum er7-*.tar.gz >SHA256SUMS && cat SHA256SUMS
+        run: cd dist && sha256sum er7-* >SHA256SUMS && cat SHA256SUMS
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
-          subject-path: dist/er7-*.tar.gz
+          subject-path: dist/er7-*
       # Fails if the release exists: published archives are never replaced.
       - name: create the release
         env:

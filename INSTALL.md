@@ -25,11 +25,13 @@ cargo install er7-cli       # installs `er7`
 cargo install er7-redact    # installs `er7-redact`
 ```
 
-The `er7` command now comes from the `cargo install er7` no longer installs a command: `er7` is a library.
+The `er7` command comes from `er7-cli`. `cargo install er7` no longer installs
+a command: `er7` is a library.
 
 With [Homebrew](spec/homebrew/index.md): `brew install er7-rust/tap/er7`.
 A Debian package can be built from a checkout ([`spec/apt/`](spec/apt/index.md));
-no apt repository is published yet.
+no apt repository is published yet. A winget package for Windows is prepared
+([`spec/winget/`](spec/winget/index.md)), but not published yet.
 
 `cargo install` puts them in `~/.cargo/bin`, which Rust's installer adds to
 your `PATH`.

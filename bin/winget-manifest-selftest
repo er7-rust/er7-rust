@@ -1,0 +1,46 @@
+#!/bin/sh
+# Tests bin/winget-manifest. See spec/winget/index.md.
+set -eu
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+fail() { echo "winget-manifest-selftest: $1" >&2; exit 1; }
+
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' er7-cli/Cargo.toml)
+mkdir "$tmp/dist"
+for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc; do
+    printf 'stand-in for %s' "$target" > "$tmp/dist/er7-$version-$target.zip"
+done
+bin/winget-manifest "$tmp/dist" "$tmp/out"
+
+installer="$tmp/out/er7-rust.er7.installer.yaml"
+for file in er7-rust.er7.yaml er7-rust.er7.installer.yaml er7-rust.er7.locale.en-US.yaml; do
+    grep -qx 'PackageIdentifier: er7-rust.er7' "$tmp/out/$file" || fail "wrong identifier in $file"
+    grep -qx "PackageVersion: $version" "$tmp/out/$file" || fail "wrong version in $file"
+done
+for pair in x64:x86_64-pc-windows-msvc arm64:aarch64-pc-windows-msvc; do
+    archive="er7-$version-${pair#*:}.zip"
+    sha=$(shasum -a 256 "$tmp/dist/$archive" | cut -d ' ' -f 1 | tr a-f A-F)
+    # Each architecture must be followed by its own archive's url and hash.
+    grep -A2 -x -e "- Architecture: ${pair%%:*}" "$installer" > "$tmp/entry" || fail "no ${pair%%:*} installer"
+    grep -qF "/releases/download/er7-cli-v$version/$archive" "$tmp/entry" || fail "wrong url for ${pair%%:*}"
+    grep -qx "  InstallerSha256: $sha" "$tmp/entry" || fail "wrong sha256 for ${pair%%:*}"
+done
+grep -qx -e '- RelativeFilePath: er7.exe' "$installer" || fail "does not install the binary"
+# `winget install er7` matches the name and the moniker.
+for line in 'PackageName: er7' 'Moniker: er7'; do
+    grep -qx "$line" "$tmp/out/er7-rust.er7.locale.en-US.yaml" || fail "no $line"
+done
+if python3 -c 'import yaml' 2> /dev/null; then
+    python3 -c 'import sys, yaml
+for path in sys.argv[1:]: assert yaml.safe_load(open(path, encoding="utf-8"))["ManifestType"]' \
+        "$tmp/out/"*.yaml || fail "not valid YAML"
+fi
+
+if bin/winget-manifest "$tmp/dist" > /dev/null 2>&1; then fail "accepted one argument"; fi
+rm "$tmp/dist/er7-$version-aarch64-pc-windows-msvc.zip"
+if bin/winget-manifest "$tmp/dist" "$tmp/partial" > /dev/null 2>&1; then fail "accepted a missing archive"; fi
+[ ! -e "$tmp/partial" ] || fail "wrote files despite a missing archive"
+
+echo "winget-manifest-selftest: ok"
