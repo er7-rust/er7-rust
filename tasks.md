@@ -116,9 +116,9 @@ when", in the crate's own spec.
       key you keep, and the built repository on the Pages site. The package's
       `copyright` file now carries the third-party notices.
 - [ ] **Maintainer: publish `winget install er7` (`spec/winget/`).**
-      `er7-cli` 0.2.0 has the Windows archives. Needs a passing run of
-      `winget-test.yml`, and a pull request to `microsoft/winget-pkgs` from
-      your account.
+      `er7-cli` 0.2.0 passed `winget-test.yml` and was submitted on 2026-12-23
+      (microsoft/winget-pkgs#515470). Needs a Microsoft moderator's approval;
+      then remove the "not available yet" wording (`spec/winget/`, step 6).
 - [ ] **Maintainer: approve the `er7-cli` 0.2.0 crates.io run.** Until then
       `cargo install er7-cli` installs 0.1.0, while GitHub and Homebrew have
       0.2.0.

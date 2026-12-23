@@ -42,8 +42,9 @@ are in [`spec/homebrew/`](spec/homebrew/index.md).
 
 ### winget (Windows)
 
-**Not available yet.** The package is prepared, but not submitted to Microsoft
-yet. Until it is published, use cargo. After that:
+**Not available yet.** The package is submitted and
+[awaiting Microsoft's review](https://github.com/microsoft/winget-pkgs/pull/515470).
+Until it is published, use cargo. After that:
 
 ```powershell
 winget install er7

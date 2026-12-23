@@ -42,7 +42,7 @@ endorsement by HL7.
 ## Install the er7 command
 
 - [Homebrew](https://er7-rust.github.io/install/#homebrew): On macOS or Linux, `brew install er7-rust/tap/er7`. Installs a prebuilt binary; no Rust needed.
-- [winget](https://er7-rust.github.io/install/#winget): On Windows, `winget install er7`. Not available yet: it has not been submitted to Microsoft, so use cargo until it is published.
+- [winget](https://er7-rust.github.io/install/#winget): On Windows, `winget install er7`. Not available yet: it is awaiting Microsoft's review, so use cargo until it is published.
 - [cargo](https://er7-rust.github.io/install/#cargo): On any platform with Rust, `cargo install er7-cli`. The separate er7-redact command installs with `cargo install er7-redact`.
 
 ## Project

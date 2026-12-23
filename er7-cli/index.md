@@ -14,8 +14,8 @@ er7 fake                        # one synthetic ADT^A01
 er7 fake oru-r01 -c 10 -s 1     # ten results, repeatable
 ```
 
-On Windows, `winget install er7` is prepared but not available yet; use cargo
-until it is. The repository's
+On Windows, `winget install er7` is not available yet: it is awaiting
+Microsoft's review. Use cargo until it is. The repository's
 [`INSTALL.md`](https://github.com/er7-rust/er7-rust/blob/main/INSTALL.md) has
 the details.
 
