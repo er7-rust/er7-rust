@@ -24,7 +24,7 @@ endorsement by HL7.
 
 ## Docs
 
-- [Home](https://er7-rust.github.io/): A Rust crate and command-line tool to parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding. Byte-for-byte round trip, zero dependencies.
+- [Home](https://er7-rust.github.io/): A Rust crate and command-line tool to parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding. Byte-for-byte round trip; the library adds no third-party dependencies by default.
 - [Getting started](https://er7-rust.github.io/getting-started/): Onboarding: 5-minute guide, crate selector, HL7 v2 for Rust developers, and glossary.
 - [Install](https://er7-rust.github.io/install/): Install er7, er7-redact, and serde-er7: the command-line tools, the libraries, building from source, the requirements, and how to verify the install.
 - [ER7 format](https://er7-rust.github.io/format/): What ER7 is: the pipe-hat text encoding for HL7 v2 messages. Hierarchy, delimiters, the explicit null, escape sequences, batch files, and why it persists.

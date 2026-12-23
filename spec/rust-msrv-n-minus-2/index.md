@@ -33,14 +33,14 @@ mechanism in play here at all.
 
 | Location | Form |
 | -------- | ---- |
-| `er7/Cargo.toml`, `er7-redact/Cargo.toml`, `serde-er7/Cargo.toml` | each declares its own `rust-version = "1.(N-2)"` directly, in `[package]` |
-| `.github/workflows/ci.yml`, `msrv` job | reads `rust-version` from `er7/Cargo.toml` at run time, cross-checks that `er7-redact` and `serde-er7` declare the identical value (failing the job if they disagree), then installs exactly that toolchain via `dtolnay/rust-toolchain@master` — nothing is hard-coded a second time |
+| the `Cargo.toml` of every workspace member | each declares its own `rust-version = "1.(N-2)"` directly, in `[package]` |
+| `.github/workflows/ci.yml`, `msrv` job | reads `rust-version` from every workspace member through `cargo metadata`, fails if one is missing or they disagree, then installs exactly that toolchain via `dtolnay/rust-toolchain@master` — nothing is hard-coded a second time |
 
 `rust-version` is the single source of truth inside each published crate:
 `cargo` refuses to build it with an older toolchain, and downstream
-consumers see the value in the crate's own published metadata. The three
-crates MUST agree with each other — enforced mechanically by the `msrv`
-job's cross-check, not by Cargo inheritance — because a workspace with three
+consumers see the value in the crate's own published metadata. All
+workspace members MUST agree with each other — enforced mechanically by the
+`msrv` job's cross-check, not by Cargo inheritance — because a workspace with
 different floors would make "the MSRV" a meaningless phrase.
 
 ## Maintenance
@@ -48,11 +48,10 @@ different floors would make "the MSRV" a meaningless phrase.
 When a new stable Rust release `1.N` appears, the MSRV becomes `1.(N-2)`
 **in the same change** that observes the release:
 
-1. Set `rust-version` in all three of `er7/Cargo.toml`, `er7-redact/Cargo.toml`,
-   and `serde-er7/Cargo.toml` to `1.(N-2)` — there is no single file that
-   covers all three.
+1. Set `rust-version` to `1.(N-2)` in the `Cargo.toml` of every workspace
+   member — there is no single file that covers them.
 2. Nothing in `.github/workflows/ci.yml` needs to change: the `msrv` job
-   reads the new value from `er7/Cargo.toml` itself.
+   reads the new value from the manifests itself.
 3. Run `cargo +1.(N-2) check --all-targets --workspace` and fix anything that
    the older toolchain rejects — the MSRV is a floor the code must meet, not a
    ceiling on what the code may need.
@@ -77,17 +76,6 @@ minor-alias installation cannot hide a usable installed patch release. The
 target checks all targets and runs the tests for the root workspace, then
 compile-checks the separate fuzz manifest on each toolchain. Fuzz execution
 uses nightly in its own CI job.
-
-## Open work: compare every manifest
-
-Recorded by the [audit of 2026-12-22](../../docs/audits/2026-12-22.md),
-finding 10. **Not yet implemented.** The `msrv` job and the maintenance steps
-above name three manifests, but the workspace now has eight. All eight
-declare the same value today.
-
-Done when the job compares `rust-version` across every workspace member,
-found through `cargo metadata` rather than a list, and this document no
-longer says "three".
 
 ## Current value
 

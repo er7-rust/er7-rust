@@ -35,7 +35,15 @@ name = "er7-fuzz"
 version = "0.0.0"
 dependencies = [
  "er7-core",
+ "er7-redact",
  "libfuzzer-sys",
+]
+
+[[package]]
+name = "er7-redact"
+version = "0.9.0"
+dependencies = [
+ "er7-core",
 ]
 
 [[package]]

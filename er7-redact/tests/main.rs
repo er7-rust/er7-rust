@@ -791,6 +791,42 @@ fn cli_keys_its_pseudonyms() {
 }
 
 #[test]
+fn cli_reads_the_pseudonym_key_from_a_file() {
+    // Spec §10.1.
+    let directory = cli_support::TestDirectory::new();
+    let file = directory.path().join("key");
+    let name = file.to_string_lossy().into_owned();
+    let rule = ["-r", "PID-3.1 pseudonym"];
+    let with = |key: &[&str]| cli(&[&rule, key].concat(), ADT);
+
+    std::fs::write(&file, " 20260815\r\n").unwrap();
+    let (ok, from_file, stderr) = with(&["--key-file", &name]);
+    assert!(ok, "{stderr}");
+    assert_eq!(from_file, with(&["--key", "20260815"]).1);
+    assert_ne!(from_file, with(&[]).1);
+
+    let (ok, stdout, stderr) = with(&["--key-file", &name, "--key", "20260815"]);
+    assert!(!ok && stdout.is_empty(), "{stdout}");
+    assert!(stderr.contains("choose one"), "{stderr}");
+
+    // An unusable key fails the run rather than falling back to 0, and the
+    // diagnostic does not repeat it.
+    for text in ["", "-5151", "5151 5151", "515151515151515151515"] {
+        std::fs::write(&file, text).unwrap();
+        for args in [["--key-file", name.as_str()], ["--key", text]] {
+            let (ok, stdout, stderr) = with(&args);
+            assert!(!ok && stdout.is_empty(), "{args:?}: {stdout}");
+            assert!(stderr.contains("wants a number"), "{args:?}: {stderr}");
+            assert!(!stderr.replace(&name, "").contains("5151"), "{stderr}");
+        }
+    }
+
+    let (ok, _, stderr) = with(&["--key-file", "no/such/key"]);
+    assert!(!ok);
+    assert!(stderr.contains("reading no/such/key"), "{stderr}");
+}
+
+#[test]
 fn cli_reports_errors_on_stderr() {
     // D15: the two situations that can fail, plus the argument errors the
     // command adds (spec §10.4).
@@ -827,6 +863,7 @@ fn cli_rejects_invalid_and_incomplete_arguments() {
         (vec!["--rule"], "missing value for --rule"),
         (vec!["--output"], "missing value for --output"),
         (vec!["--key"], "missing value for --key"),
+        (vec!["--key-file"], "missing value for --key-file"),
         (vec!["--message"], "missing value for --message"),
         (vec!["--message", "0"], "wants a number from 1"),
         (vec!["--terminator"], "missing value for --terminator"),
@@ -853,6 +890,55 @@ fn cli_output_replaces_the_file_in_one_step() {
     let written = std::fs::read_to_string(&file).unwrap();
     assert!(written.contains("REDACTED"), "{written}");
     assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+}
+
+/// Spec §10.3: a named pipe is written to, not replaced by a file.
+#[cfg(unix)]
+#[test]
+fn cli_output_writes_to_a_named_pipe() {
+    use std::os::unix::fs::FileTypeExt;
+
+    let directory = cli_support::TestDirectory::new();
+    let pipe = directory.path().join("pipe");
+    let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+    assert!(made.unwrap().success());
+    let source = pipe.clone();
+    let reader = std::thread::spawn(move || std::fs::read_to_string(source).unwrap());
+
+    // Checked before joining: the reader waits until something is written.
+    let (ok, _, stderr) = cli(&["-o", &pipe.to_string_lossy()], ADT);
+    assert!(ok, "{stderr}");
+    let kind = std::fs::symlink_metadata(&pipe).unwrap().file_type();
+    assert!(kind.is_fifo(), "{kind:?}");
+    assert!(reader.join().unwrap().starts_with("MSH"));
+}
+
+/// Spec §10.3: a run that cannot replace the file leaves the old one whole.
+#[cfg(unix)]
+#[test]
+fn cli_a_failed_output_write_leaves_the_destination_alone() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let directory = cli_support::TestDirectory::new();
+    let file = directory.path().join("message.er7");
+    std::fs::write(&file, ADT).unwrap();
+    let mode = |mode| {
+        let permissions = std::fs::Permissions::from_mode(mode);
+        std::fs::set_permissions(directory.path(), permissions).unwrap();
+    };
+
+    // The file can be written; its directory cannot take the temporary file.
+    mode(0o500);
+    // A privileged user can create it anyway, so only then is there nothing
+    // to assert.
+    let refused = std::fs::File::create(directory.path().join("probe")).is_err();
+    let (ok, _, stderr) = cli(&["-o", &file.to_string_lossy()], ADT);
+    mode(0o700);
+    if refused {
+        assert!(!ok);
+        assert!(stderr.contains("writing"), "{stderr}");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), ADT);
+    }
 }
 
 #[cfg(unix)]
@@ -1205,6 +1291,17 @@ fn appending_a_rejecting_keep_posture_does_not_switch_rejection_off() {
     let mut both = keep.clone();
     both.append(keep);
     assert_eq!(both.posture, er7_redact::Posture::Accept);
+}
+
+/// Spec §4.4: choosing a placeholder for one segment does not name another
+/// that arrived with no name and kept its line.
+#[test]
+fn a_placeholder_is_not_given_to_a_segment_that_had_no_name() {
+    let mut message = er7::parse("MSH|^~\\&|LAB\rSMITH|X\r|X").unwrap();
+    let policy = Policy::accept_all().posture(er7_redact::Posture::Reject(Action::Clear));
+    let report = Redactor::new(policy).redact(&mut message).unwrap();
+    assert_eq!(message.to_er7(), "MSH|^~\\&|\rREDACTED|\r|");
+    assert_eq!(report.changes.len(), 4, "{report}");
 }
 
 /// Spec §6.5: a rule that would read back as a directive is not written.

@@ -43,18 +43,18 @@ concurrency:
   group: publish-${{ inputs.crate }}
   cancel-in-progress: false
 
-permissions:
-  actions: read
-  attestations: write
-  contents: read
-  id-token: write
+permissions: {}
 
 jobs:
-  publish:
-    name: ${{ inputs.operation }} ${{ inputs.crate }} ${{ inputs.version }}
+  # Everything that runs third-party code: dependencies, their build scripts,
+  # and the SBOM tool. It has no way to ask for a publishing token.
+  build:
+    name: build ${{ inputs.crate }} ${{ inputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: release
+    permissions:
+      actions: read
+      contents: read
     steps:
       # Privileged workflows pin every action to an immutable reviewed commit.
       - name: check out the exact release commit
@@ -138,6 +138,23 @@ jobs:
             exit 1
           fi
 
+          if [[ "$RELEASE_OPERATION" == publish ]]; then
+            tag="$RELEASE_CRATE-v$RELEASE_VERSION"
+            if ! git fetch --no-tags --force origin "refs/tags/$tag:refs/tags/$tag"; then
+              echo "::error::there is no tag $tag; push it before publishing"
+              exit 1
+            fi
+            tagged_commit=$(git rev-parse "refs/tags/$tag^{commit}")
+            if [[ "$tagged_commit" != "$RELEASE_COMMIT" ]]; then
+              echo "::error::$tag names $tagged_commit, not $RELEASE_COMMIT"
+              exit 1
+            fi
+            if ! git -c gpg.ssh.allowedSignersFile=allowed_signers verify-tag "$tag"; then
+              echo "::error::$tag has no signature that allowed_signers accepts"
+              exit 1
+            fi
+          fi
+
       - name: install the current stable Rust toolchain
         run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
 
@@ -172,7 +189,7 @@ jobs:
         run: cargo +stable publish --locked --dry-run -p "$RELEASE_CRATE"
 
       # `publish --dry-run` leaves no archive at target/package/, so this
-      # runs for both operations: the attestation below names that file.
+      # runs for both operations: the publish job compares its own with it.
       - name: build the package archive
         env:
           RELEASE_CRATE: ${{ inputs.crate }}
@@ -200,32 +217,94 @@ jobs:
           mv "$package_dir/$RELEASE_CRATE.cdx.json" \
             "target/sbom/$RELEASE_CRATE-$RELEASE_VERSION-$target.cdx.json"
 
-      - name: upload release SBOM artifact
+      - name: record the checksums
+        env:
+          RELEASE_CRATE: ${{ inputs.crate }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir release-files
+          cp "target/package/$RELEASE_CRATE-$RELEASE_VERSION.crate" target/sbom/*.cdx.json release-files/
+          cd release-files
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS
+
+      - name: upload the package, SBOM, and checksums
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: release-sbom-${{ inputs.crate }}-${{ inputs.version }}
-          path: target/sbom/*.cdx.json
+          name: release-${{ inputs.crate }}-${{ inputs.version }}
+          path: release-files/
           if-no-files-found: error
           retention-days: 90
+
+  # The only job that can obtain a publishing token. It compiles nothing,
+  # installs nothing but the Rust toolchain, and waits for approval.
+  publish:
+    name: ${{ inputs.operation }} ${{ inputs.crate }} ${{ inputs.version }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+    steps:
+      - name: check out the exact release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - name: install the current stable Rust toolchain
+        run: rustup toolchain install stable --profile minimal
+
+      - name: download the package, SBOM, and checksums
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-${{ inputs.crate }}-${{ inputs.version }}
+          path: release-files
+
+      # Package again from the signed commit, and require the same bytes: the
+      # build job ran third-party code beside the archive it uploaded.
+      - name: check the package against the release commit
+        env:
+          RELEASE_CRATE: ${{ inputs.crate }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd release-files && sha256sum --check --strict SHA256SUMS)
+          cargo +stable package --locked --no-verify -p "$RELEASE_CRATE" \
+            --target-dir "$RUNNER_TEMP/repackage"
+          archive="$RELEASE_CRATE-$RELEASE_VERSION.crate"
+          if ! cmp "release-files/$archive" "$RUNNER_TEMP/repackage/package/$archive"; then
+            echo "::error::the built package differs from one made from the release commit"
+            exit 1
+          fi
 
       - name: attest package and SBOM provenance
         if: inputs.operation == 'publish'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: |
-            target/package/${{ inputs.crate }}-${{ inputs.version }}.crate
-            target/sbom/${{ inputs.crate }}-${{ inputs.version }}-*.cdx.json
+            release-files/${{ inputs.crate }}-${{ inputs.version }}.crate
+            release-files/${{ inputs.crate }}-${{ inputs.version }}-*.cdx.json
 
       - name: obtain a short-lived crates.io token
         id: crates-io-auth
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
 
+      # `--no-verify` because the build job compiled it: compiling here would
+      # run third-party code beside the token.
       - name: publish the verified package
         if: inputs.operation == 'publish'
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.crates-io-auth.outputs.token }}
           RELEASE_CRATE: ${{ inputs.crate }}
-        run: cargo +stable publish --locked -p "$RELEASE_CRATE"
+        run: cargo +stable publish --locked --no-verify -p "$RELEASE_CRATE"
 
       - name: confirm the OIDC exchange without publishing
         if: inputs.operation == 'verify'

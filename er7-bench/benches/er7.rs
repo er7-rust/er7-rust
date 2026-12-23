@@ -69,6 +69,13 @@ fn bench_render(c: &mut Criterion) {
     group.finish();
 }
 
+fn bench_validate(c: &mut Criterion) {
+    let large = er7::parse(&large_message()).unwrap();
+    c.bench_function("validate/large", |b| {
+        b.iter(|| black_box(&large).validate().unwrap());
+    });
+}
+
 fn bench_escape(c: &mut Criterion) {
     let separators = Separators::default();
     // Three shapes with very different costs: nothing to do (the common
@@ -115,6 +122,7 @@ criterion_group!(
     benches,
     bench_parse,
     bench_render,
+    bench_validate,
     bench_escape,
     bench_query
 );

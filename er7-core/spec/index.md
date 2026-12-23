@@ -73,4 +73,4 @@ messages cite `§N.x`, and the behavioural rule index (R1–R27) lives in
 | §7 Writing | `src/render.rs` |
 | §8 Path notation | `src/path.rs` |
 | §11 Error handling | `src/lib.rs` |
-| §12 Command line | `../er7-cli/src/main.rs` |
+| §12 Command line | `../er7-cli/src/lib.rs` |

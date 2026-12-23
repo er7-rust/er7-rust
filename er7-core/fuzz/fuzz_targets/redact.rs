@@ -1,0 +1,56 @@
+//! Redaction keeps a message's shape, whatever the message and the policy
+//! (er7-redact D1, D3 to D6, and spec §4 and §9.2).
+//!
+//! The input is a policy file, a NUL, and a message. A policy that does not
+//! parse is replaced by a built-in one, so that no input is wasted.
+//!
+//! Properties checked:
+//!
+//! 1. **Total.** `redact` returns a report or an error; it never panics.
+//! 2. **All or nothing.** On an error the message is as it was.
+//! 3. **Shape.** The segments are as many as before, and what is written
+//!    parses into the same segments and renders the same again.
+//! 4. **Honest report.** It lists a change exactly when there is one.
+#![forbid(unsafe_code)]
+#![no_main]
+
+use er7_redact::{Policy, Redactor};
+use libfuzzer_sys::fuzz_target;
+
+fuzz_target!(|data: &[u8]| {
+    let Ok(text) = std::str::from_utf8(data) else {
+        return;
+    };
+    let Some((policy, message)) = text.split_once('\u{0}') else {
+        return;
+    };
+    let Ok(original) = er7_core::parse(message) else {
+        return;
+    };
+    let policy = Policy::parse(policy).unwrap_or_else(|_| match policy.len() % 3 {
+        0 => Policy::patient_identifiers(),
+        1 => Policy::reject_all(),
+        _ => Policy::all_but_the_header(),
+    });
+
+    let mut redacted = original.clone();
+    let Ok(report) = Redactor::new(policy).redact(&mut redacted) else {
+        assert_eq!(redacted, original, "a failed redaction changed the message");
+        return;
+    };
+    assert_eq!(
+        report.is_empty(),
+        redacted == original,
+        "the report and the message disagree: {report}"
+    );
+    assert_eq!(redacted.segments.len(), original.segments.len());
+
+    let wire = redacted.to_er7();
+    let reparsed = er7_core::parse(&wire).expect("a redacted message parses");
+    assert_eq!(
+        reparsed.segments.len(),
+        original.segments.len(),
+        "redaction added or dropped a segment"
+    );
+    assert_eq!(reparsed.to_er7(), wire, "rendering is not a fixed point");
+});

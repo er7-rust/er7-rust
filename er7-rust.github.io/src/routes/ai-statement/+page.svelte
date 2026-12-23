@@ -88,7 +88,7 @@
         environment;
       </li>
       <li>weakening a test, an expectation, a spec rule, or a gate to make something pass;</li>
-      <li>adding a dependency to any of the three crates;</li>
+      <li>adding a dependency to any of the crates;</li>
       <li>generating a sample or fixture by paraphrasing a real message &mdash; synthetic means constructed, not laundered.</li>
     </ul>
     <p>

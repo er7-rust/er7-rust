@@ -18,7 +18,7 @@ section numbers so that citations stay valid.
 
 # 12. Command-line interface
 
-Implemented in `src/main.rs` with `clap`. This is a contract, not an implementation
+Implemented in `src/lib.rs` with `clap`. This is a contract, not an implementation
 detail: scripts depend on it, so it is specified here and pinned by the CLI
 tests in `tests/main.rs`.
 
@@ -115,7 +115,10 @@ Rules:
 - Carriage returns, line feeds, and tabs inside a decoded value are shown
   as `\r`, `\n`, and `\t`, and any other C0/C1 control characters (such as
   ANSI `ESC`) are escaped as `\xNN` / `\u{...}` so one value stays on one
-  line without injecting terminal escapes. Under `--query --raw`, literal
+  line without injecting terminal escapes. The Unicode characters that
+  reorder text, U+202A to U+202E and U+2066 to U+2069, are escaped the same
+  way, so a value cannot be shown in a false order; the marks U+200E and
+  U+200F are not, because ordinary right-to-left text uses them. Under `--query --raw`, literal
   tabs in the raw value are preserved verbatim.
 - Labels are padded to a common character width, clamped between 8 and 28
   characters, then two spaces before the value.
@@ -195,7 +198,16 @@ standard output is a terminal: there they end in a line feed, because a
 carriage return alone would make each segment overwrite the last. A pipe or
 a file always gets carriage returns.
 
-## 12.7 Open tasks
+## 12.7 Mutation testing
+
+`cargo mutants -p er7-cli` (cargo-mutants 27.1.0, 2026-12-23): 119 mutants.
+109 were caught, 5 did not compile, and 5 survived. Tests or a simplification
+now cover four: the message for an unexpected argument, line endings on a
+terminal, `--output` to a named pipe, and a redundant null check in the
+outline. The fifth is equivalent: retrying a temporary file after any error
+ends with the same error.
+
+## 12.8 Open tasks
 
 From the [audit of 2026-12-22](../../docs/audits/2026-12-22.md), finding 9.
 Task IDs are never reused; the next is **CT3**.
@@ -204,9 +216,6 @@ Task IDs are never reused; the next is **CT3**.
   `--normalize`, and `--terminator` without `--normalize`, are accepted and
   ignored. *Done when* §12.1 says for each whether it is an error, and tests
   pin it. Making one an error is a breaking change (§12.5).
-- **CT2. Escape Unicode direction controls in the outline.** U+202E and its
-  relatives can make a terminal show a value in a false order. *Done when*
-  §12.3 lists the escaped characters and a test covers them.
 
 ---
 

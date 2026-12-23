@@ -225,17 +225,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: read the pinned MSRV, and confirm all three crates agree
+      - name: read the pinned MSRV, and confirm every member agrees
         id: msrv
+        env:
+          RUSTUP_TOOLCHAIN: stable
         run: |
-          er7=$(grep -m1 '^rust-version' er7/Cargo.toml | grep -oE '[0-9]+\.[0-9]+')
-          redact=$(grep -m1 '^rust-version' er7-redact/Cargo.toml | grep -oE '[0-9]+\.[0-9]+')
-          serde=$(grep -m1 '^rust-version' serde-er7/Cargo.toml | grep -oE '[0-9]+\.[0-9]+')
-          if [ "$er7" != "$redact" ] || [ "$er7" != "$serde" ]; then
-            echo "::error::rust-version disagrees across crates: er7=$er7 er7-redact=$redact serde-er7=$serde"
+          set -euo pipefail
+          declared=$(cargo metadata --locked --no-deps --format-version 1 |
+            jq -r '.packages[] | "\(.name) \(.rust_version // "none")"')
+          echo "$declared"
+          versions=$(echo "$declared" | cut -d ' ' -f 2 | sort -u)
+          if [ "$versions" = none ] || [ "$(echo "$versions" | wc -l)" -ne 1 ]; then
+            echo "::error::rust-version is missing or differs across the workspace members"
             exit 1
           fi
-          echo "version=$er7" >> "$GITHUB_OUTPUT"
+          echo "version=$versions" >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ steps.msrv.outputs.version }}

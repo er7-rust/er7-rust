@@ -79,7 +79,8 @@ opt-in type you reach for at the one call site that wants it. See
 
 ## Why does `er7` itself not just depend on `serde` directly?
 
-`er7` has zero dependencies by design — it is meant to sit at the bottom of
+`er7-core`, which holds the logic of `er7`, has zero dependencies by design —
+it is meant to sit at the bottom of
 a stack of HL7 crates in a domain where dependencies are audited. Adding
 `serde` there would impose it on every consumer of `er7`, including ones
 that never touch Serde. This crate exists so that choice stays opt-in. See

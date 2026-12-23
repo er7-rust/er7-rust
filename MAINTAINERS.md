@@ -185,8 +185,9 @@ the mitigation is on your side, not this project's: pin an exact version,
 keep a fork you can build from source, and budget for maintaining it.
 
 The crates are built to make that cheap, and this is the one place where
-the dependency policy pays off for somebody other than an auditor. `er7`
-has zero runtime dependencies, `er7-redact` has one, `serde-er7` has two,
+the dependency policy pays off for somebody other than an auditor. `er7-core`,
+which holds the logic, has zero runtime dependencies, `er7-redact` has one,
+`serde-er7` has two,
 and every behaviour is a numbered rule in a specification directory with a
 test bound to it. A fork inherits a readable, testable artefact rather than
 an archaeology project.

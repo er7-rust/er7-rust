@@ -90,7 +90,7 @@ Consequences:
 | `/serde-er7/` | Why a wrapper crate, the wire shape per level, the round trip, `Deref` ergonomics | `serde-er7` §1–§6 |
 | `/ecosystem/` | The encoding/dictionary split, the crate family and the two kinds of layer, building your own | `er7` §1.3, §18.1 |
 | `/about/` | Metadata, spec-driven development, patient safety, contributing, license, citation | `er7` §14, §15 |
-| `/install/` | Installing the command-line tools and libraries for all three crates, building from source, verifying the install | workspace `INSTALL.md` |
+| `/install/` | Installing the command-line tools and libraries, building from source, verifying the install | workspace `INSTALL.md` |
 | `/comparison/` | How `er7` compares to interface engines, HAPI, other Rust HL7 crates, and hand-rolled parsing, and when to choose one of those instead | workspace `COMPARISONS.md` |
 | `/benchmarks/` | Measured parsing, writing, escaping, and querying figures: machine, toolchain, confidence intervals, and how not to read them | workspace `BENCHMARKS.md` |
 

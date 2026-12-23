@@ -158,7 +158,9 @@ exactly why it leaks a little — and `replace`, `first`, `last`, and
 ## Can I redact a batch file?
 
 Yes: the CLI splits input with `er7::split_messages` and redacts each
-message, with `--message N` to pick one. In Rust it is a loop, one report
+message, with `--message N` to pick one. The batch envelope lines (`FHS`,
+`BHS`, `BTS`, and `FTS`) are not written: their counts and identifiers
+describe the original file. In Rust it is a loop, one report
 per message
 ([spec §16.7](../../spec/16-open-questions-and-declined-decisions/index.md)).
 

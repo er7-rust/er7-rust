@@ -223,7 +223,7 @@ commit a real one. See [`AGENTS/safety.md`](AGENTS/safety.md).
 ## See also
 
 - [`er7`](https://github.com/er7-rust/er7-rust/tree/main/er7) — parse,
-  query, edit, and write ER7, with zero dependencies. The layer underneath
+  query, edit, and write ER7. Its logic, `er7-core`, is the layer underneath
   this one.
 - [`serde-er7`](https://github.com/er7-rust/er7-rust/tree/main/serde-er7) —
   Serde support for the same value tree.

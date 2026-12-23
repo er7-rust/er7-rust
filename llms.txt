@@ -21,16 +21,16 @@ endorsement by HL7.
 
 ## Start here
 
-- [AGENTS.md](AGENTS.md): The workspace-root agent entry point — the three-crate layout, the non-crate directories, and where workspace-level policy lives.
+- [AGENTS.md](AGENTS.md): The workspace-root agent entry point — the crate layout, the non-crate directories, and where workspace-level policy lives.
 - [index.md](index.md): The workspace README — install, building, the project-document map, license.
-- [spec/index.md](spec/index.md): The workspace-level specification: what is genuinely shared across all three crates, and what belongs in a crate's own spec instead.
+- [spec/index.md](spec/index.md): The workspace-level specification: what is genuinely shared across the crates, and what belongs in a crate's own spec instead.
 - [spec/tests/optimizations/index.md](spec/tests/optimizations/index.md): Tiered local CI (`bin/ci-local`), changed-file scoping (`bin/ci-changes`), 4-mirror `pre-push` deduplication, measured timings, and what stays deferred.
 - [plan.md](plan.md): The professionalization workstreams and where the workspace stands.
 - [tasks.md](tasks.md): The verified-done execution checklist for workspace-level work.
 
 ## Crates
 
-- [er7/index.md](er7/index.md): Parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding, with zero dependencies.
+- [er7/index.md](er7/index.md): Parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding: a thin wrapper over er7-core.
 - [er7-core/AGENTS.md](er7-core/AGENTS.md): Agent entry point for er7 — the rules that bind every change, and the documentation map.
 - [er7-core/spec/index.md](er7-core/spec/index.md): er7's own specification: the rule index (R1-R27), roadmap, and open tasks.
 - [er7-cli/index.md](er7-cli/index.md): The er7 command, including er7 fake.
@@ -68,8 +68,8 @@ endorsement by HL7.
 - [TRADEMARKS.md](TRADEMARKS.md): The mark-by-mark trademark notice and fair-use posture.
 - [COMPARISONS.md](COMPARISONS.md): How this compares to interface engines, HAPI, and other Rust HL7 crates.
 - [BENCHMARKS.md](BENCHMARKS.md): Measured figures for parsing, writing, escaping, and querying.
-- [INSTALL.md](INSTALL.md): Installing all three crates and both binaries, building from source.
-- [CHANGELOG.md](CHANGELOG.md): What changed, dated and versioned, across all three crates.
+- [INSTALL.md](INSTALL.md): Installing the crates and both binaries, building from source.
+- [CHANGELOG.md](CHANGELOG.md): What changed, dated and versioned, across the crates.
 - [NEWS.md](NEWS.md): Announcements, project status, press contacts.
 - [LICENSE.md](LICENSE.md): The seven licenses this workspace is offered under.
 - [CITATION.cff](CITATION.cff): How to cite this project.

@@ -21,17 +21,17 @@ any published crate.
 the random serial number when that variable is present, so repeated generation
 does not differ merely because it happened later.
 
-## §15.2 Four documents, not one workspace aggregate
+## §15.2 One document per crate, not one workspace aggregate
 
 The retained CI artifact contains:
 
-1. one SBOM generated from each of the three normalized crates.io packages
+1. one SBOM generated from each of the six normalized crates.io packages
    after `cargo package --locked` has assembled and verified it; and
 2. one SBOM for `er7-core/fuzz`, which is its own Cargo workspace and is not
    published.
 
-Both workspaces track their own `Cargo.lock`: the root lock for the five
-root members, and `er7-core/fuzz/Cargo.lock` for the isolated fuzz workspace.
+Both workspaces track their own `Cargo.lock`: the root lock for the root
+members, and `er7-core/fuzz/Cargo.lock` for the isolated fuzz workspace.
 Without the latter, a hosted run could resolve a newer build dependency
 than a maintainer's checkout and produce two internally valid but different
 inventories from the same commit. `bin/check-sboms` invokes Cargo metadata
@@ -62,7 +62,7 @@ of trusting file generation alone.
 
 ## §15.4 Retention and release use
 
-The `packages` CI job uploads all four checked documents as the
+The `packages` CI job uploads all seven checked documents as the
 `cyclonedx-sboms` run artifact. For a crate release, retain the matching
 `<crate>-<version>-x86_64-unknown-linux-gnu.cdx.json` from the green run for
 the release commit; the fuzz document is maintenance evidence, never a crate

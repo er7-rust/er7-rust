@@ -18,7 +18,7 @@ straight to the code.
 
 ## Read this first, in order
 
-1. **The workspace root** [`AGENTS.md`](../AGENTS.md) — the three-crate
+1. **The workspace root** [`AGENTS.md`](../AGENTS.md) — the crate
    layout, the non-crate directories (the website, this skill folder, and
    `er7-skill`), and where workspace-level policy lives
    ([`spec/01-family-policy/index.md`](../spec/01-family-policy/index.md)).
@@ -112,7 +112,7 @@ done
 
 ## Release process
 
-Publishing is only via `.github/workflows/publish.yml` (workflow_dispatch, crates.io Trusted Publishing): inputs `operation` (verify|publish), `crate`, exact `version`, exact 40-char `commit` SHA on main, and a typed confirmation `<operation> <crate> <version>`; the maintainer approves the `release` environment. Crates version independently (no workspace version); `CHANGELOG.md` has dated per-crate entries under `## Unreleased`.
+Publishing is only via `.github/workflows/publish.yml` (workflow_dispatch, crates.io Trusted Publishing): inputs `operation` (verify|publish), `crate`, exact `version`, exact 40-char `commit` SHA on main, and a typed confirmation `<operation> <crate> <version>`; a publish needs the signed tag `<crate>-v<version>` pushed first; the maintainer approves the `release` environment after the build job passes. Crates version independently (no workspace version); `CHANGELOG.md` has dated per-crate entries under `## Unreleased`.
 
 Each crate's own `AGENTS/release.md` (or `help/releasing/`) has the
 checklist: version bump rules (a `0.x` minor bump is the one allowed to

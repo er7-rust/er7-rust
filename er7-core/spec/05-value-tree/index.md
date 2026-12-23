@@ -208,6 +208,11 @@ that verifies:
 - no non-delimiter `Subcomponent::raw` contains `\r`, `\n`, or an unescaped
   structural delimiter (`field`, `component`, `repetition`, or `subcomponent`).
 
+A message from `parse` passes, with one exception. A line that starts with
+the field separator, such as `|X`, parses into a segment with an empty name
+and is written back unchanged (R16), but `validate` rejects it, because an
+empty name in a tree built by hand is almost always a mistake.
+
 `ValidationError` is a separate error type from `Error` so the four
 parse/path variants in [§11](../11-error-handling/index.md) (R23) stay
 unchanged.

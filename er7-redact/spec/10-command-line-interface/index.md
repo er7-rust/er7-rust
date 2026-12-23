@@ -21,7 +21,8 @@ reads standard input. Input is split with `er7::split_messages`, and
 **every payload is parsed before anything is written**, so a payload the
 policy refuses ([§2.8](../02-redaction-model/index.md)) fails the run
 rather than producing a half-redacted output, however late in a batch it
-is.
+is. The batch envelope lines (`FHS`, `BHS`, `BTS`, `FTS`) are not messages,
+so they are dropped and never written.
 
 | Option | Effect |
 | ------ | ------ |
@@ -31,6 +32,7 @@ is.
 | `--reject-all` | start from `Policy::reject_all()`: reject every value, header included ([§5.6](../05-built-in-policies/index.md)) |
 | `--all-but-the-header` | start from `Policy::all_but_the_header()`: reject every value but keep `MSH` ([§5.2](../05-built-in-policies/index.md)). This is what `--all` did |
 | `-k, --key <KEY>` | the pseudonym key, a `u64`; default `0` ([§7](../07-pseudonyms/index.md)). A command line is visible to other users of the machine (`ps`) and kept in shell history, so a key given this way is not a secret |
+| `--key-file <FILE>` | read the pseudonym key from `FILE`: one `u64` in decimal, with any white space around it ignored. Giving `--key` as well is an error. The key stays out of the process list and shell history; the pseudonyms are no stronger ([§7.2](../07-pseudonyms/index.md)) |
 | `-m, --message <N>` | use only the Nth message of the input, counting from 1 |
 | `-t, --terminator <KIND>` | segment terminator to write: `cr` (default), `lf`, `crlf` |
 | `--max-bytes <BYTES>` | refuse input larger than `BYTES` bytes (a positive integer) |

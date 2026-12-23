@@ -13,7 +13,7 @@
       "label": "test: parser round-trip contract",
       "type": "process",
       "command": "cargo",
-      "args": ["test", "--locked", "-p", "er7", "--test", "main",
+      "args": ["test", "--locked", "-p", "er7-core", "--test", "main",
                "every_sample_round_trips_byte_for_byte", "--", "--exact"],
       "group": "test",
       "problemMatcher": ["$rustc"]
@@ -56,11 +56,35 @@
       "problemMatcher": ["$rustc"]
     },
     {
-      "label": "check: public docs (all three)",
+      "label": "check: public docs (er7-core)",
+      "type": "process",
+      "command": "cargo",
+      "args": ["rustdoc", "--locked", "-p", "er7-core", "--lib", "--", "-D", "warnings", "-D", "missing-docs"],
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "check: public docs (er7-fake)",
+      "type": "process",
+      "command": "cargo",
+      "args": ["rustdoc", "--locked", "-p", "er7-fake", "--lib", "--", "-D", "warnings", "-D", "missing-docs"],
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "check: public docs (er7-cli)",
+      "type": "process",
+      "command": "cargo",
+      "args": ["rustdoc", "--locked", "-p", "er7-cli", "--lib", "--", "-D", "warnings", "-D", "missing-docs"],
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "check: public docs (all crates)",
       "dependsOn": [
         "check: public docs (er7)",
+        "check: public docs (er7-core)",
         "check: public docs (er7-redact)",
-        "check: public docs (serde-er7)"
+        "check: public docs (serde-er7)",
+        "check: public docs (er7-fake)",
+        "check: public docs (er7-cli)"
       ],
       "dependsOrder": "sequence",
       "problemMatcher": []

@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 1.10.0 |
-| Effective date | 2026-12-15 |
+| Version | 1.11.0 |
+| Effective date | 2026-12-23 |
 | Status | Active |
 | Author and owner | Joel Parker Henderson, maintainer |
 | Canonical location | `AI_STATEMENT.md` at the workspace root |
@@ -176,7 +176,7 @@ cargo +1.98 check --workspace --all-targets       # the MSRV floor
   `the_crate_has_no_runtime_dependencies` fails if anything is added to
   `er7`'s `[dependencies]`. A supply-chain rule that only lives in prose is
   a rule a future session can talk itself out of.
-- **Fuzz targets** — eight of them, listed in
+- **Fuzz targets** — nine of them, listed in
   [`er7-core/spec/13-testing-strategy`](er7-core/spec/13-testing-strategy/index.md)
   §13.6, in [`er7-core/fuzz/`](er7-core/fuzz/) — on the surface that takes untrusted input.
 - **Benchmarks with a published method and machine**
@@ -374,6 +374,7 @@ FerroEHR project, whose AI statement is the structural model for this one.
 | 1.8.0 | 2026-09-02 | Explicit maintainer instruction, §13's "tooling changes materially" trigger: an agent may now decide that a specific, already-scoped release is ready to publish, not only run the command for one the maintainer judged ready himself (1.6.0). §5 split the single "whether and when to publish" row into three — scope/claims (still `none`), readiness (now `ai-assisted`), and running the command (already `ai-assisted`, unchanged) — so the level column keeps meaning one thing per row. §6 rewritten around three parts, not two: scoping (unconditionally the maintainer's), readiness, and the keystroke. §11's prohibited-uses list narrowed from "decide to publish a release" (now too broad — readiness is permitted) to "decide that a crate should release at all" (still prohibited — scoping is not), with an explicit permitted-uses note added in the same place so the boundary reads as one list. Annex B gained `agent-may-decide-release-readiness: true`, distinct from `agent-may-run-cargo-publish` (1.6.0) and `release-decisions: none` (unchanged, unaffected by both). |
 | 1.9.0 | 2026-11-20 | §13's tooling trigger: the tool inventory now names Codex by OpenAI as well as Claude Code by Anthropic. Publishing moved from a long-lived local crates.io token to a protected, manually dispatched GitHub OIDC workflow; the crates require Trusted Publishing, and an agent may dispatch the workflow but cannot approve its `release` environment. §§5, 6, and 11 and Annex B now describe that actual authority boundary. |
 | 1.10.0 | 2026-12-15 | §7 updated per §13's factual-claim trigger: `er7-core/fuzz/` grew from seven fuzz targets to eight with `batch_readers` covering `split_messages` and `read_messages`. |
+| 1.11.0 | 2026-12-23 | §7 updated per §13's factual-claim trigger: `er7-core/fuzz/` grew from eight fuzz targets to nine with `redact` covering `er7-redact`. |
 
 ## Annex B. Machine-readable summary
 
@@ -382,7 +383,7 @@ is authoritative where the two could ever disagree.
 
 ```yaml
 ai-statement:
-  version: 1.10.0
+  version: 1.11.0
   last-updated: 2026-12-15
   vocabulary: w3c-ai-content-disclosure
   disclosure-default: ai-generated

@@ -41,7 +41,7 @@ belong in the crate.
 | `src/parse.rs` | `parse`, `parse_with`, `split_messages`, `read_messages`, `MessageReader` | [§4](../spec/04-parsing/index.md), [§9](../spec/09-batch-input/index.md) |
 | `src/render.rs` | `to_er7`/`to_text` at every level, `RenderOptions` | [§7](../spec/07-writing/index.md) |
 | `src/path.rs` | `Path` and its notation | [§8.1](../spec/08-paths-and-queries/index.md) |
-| `../er7-cli/src/main.rs` | the CLI, its own crate | [§12](../spec/12-command-line-interface/index.md) |
+| `../er7-cli/src/lib.rs` | the CLI, its own crate | [§12](../spec/12-command-line-interface/index.md) |
 
 ## Dependency direction
 

@@ -6,7 +6,7 @@
       "type": "lldb",
       "request": "launch",
       "cargo": {
-        "args": ["build", "--locked", "-p", "er7", "--bin", "er7",
+        "args": ["build", "--locked", "-p", "er7-cli", "--bin", "er7",
                  "--config", "profile.dev.debug=\"full\""],
         "filter": { "name": "er7", "kind": "bin" }
       },

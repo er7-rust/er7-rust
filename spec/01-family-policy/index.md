@@ -43,7 +43,7 @@ cargo rustdoc --lib -- -D warnings -D missing-docs # every public item documente
 ```
 
 Stable CI runs tests and all-target Clippy for both benchmark crates
-as well as the three published crates. Missing public library docs fail
+as well as the published crates. Missing public library docs fail
 the CI rustdoc step.
 
 CI also runs the supplemental workspace coverage gate:
@@ -92,7 +92,7 @@ scripts.
 
 ## §1.3 Spec-driven development
 
-All three crates use **spec-driven development**: every behavioural change
+All the crates use **spec-driven development**: every behavioural change
 starts in that crate's own `spec/` directory, then propagates outward to
 tests, code, and docs. The spec is the source of truth, not the
 implementation and not this file.
@@ -122,7 +122,7 @@ archive. Each crate uses its own letter prefix (`R` for `er7`, `D` for
 names both its crate and its rule; do not read an `R`-numbered guarantee
 as applying to `er7-redact`, or a `D`-numbered one as applying to `er7`.
 
-None of the three crates maintains a separate `plan.md` or `tasks.md` —
+None of the crates maintains a separate `plan.md` or `tasks.md` —
 each crate's own spec holds a roadmap section and an open-tasks section
 with stable `T<n>` IDs, and that is the whole planning surface.
 
@@ -135,7 +135,7 @@ crate-specific.
 
 ## §1.4 Safety: synthetic data only
 
-No real patient data, ever, in any of the three crates' repositories — not
+No real patient data, ever, in any of the crates — not
 in tests, not in samples, not in an example, not in a comment, not in a
 commit message, not in a conversation pasted into an issue. A redacted
 real message is still real patient data; redaction is not a reason to
@@ -160,26 +160,25 @@ before passing text to the crates. MSH-18 alone does not perform that step.
 
 ## §1.5 Workspace layout and versioning
 
-`er7`, `er7-redact`, and `serde-er7` are members of one Cargo workspace,
+The six published crates are members of one Cargo workspace,
 sharing one root `Cargo.toml`, one workspace `Cargo.lock`, and one
-`target/`. `er7-redact` and `serde-er7` depend on `er7` via a **path**
-dependency (`er7 = { path = "../er7", version = "0.5" }`) so that local
-changes to `er7` are picked up immediately across the workspace without a
+`target/`. The others depend on `er7-core` via a **path**
+dependency (`er7 = { package = "er7-core", path = "../er7-core", version = "0.1" }`)
+so that local changes to it are picked up immediately across the workspace without a
 crates.io round-trip — the `version` requirement is kept alongside the
 path so the manifest is still valid once each crate is packaged and
 published independently. Each crate is versioned, released, and published
 to crates.io on its own schedule; the workspace does not imply lock-step
 releases.
 
-Each crate still has its own git history, preserved via `git subtree` when
-the three were merged into this workspace, and its own release checklist
-in `AGENTS/release.md` — publishing one crate does not require publishing
-the others.
+The three original crates kept their git history, preserved via `git subtree`
+when they were merged into this workspace. Publishing one crate does not
+require publishing the others.
 
 ## §1.6 Release artifacts are built in CI
 
 The four checks exercise the workspace checkout, where `er7-redact` and
-`serde-er7` see the local `er7` path dependency and every test file is
+`serde-er7` see the local `er7-core` path dependency and every test file is
 available. A crates.io release is a different build surface: Cargo applies
 each manifest's `include` list, strips the path part of a published
 dependency, resolves its version requirement from the registry, and builds
@@ -189,26 +188,26 @@ CI therefore packages every publishable crate in **one** invocation, then
 builds a consumer against the result:
 
 ```sh
-cargo package --locked -p er7 -p er7-redact -p serde-er7
+cargo package --locked -p er7 -p er7-core -p er7-redact -p serde-er7 -p er7-fake -p er7-cli
 bin/check-packaged-consumer
 ```
 
-**Each sibling declares the first `er7` version whose behaviour it
-relies on** (`version = "0.5"` beside the path), not `"0"`. With `"0"`, a
+**Each crate declares the first `er7-core` version whose behaviour it
+relies on** (`version = "0.1"` beside the path), not `"0"`. With `"0"`, a
 sibling published while the workspace `er7` held unreleased changes would
 resolve to an older registry `er7` with different behaviour. The audit of
 2026-11-25 found exactly that: six MSH-2 characters gave `BadHeader` in the
 workspace and were accepted by registry `er7` 0.3.0. A real minimum means
 crates.io cannot hand a downstream user that combination.
 
-That is also why the packaging is one invocation. Until the new `er7` is
+That is also why the packaging is one invocation. Until the new `er7-core` is
 published, crates.io does not have the version the siblings require, and
-packaging a sibling alone fails to resolve it. Packaging all three together
-lets Cargo verify each sibling against the packaged `er7`.
-`bin/check-packaged-consumer` then unpacks the three archives and builds both
-a combined consumer against the packaged `er7` and an isolated consumer per
+packaging a sibling alone fails to resolve it. Packaging them together
+lets Cargo verify each against the packaged `er7-core`.
+`bin/check-packaged-consumer` then unpacks the archives and builds both
+a combined consumer against the packaged `er7-core` and an isolated consumer per
 sibling (`er7-redact`, `serde-er7`) pinned to that sibling's declared
-minimum `er7` version. Each check verifies both the version and the
+minimum `er7-core` version. Each check verifies both the version and the
 source in `Cargo.lock`. The combined consumer uses the local archive.
 Each minimum uses the registry unless it equals the packaged version
 and the crates.io index confirms that version has yet to be published.

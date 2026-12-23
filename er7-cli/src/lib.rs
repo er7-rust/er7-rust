@@ -310,6 +310,18 @@ fn parse_args() -> Result<Parsed, Exit> {
     }))
 }
 
+/// What ends each synthetic segment (spec §12.6). A carriage return alone
+/// makes a terminal overwrite each segment with the next, so what a person
+/// reads there ends in line feeds.
+fn segment_ending(chosen: Option<FakeTerminator>, terminal: bool) -> &'static str {
+    match chosen {
+        Some(FakeTerminator::Lf) => "\n",
+        Some(FakeTerminator::Crlf) => "\r\n",
+        None if terminal => "\n",
+        Some(FakeTerminator::Cr) | None => "\r",
+    }
+}
+
 /// Write synthetic messages (spec C5).
 fn fake(arguments: &FakeArguments) -> Result<(), Exit> {
     let kind = match arguments.kind {
@@ -317,15 +329,8 @@ fn fake(arguments: &FakeArguments) -> Result<(), Exit> {
         FakeKind::AdtA08 => Kind::AdtA08,
         FakeKind::OruR01 => Kind::OruR01,
     };
-    // A carriage return alone makes a terminal overwrite each segment with
-    // the next, so what a person reads there ends in line feeds.
     let terminal = arguments.output.is_none() && std::io::stdout().is_terminal();
-    let ending = match arguments.terminator {
-        Some(FakeTerminator::Lf) => "\n",
-        Some(FakeTerminator::Crlf) => "\r\n",
-        None if terminal => "\n",
-        Some(FakeTerminator::Cr) | None => "\r",
-    };
+    let ending = segment_ending(arguments.terminator, terminal);
     let mut faker = arguments.seed.map_or_else(Faker::new, Faker::with_seed);
     let mut out = String::new();
     for _ in 0..arguments.count {
@@ -603,14 +608,14 @@ fn rows(message: &Message, raw: bool) -> Vec<(String, String)> {
                 }
                 continue;
             }
-            if field.is_empty() && !field.is_null() {
+            if field.is_empty() {
                 continue;
             }
             match field.repetitions.as_slice() {
                 [only] => push_repetition(&mut rows, label, only, message, raw),
                 many => {
                     for (index, repetition) in many.iter().enumerate() {
-                        if repetition.is_empty() && !repetition.is_null() {
+                        if repetition.is_empty() {
                             continue;
                         }
                         let label = format!("{label}[{}]", index + 1);
@@ -645,7 +650,7 @@ fn push_repetition(
         [only] if only.subcomponents.len() <= 1 => push_component(rows, label, only, message, raw),
         many => {
             for (index, component) in many.iter().enumerate() {
-                if component.is_empty() && !component.is_null() {
+                if component.is_empty() {
                     continue;
                 }
                 let label = format!("{label}.{}", index + 1);
@@ -693,9 +698,10 @@ fn leaf(subcomponent: &Subcomponent, message: &Message, raw: bool) -> String {
 
 /// Make a value safe to print on one line: a decoded `\X0D\` really is a
 /// carriage return and `\X1B\` is a terminal escape, so escape all control
-/// characters before printing.
+/// characters, and those that reorder text, before printing.
 fn for_display(value: &str) -> String {
-    if !value.chars().any(char::is_control) {
+    let unsafe_to_print = |c: char| c.is_control() || reorders_text(c);
+    if !value.chars().any(unsafe_to_print) {
         return value.to_string();
     }
     let mut out = String::with_capacity(value.len());
@@ -704,13 +710,19 @@ fn for_display(value: &str) -> String {
             '\r' => out.push_str("\\r"),
             '\n' => out.push_str("\\n"),
             '\t' => out.push_str("\\t"),
-            c if c.is_control() => {
+            c if unsafe_to_print(c) => {
                 let _ = write!(out, "{}", c.escape_default());
             }
             c => out.push(c),
         }
     }
     out
+}
+
+/// The Unicode embeddings, overrides, and isolates, which can make a terminal
+/// show a value in a false order (spec §12.3).
+fn reorders_text(c: char) -> bool {
+    matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
 #[cfg(test)]
@@ -859,6 +871,25 @@ mod tests {
         assert!(!heading.contains('\x1b'), "{heading:?}");
         assert!(heading.contains("\\nPID-5.1 FAKE\\u{1b}[2K"), "{heading:?}");
         assert_eq!(for_display("a\rb\nc\td\x1b"), "a\\rb\\nc\\td\\u{1b}");
+        // Characters that reorder text are escaped; the marks that ordinary
+        // right-to-left text uses are not.
+        for c in ['\u{202a}', '\u{202e}', '\u{2066}', '\u{2069}'] {
+            assert_eq!(
+                for_display(&format!("A{c}B")),
+                format!("A{}B", c.escape_unicode())
+            );
+        }
+        assert_eq!(for_display("A\u{200f}B"), "A\u{200f}B");
+    }
+
+    #[test]
+    fn synthetic_segments_end_in_line_feeds_only_on_a_terminal() {
+        assert_eq!(segment_ending(None, true), "\n");
+        assert_eq!(segment_ending(None, false), "\r");
+        // What the caller asked for wins on a terminal too.
+        assert_eq!(segment_ending(Some(FakeTerminator::Cr), true), "\r");
+        assert_eq!(segment_ending(Some(FakeTerminator::Crlf), true), "\r\n");
+        assert_eq!(segment_ending(Some(FakeTerminator::Lf), false), "\n");
     }
 
     #[test]

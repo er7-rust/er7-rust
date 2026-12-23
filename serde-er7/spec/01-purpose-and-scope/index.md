@@ -12,7 +12,8 @@ is the entire feature surface.
 
 ## 1.2 Why a wrapper crate rather than an added dependency
 
-`er7` has zero dependencies by its own rule (its spec §15, rule R25), and
+`er7-core`, which holds the logic of `er7`, has zero dependencies by its own
+rule (its spec §15, rule R25), and
 that is deliberate: it is meant to sit at the bottom of a stack of HL7®
 crates in a domain where dependencies are audited. Adding `serde` to `er7`
 directly would impose that dependency on every consumer, including ones

@@ -56,7 +56,7 @@ travel:
 | ---- | -------- | --------------- |
 | **`er7-redact`: de-identify an HL7 message without changing its shape** | A, B, D | It solves a problem every interface team has and most solve with a hand-rolled script: getting a message into a bug report, a test fixture, or a vendor ticket without shipping patient detail |
 | **`er7` CLI: every value with the HL7 path that names it** | A | It is a demo that fits in one terminal screenshot, and the output is copy-pasteable back in as a query |
-| **Zero runtime dependencies** | B, C | A `[dependencies]` table that is empty on purpose, with a test that enforces it, is unusual enough to be the headline for the Rust audience |
+| **Zero runtime dependencies in `er7-core`** | B, C | A `[dependencies]` table that is empty on purpose, with a test that enforces it, is unusual enough to be the headline for the Rust audience |
 | **Byte-for-byte round-trip** | A, B | "What went in comes back out" is the property an interface engineer actually needs and rarely gets |
 | **Spec-driven development, rules bound to tests** | C, D | The `spec/` tree, the rule IDs, and the coverage table are the credibility argument |
 | **Seven-licence choice** (`MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0`) | D | Removes a procurement conversation before it starts |
@@ -101,7 +101,7 @@ correction from exactly the experts we most want reading.
 | TWiR "Crate of the Week" | Nomination thread | Nominate via the [users.rust-lang.org thread](https://users.rust-lang.org/t/crate-of-the-week/2704) or the TWiR repo | Self-nomination is accepted but weak; better if someone else does it after the blog post lands |
 | [r/rust](https://www.reddit.com/r/rust/) | Large, technically hostile to marketing | Post the write-up, not the repo. Answer every comment | Check the current sidebar rules before posting; they change. The general Reddit 90/10 participation norm applies |
 | [users.rust-lang.org](https://users.rust-lang.org/) | Official Rust forum, "Show and tell" category | A release thread that stays useful, not a one-off | Lower traffic, longer half-life, better tone than Reddit |
-| [Hacker News](https://news.ycombinator.com/) | Show HN | "Show HN: er7 — an HL7 v2 command-line tool with zero dependencies" | Post once, in the morning US Eastern, then be present in the thread for several hours. The healthcare-integration angle is unusual enough there to be interesting on its own |
+| [Hacker News](https://news.ycombinator.com/) | Show HN | "Show HN: er7 — an HL7 v2 command-line tool that shows every value with its path" | Post once, in the morning US Eastern, then be present in the thread for several hours. The healthcare-integration angle is unusual enough there to be interesting on its own |
 | [lobste.rs](https://lobste.rs/) | Small, high signal, invite-only to post | Only if you have an account; tag `rust` and `programming` | Do not ask strangers for an invite in order to self-promote |
 | [lib.rs](https://lib.rs/) | Alternative crate index many people prefer | Nothing to do — it indexes crates.io — but check the category placement looks right | Category and keyword choice in `Cargo.toml` is the whole SEO story here |
 | [Rust in Production](https://corrode.dev/podcast/) (corrode) | Bi-weekly podcast about companies running Rust | Pitch only once there is a named production user | The show is about deployments, not libraries. Premature pitch burns the contact |
@@ -247,15 +247,15 @@ or the crates.io page.
 
 ### Show HN
 
-> **Show HN: er7 — an HL7 v2 command-line tool with zero dependencies**
+> **Show HN: er7 — an HL7 v2 command-line tool that shows every value with its path**
 >
 > HL7 v2 is the message format most hospital systems still talk in, and its
 > meaning is entirely positional — one misplaced `|` silently shifts
 > everything after it. I wanted a small local tool that shows every value
 > with the path that names it, and that round-trips byte for byte.
 >
-> It has an empty `[dependencies]` table, on purpose, with a test that
-> fails if anything is added: this is code meant to sit at the bottom of a
+> The parser underneath, `er7-core`, has an empty `[dependencies]` table, on
+> purpose, with a test that fails if anything is added: this is code meant to sit at the bottom of a
 > stack somebody has to audit.
 >
 > There is a sibling that redacts patient detail without changing the shape

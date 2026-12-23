@@ -31,8 +31,8 @@ assert_eq!(back.to_er7(), text);
 
 ## Why this crate exists
 
-`er7` parses, queries, edits, and writes ER7 text with zero dependencies of
-its own — a deliberate choice for code that sits at the bottom of a stack of
+`er7` parses, queries, edits, and writes ER7 text with no third-party
+dependencies by default — a deliberate choice for code that sits at the bottom of a stack of
 HL7 crates. That means `er7::Message` has no Serde support built in, and
 adding it there would cost every user of `er7` a dependency they may not
 want.
@@ -140,7 +140,7 @@ is at <https://er7-rust.github.io/serde-er7/>.
 
 | Crate | Adds |
 | ----- | ---- |
-| [`er7`](https://crates.io/crates/er7) | the encoding itself: parse, query, edit, and write ER7, with zero dependencies |
+| [`er7`](https://crates.io/crates/er7) | the encoding itself: parse, query, edit, and write ER7, with no third-party dependencies by default |
 | **`serde-er7`** | this crate: Serde support for every type in that tree |
 | [`er7-redact`](https://crates.io/crates/er7-redact) | redaction: remove patient detail without changing the shape of the message |
 | [`hl7-2-from-er7-into-xml`](https://crates.io/crates/hl7-2-from-er7-into-xml) / [`hl7-2-from-er7-into-json`](https://crates.io/crates/hl7-2-from-er7-into-json) | the HL7 v2.5 dictionary: data types, message structures, and a renderer |

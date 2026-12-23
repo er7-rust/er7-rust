@@ -255,10 +255,11 @@ chmod +x "$hook_repo/.githooks/pre-push" "$hook_repo/bin/ci-local"
 	git init -q
 	git config user.email "test@example.com"
 	git config user.name "Test User"
+	# Before the commit: the user may sign every commit, with a locked key.
+	git config commit.gpgsign false
 	printf 'hello\n' >README.md
 	git add README.md .githooks/pre-push bin/ci-local
 	git commit -q -m "init"
-	git config commit.gpgsign false
 
 	export COUNTER_FILE="$tmpdir/hook.count"
 	export ARGS_FILE="$tmpdir/hook.args"

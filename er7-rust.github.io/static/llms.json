@@ -1,6 +1,6 @@
 {
   "name": "er7",
-  "summary": "Parse, query, edit, write, and redact HL7® v2 messages in the ER7 pipe-hat encoding — three independently-versioned Rust crates, from zero runtime dependencies at the bottom of the stack.",
+  "summary": "Parse, query, edit, write, and redact HL7® v2 messages in the ER7 pipe-hat encoding — independently-versioned Rust crates, from zero runtime dependencies at the bottom of the stack.",
   "context": [
     "er7-rust is a Cargo workspace of crates for HL7 v2 integration work in Rust. `er7-core` is the ER7 encoding itself: parse, query, edit, write, and split batch input, with a byte-for-byte round trip and zero dependencies. `er7-redact` removes patient detail from a message without changing its shape, by a policy of HL7 paths and actions. `serde-er7` gives every `er7` type a Serialize/Deserialize implementation. `er7` is a thin wrapper over `er7-core` with the rest behind feature flags, `er7-cli` is the command, and `er7-fake` writes synthetic messages. None of them include a data-type dictionary, message-structure grammars, or validation — that is a deliberate layer above, built by the sibling `hl7-rust` project.",
     "Absent, empty, and explicit null are three different facts a field can carry, and collapsing them is the most common way integration code corrupts a clinical record — read the ER7 format page before writing code against any of these crates."
@@ -10,7 +10,7 @@
     {
       "title": "Docs",
       "links": [
-        { "title": "Home", "url": "https://er7-rust.github.io/", "description": "A Rust crate and command-line tool to parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding. Byte-for-byte round trip, zero dependencies." },
+        { "title": "Home", "url": "https://er7-rust.github.io/", "description": "A Rust crate and command-line tool to parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding. Byte-for-byte round trip; the library adds no third-party dependencies by default." },
         { "title": "Getting started", "url": "https://er7-rust.github.io/getting-started/", "description": "Onboarding: 5-minute guide, crate selector, HL7 v2 for Rust developers, and glossary." },
         { "title": "Install", "url": "https://er7-rust.github.io/install/", "description": "Install er7, er7-redact, and serde-er7: the command-line tools, the libraries, building from source, the requirements, and how to verify the install." },
         { "title": "ER7 format", "url": "https://er7-rust.github.io/format/", "description": "What ER7 is: the pipe-hat text encoding for HL7 v2 messages. Hierarchy, delimiters, the explicit null, escape sequences, batch files, and why it persists." },

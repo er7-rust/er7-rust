@@ -105,7 +105,9 @@ offers a verification operation that proves OIDC without publishing;
 requires the commit to be signed and reachable from `main`; repeats the
 four checks and package verification; obtains a short-lived token only
 after those checks; and publishes exactly one crate only when the publish
-operation was explicitly selected. Third-party action code in this
+operation was explicitly selected. A publish also requires the signed tag
+`<crate>-v<version>` to exist and to name that commit, because published
+documentation links to it. Third-party action code in this
 privileged path is pinned to immutable commits.
 
 GitHub environment `release` was created 2026-11-19 with `main`'s protected
@@ -130,28 +132,31 @@ Cargo credential file.
 The active release path is now only the protected manual workflow. A
 release operator dispatches `publish.yml` with one exact crate, version,
 full signed commit SHA, and the matching confirmation phrase. The workflow
-repeats the checks and package dry-run before the protected `release`
-environment can issue a short-lived OIDC credential. No push, tag,
+repeats the checks and package dry-run in its `build` job, before the
+protected `release` environment can issue a short-lived OIDC credential. No push, tag,
 schedule, or other workflow completion can publish a crate.
 
-## §7.4 Open work: separate building from publishing
+## §7.4 Building is separate from publishing
 
 Recorded by the [audit of 2026-12-22](../../docs/audits/2026-12-22.md),
-finding 3. **Not yet implemented.**
+finding 3. `publish.yml` used to have one job, which held `id-token: write`
+while it ran `cargo test`, `cargo clippy`, and `cargo install
+cargo-cyclonedx`. Those run third-party code, which could have requested the
+crates.io token itself. The environment approval came before the job started,
+so it did not prevent this.
 
-`publish.yml` has one job, and that job holds `id-token: write` while it runs
-`cargo test`, `cargo clippy`, and `cargo install cargo-cyclonedx`. Those run
-third-party code, which could request the crates.io token itself. The
-environment approval comes before the job starts, so it does not prevent
-this.
-
-The target is two jobs:
+There are now two jobs:
 
 1. **Build**, without `id-token` or the `release` environment: validate the
    inputs, run the checks, package the crate, generate the SBOM, and upload
    both with their checksums.
 2. **Publish**, with the `release` environment and `id-token`: check the
-   checksums, attest, exchange the token, and publish. It compiles nothing
-   and installs no tool.
+   checksums, package the release commit again and require the same bytes,
+   attest, exchange the token, and publish. It compiles nothing, and installs
+   nothing but the Rust toolchain.
 
-Done when a `verify` run passes through both jobs and §7.3 describes them.
+Approval is now asked for after the build has passed. The three hosted proofs
+in §7.3 are of the earlier single job.
+
+**Still open:** no hosted run has used the two jobs yet. This section is
+finished when a `verify` run has passed through both.

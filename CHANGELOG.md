@@ -4,7 +4,7 @@ Notable changes to this workspace, newest first.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 loosely, with one deliberate departure: **this workspace has no single
-version number.** Three crates version independently on crates.io, so each
+version number.** The crates version independently on crates.io, so each
 entry below is dated and names the crate versions that carried it. `cargo`
 resolves per crate; a date here is what a person needs to line up "the
 release where X changed" with what is in their `Cargo.lock`.
@@ -18,6 +18,21 @@ and never lands in a patch
 ## Unreleased
 
 - `er7`: the `redact` feature requires `er7-redact` 0.9.
+- `er7-core`: `Message::validate` no longer writes out every segment to look
+  for blank ones. Its documentation now says that it rejects one kind of
+  parsed message, a line with no segment name.
+- `er7-redact`: `--key-file <FILE>` reads the pseudonym key from a file, which
+  keeps it out of the process list and shell history. An unusable `--key` is no
+  longer repeated in the error message.
+- `er7-cli`: the outline and `--query` escape the Unicode characters that
+  reorder text, so a terminal cannot show a value in a false order.
+- The publish workflow compiles and tests in one job and publishes from
+  another, so third-party build code never runs beside the publishing token.
+  It refuses a version whose signed tag is missing.
+- A new fuzz target, `redact`, checks that redaction keeps every segment,
+  writes text that parses, and reports exactly what changed.
+- CI compares `rust-version` across every workspace member and makes an SBOM
+  for each of the six published crates.
 
 ## 2026-12-22, `er7-redact` 0.9.0
 

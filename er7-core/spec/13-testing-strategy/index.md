@@ -145,19 +145,21 @@ most fuzzer-generated input — `parse` itself rejects anything without a
 recognisable `MSH`/`FHS`/`BHS` header before getting there at all). Both
 ran clean, no panics found, on 2026-08-28: `parse_roundtrip` completed
 52,355,877 executions in 120 seconds; `parse_with_total` completed
-2,487,369 in the same window. **Mutation testing.** `cargo mutants -p er7` (cargo-mutants 27.1.0,
-2026-11-26): 378 mutants. 339 were caught, 21 did not compile, and 8 timed
-out (mutants that make `read_messages` loop forever, which the tests
-detect). 10 survived. Eight were real gaps: the CLI outline's exact layout,
-and `query` stopping before a later segment or repetition that has the
-value. `cli_outline_is_exact` (now in `er7-cli`) and
-`query_looks_past_a_position_that_lacks_the_value` close them, and a
-re-run of the affected functions catches 29 of 30. The two that remain are
-equivalent, meaning no input can tell them apart:
-- deleting the `Text`/`Unterminated` arm of `unescape`, whose fallback
-  writes the same text;
-- deleting `!` in the outline's empty-field skip, since a parsed empty
-  field has no repetitions and so prints nothing either way.
+2,487,369 in the same window.
+
+**Mutation testing.** `cargo mutants -p er7-core` (cargo-mutants 27.1.0,
+2026-12-23): 415 mutants. 368 were caught, 30 did not compile, and 10 timed
+out (loops that no longer end). 7 survived, and a re-run after these changes
+catches them all:
+- `validate` on the first header's fields from `MSH-3` on, and on a line
+  whose name is blank but which has fields, had no test. The code was right.
+- A bare `FTS`, and an `FTS` with no header before it, had no test.
+- The byte limit was tested on a whole message but not on its longest line.
+- One condition in `validate` could never matter, so it was removed.
+
+The run before it, on 2026-11-26 and before the split from `er7`, had 378
+mutants and 10 survivors: eight gaps, each closed by a test, and two
+equivalents.
 
 Three more targets were added on 2026-11-26, each building its input so
 that most runs reach the property instead of failing early:
@@ -174,9 +176,11 @@ was. `escape_roundtrip`, `query_paths`, and `batch_readers` fuzz
 adjacent properties (escape/unescape round-tripping, `query` agreeing
 with the head of `query_all`, and `split_messages` / `read_messages`
 agreement, bounded reads, and fused totality on arbitrary bytes) and are
-not R6 evidence specifically. The targets live in `er7-core/fuzz/`, its own
+not R6 evidence specifically. `redact`, added 2026-12-23, checks `er7-redact`,
+not this crate: [its spec §11.5](../../../er7-redact/spec/11-testing-strategy/index.md)
+says what it asserts. The targets live in `er7-core/fuzz/`, its own
 workspace, so `er7` itself keeps R25. CI builds and briefly smoke-runs
-all eight on every push (`.github/workflows/ci.yml`'s `fuzz` job); the
+all nine on every push (`.github/workflows/ci.yml`'s `fuzz` job); the
 durations above are a longer, one-off run, not what CI itself spends per
 push.
 

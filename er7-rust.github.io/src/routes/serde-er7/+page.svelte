@@ -69,10 +69,10 @@
       implementation, and that is the whole feature surface.
     </p>
     <p>
-      It is a separate crate because <code>er7</code> guarantees
+      It is a separate crate because <code>er7-core</code>, which holds the logic of <code>er7</code>, guarantees
       <a href="/about/">zero dependencies</a> — adding Serde there would impose it on every
       consumer, including the ones that never touch a data format. Here the choice is the
-      caller's: two dependencies, <code>serde</code> and <code>er7</code>, and nothing else.
+      caller's: two dependencies, <code>serde</code> and <code>er7-core</code>, and nothing else.
     </p>
   </div>
 </section>

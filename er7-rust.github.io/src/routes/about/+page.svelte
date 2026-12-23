@@ -8,7 +8,7 @@
   const citation = `@software{henderson_er7,
   author  = {Henderson, Joel Parker},
   title   = {ER7 Rust: Parse, query, edit, and write HL7 v2 messages
-             in the ER7 pipe-hat encoding, with zero dependencies},
+             in the ER7 pipe-hat encoding},
   url     = {https://github.com/er7-rust/er7-rust/tree/main/er7},
   version = {${version}}
 }`;

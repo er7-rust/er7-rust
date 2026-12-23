@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# Generate the four CycloneDX documents specified by
+# Generate the CycloneDX documents specified by
 # spec/software-bills-of-materials/index.md. Run from anywhere after the
 # `cargo package` step of family-policy §1.6
 # has completed.
@@ -76,9 +76,9 @@ generate_package() {
   mv "$generated" "$destination"
 }
 
-generate_package er7
-generate_package er7-redact
-generate_package serde-er7
+for crate in er7 er7-core er7-redact serde-er7 er7-fake er7-cli; do
+  generate_package "$crate"
+done
 
 fuzz_generated="$workspace/er7-core/fuzz/er7-fuzz.cdx.json"
 trap 'rm -f "$fuzz_generated"' EXIT HUP INT TERM

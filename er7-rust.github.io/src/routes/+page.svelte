@@ -37,7 +37,7 @@ assert_eq!(message.to_er7(), text);`;
   <title>{data.title}</title>
   <meta
     name="description"
-    content="A Rust crate and command-line tool to parse, query, edit, and write HL7® v2 messages in the ER7 pipe-hat encoding. Byte-for-byte round trip, zero dependencies."
+    content="A Rust crate and command-line tool to parse, query, edit, and write HL7® v2 messages in the ER7 pipe-hat encoding. Byte-for-byte round trip; the library adds no third-party dependencies by default."
   />
   {@html jsonLdScript(homeJsonLd())}
 </svelte:head>
@@ -47,7 +47,7 @@ assert_eq!(message.to_er7(), text);`;
   <h1>er7</h1>
   <p class="hero-tagline">
     Parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding — with a
-    byte-for-byte round trip and zero dependencies.
+    byte-for-byte round trip. The library adds no third-party dependencies by default.
   </p>
   <div class="button-row">
     <a class="button button-primary" href="/getting-started/">Getting started</a>

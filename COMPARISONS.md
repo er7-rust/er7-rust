@@ -116,8 +116,8 @@ hedges:
 
 **Where these crates differ.** Also real:
 
-- **Zero runtime dependencies in `er7`, enforced by a test** — the
-  `[dependencies]` table is empty and
+- **Zero runtime dependencies in `er7-core`, enforced by a test** — it holds
+  the logic of `er7`, its `[dependencies]` table is empty, and
   `the_crate_has_no_runtime_dependencies` fails if that changes. Criterion
   lives in a separate unpublished workspace member so that even
   `[dev-dependencies]` stays empty.

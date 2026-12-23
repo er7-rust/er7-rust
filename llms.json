@@ -10,9 +10,9 @@
     {
       "title": "Start here",
       "links": [
-        { "title": "AGENTS.md", "url": "AGENTS.md", "description": "The workspace-root agent entry point — the three-crate layout, the non-crate directories, and where workspace-level policy lives." },
+        { "title": "AGENTS.md", "url": "AGENTS.md", "description": "The workspace-root agent entry point — the crate layout, the non-crate directories, and where workspace-level policy lives." },
         { "title": "index.md", "url": "index.md", "description": "The workspace README — install, building, the project-document map, license." },
-        { "title": "spec/index.md", "url": "spec/index.md", "description": "The workspace-level specification: what is genuinely shared across all three crates, and what belongs in a crate's own spec instead." },
+        { "title": "spec/index.md", "url": "spec/index.md", "description": "The workspace-level specification: what is genuinely shared across the crates, and what belongs in a crate's own spec instead." },
         { "title": "spec/tests/optimizations/index.md", "url": "spec/tests/optimizations/index.md", "description": "Tiered local CI (`bin/ci-local`), changed-file scoping (`bin/ci-changes`), 4-mirror `pre-push` deduplication, measured timings, and what stays deferred." },
         { "title": "plan.md", "url": "plan.md", "description": "The professionalization workstreams and where the workspace stands." },
         { "title": "tasks.md", "url": "tasks.md", "description": "The verified-done execution checklist for workspace-level work." }
@@ -21,7 +21,7 @@
     {
       "title": "Crates",
       "links": [
-        { "title": "er7/index.md", "url": "er7/index.md", "description": "Parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding, with zero dependencies." },
+        { "title": "er7/index.md", "url": "er7/index.md", "description": "Parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding: a thin wrapper over er7-core." },
         { "title": "er7-core/AGENTS.md", "url": "er7-core/AGENTS.md", "description": "Agent entry point for er7 — the rules that bind every change, and the documentation map." },
         { "title": "er7-core/spec/index.md", "url": "er7-core/spec/index.md", "description": "er7's own specification: the rule index (R1-R27), roadmap, and open tasks." },
         { "title": "er7-cli/index.md", "url": "er7-cli/index.md", "description": "The er7 command, including er7 fake." },
@@ -65,8 +65,8 @@
         { "title": "TRADEMARKS.md", "url": "TRADEMARKS.md", "description": "The mark-by-mark trademark notice and fair-use posture." },
         { "title": "COMPARISONS.md", "url": "COMPARISONS.md", "description": "How this compares to interface engines, HAPI, and other Rust HL7 crates." },
         { "title": "BENCHMARKS.md", "url": "BENCHMARKS.md", "description": "Measured figures for parsing, writing, escaping, and querying." },
-        { "title": "INSTALL.md", "url": "INSTALL.md", "description": "Installing all three crates and both binaries, building from source." },
-        { "title": "CHANGELOG.md", "url": "CHANGELOG.md", "description": "What changed, dated and versioned, across all three crates." },
+        { "title": "INSTALL.md", "url": "INSTALL.md", "description": "Installing the crates and both binaries, building from source." },
+        { "title": "CHANGELOG.md", "url": "CHANGELOG.md", "description": "What changed, dated and versioned, across the crates." },
         { "title": "NEWS.md", "url": "NEWS.md", "description": "Announcements, project status, press contacts." },
         { "title": "LICENSE.md", "url": "LICENSE.md", "description": "The seven licenses this workspace is offered under." },
         { "title": "CITATION.cff", "url": "CITATION.cff", "description": "How to cite this project." }

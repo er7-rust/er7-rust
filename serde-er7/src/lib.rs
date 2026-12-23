@@ -14,7 +14,7 @@
 //! messages between healthcare systems.
 //!
 //! [`er7`] parses, queries, edits, and writes ER7 text, deliberately with
-//! no dependencies of its own. This crate is the bridge from that value
+//! no third-party dependencies by default. This crate is the bridge from that value
 //! tree to the rest of the Serde ecosystem: wrap a parsed [`er7::Message`]
 //! in [`Message`], and it can flow through `serde_json`, `serde_yaml`,
 //! `postcard`, or any other Serde data format — for storing a parsed
@@ -264,6 +264,16 @@ mod tests {
             let narrow = U32Deserializer::<Error>::new(0);
             assert_eq!(seed(strict).deserialize(narrow).unwrap(), Some(0));
         }
+    }
+
+    #[test]
+    fn preallocation_follows_the_hint_up_to_four_kibibytes() {
+        // Spec §5.5. A `u32` is 4 bytes, so 1024 of them fill the cap.
+        assert_eq!(crate::cautious_capacity::<u32>(None), 0);
+        assert_eq!(crate::cautious_capacity::<u32>(Some(3)), 3);
+        assert_eq!(crate::cautious_capacity::<u32>(Some(1024)), 1024);
+        assert_eq!(crate::cautious_capacity::<u32>(Some(1025)), 1024);
+        assert_eq!(crate::cautious_capacity::<u32>(Some(usize::MAX)), 1024);
     }
 
     #[test]

@@ -97,6 +97,16 @@ the test is "a real message, not one written to order," such as
 
 ## 7.6 Mutation testing
 
+`cargo mutants -p serde-er7` (cargo-mutants 27.1.0, 2026-12-23): 145
+mutants. 88 were caught, 46 did not compile, and 11 survived. A re-run
+catches all of them:
+- the exact size of the preallocation cap (§5.5). That a cap exists was
+  already tested;
+- the length named in the error for a positional sequence that is too long;
+- the shape named when `Separators` meets the wrong kind of value.
+
+The run before it:
+
 `cargo mutants -p serde-er7` (cargo-mutants 27.1.0, 2026-11-26): 115
 mutants. 65 were caught, 47 did not compile (most `Serialize` and visitor
 bodies cannot be replaced by a default), and 3 survived. All three were the

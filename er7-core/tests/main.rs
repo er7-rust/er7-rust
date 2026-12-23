@@ -415,6 +415,39 @@ fn validate_refuses_a_segment_that_would_be_dropped_as_blank() {
 
 /// R21, R27: closing an envelope retires its delimiters so a later message
 /// does not treat a local segment with that name and delimiter as a trailer.
+/// R21, R27: a file trailer is an envelope line with no fields, and with no
+/// header before it.
+#[test]
+fn a_bare_or_lone_file_trailer_is_dropped() {
+    for (text, expected) in [
+        (
+            "FHS|^~\\&|SENDER\rMSH|^~\\&|A\rFTS",
+            vec!["MSH|^~\\&|A".to_string()],
+        ),
+        ("FTS|1", Vec::new()),
+    ] {
+        assert_eq!(er7_core::split_messages(text), expected, "{text:?}");
+        let streamed: Vec<String> = er7_core::read_messages(std::io::Cursor::new(text))
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(streamed, expected, "{text:?}");
+    }
+}
+
+/// R27: the byte limit is the largest size allowed, not the first refused.
+#[test]
+fn a_message_of_exactly_the_byte_limit_is_read() {
+    let text = "MSH|^~\\&|A";
+    let read = |limit| {
+        er7_core::read_messages(std::io::Cursor::new(text))
+            .with_max_message_bytes(limit)
+            .next()
+            .unwrap()
+    };
+    assert_eq!(read(text.len()).unwrap(), text);
+    assert!(read(text.len() - 1).is_err());
+}
+
 #[test]
 fn batch_readers_retire_trailer_delimiters_when_envelopes_close() {
     let read = |text: &str| -> Vec<String> {

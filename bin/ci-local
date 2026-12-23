@@ -210,10 +210,10 @@ published_crates=""
 if [ "$rust" = "true" ]; then
 	if [ "$crates" = "all" ]; then
 		crate_args="--workspace"
-		published_crates="er7 er7-core serde-er7 er7-redact er7-fake"
+		published_crates="er7 er7-core serde-er7 er7-redact er7-fake er7-cli"
 	else
 		crate_args="$crates"
-		for pkg in er7 er7-core serde-er7 er7-redact er7-fake; do
+		for pkg in er7 er7-core serde-er7 er7-redact er7-fake er7-cli; do
 			case " $crates " in
 			*" -p $pkg "*) published_crates="${published_crates}${published_crates:+ }$pkg" ;;
 			esac

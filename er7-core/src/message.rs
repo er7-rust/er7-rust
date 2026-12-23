@@ -904,8 +904,12 @@ impl Message {
     /// emit well-formed, round-trippable ER7 (spec §5.6).
     ///
     /// Useful after editing public tree fields directly or deserializing an
-    /// untrusted message tree (for example through `serde-er7`). Any message
-    /// produced by [`crate::parse()`] with non-empty segment names passes.
+    /// untrusted message tree (for example through `serde-er7`).
+    ///
+    /// A message from [`crate::parse()`] passes, with one exception: a line
+    /// that starts with the field separator, such as `|X`, parses into a
+    /// segment with an empty name. It is written back unchanged, but this
+    /// check rejects it.
     ///
     /// Checks:
     /// - [`Separators::validate`] succeeds.
@@ -986,8 +990,8 @@ impl Message {
                     segment.name
                 )));
             }
-            if seg_index > 0
-                && segment.is_header()
+            // Checked above for the first segment, so this finds later ones.
+            if segment.is_header()
                 && let Some(field) = segment.fields.first()
                 && single_raw(field) != Some(field_sep)
             {
@@ -1041,8 +1045,11 @@ fn check_not_blank(
     seg_index: usize,
     separators: &Separators,
 ) -> Result<(), ValidationError> {
-    // An empty name is reported as an invalid name instead.
-    if !segment.name.is_empty() && segment.to_er7(separators).trim().is_empty() {
+    // An empty name is reported as an invalid name instead. The name starts
+    // the line, so only a blank name can start a blank line; testing it first
+    // avoids writing out every other segment.
+    let blank_name = !segment.name.is_empty() && segment.name.trim().is_empty();
+    if blank_name && segment.to_er7(separators).trim().is_empty() {
         return Err(ValidationError::new(format!(
             "segment {} would be dropped as a blank line",
             seg_index + 1
@@ -1649,9 +1656,18 @@ mod tests {
             "MSH|^",
             "MSH|^~\\&|LAB\rBHS",
             "MSH|^~\\&|LAB\rBHS|X",
+            // A blank name on a line that is not blank is kept by `parse`.
+            "MSH|^~\\&|LAB\r |X",
         ] {
             parse(text).unwrap().validate().unwrap();
         }
+
+        // The one parsed message that fails: a line with no segment name,
+        // which is still written back unchanged (spec §5.6).
+        let nameless = parse("MSH|^~\\&|LAB\r|X").unwrap();
+        assert_eq!(nameless.to_er7(), "MSH|^~\\&|LAB\r|X");
+        assert_eq!(nameless.segments[1].name, "");
+        assert!(nameless.validate().is_err());
 
         // Invalid separators fail.
         let mut bad_sep = parse("MSH|^~\\&|LAB").unwrap();
@@ -1754,6 +1770,12 @@ mod tests {
             );
         }
 
+        // An empty name is the problem to report, even on an empty segment.
+        let mut nameless = parse("MSH|^~\\&|LAB\rPID").unwrap();
+        nameless.segments[1].name.clear();
+        let error = nameless.validate().unwrap_err();
+        assert!(error.detail().contains("invalid name"), "{error}");
+
         // Non-first header segment with mismatched field 1 fails.
         let mut bad_bhs = parse("MSH|^~\\&|LAB\rBHS|X").unwrap();
         bad_bhs.segments[1].fields[0] = Field {
@@ -1770,6 +1792,16 @@ mod tests {
                 .detail()
                 .contains("header segment 2")
         );
+
+        // So does one in the first header, from its third field on.
+        for index in [2, 3] {
+            let mut msg = parse("MSH|^~\\&|LAB|ACME").unwrap();
+            let leaf = &mut msg.segments[0].fields[index].repetitions[0].components[0];
+            leaf.subcomponents[0].raw = "A|B".to_string();
+            let error = msg.validate().unwrap_err();
+            let expected = format!("MSH-{}", index + 1);
+            assert!(error.detail().contains(&expected), "{error}");
+        }
 
         // Unescaped structural character or line ending in a leaf fails.
         for bad_raw in ["A\rB", "A\nB", "A|B", "A^B", "A~B", "A&B"] {

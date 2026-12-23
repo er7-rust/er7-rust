@@ -138,6 +138,19 @@ The third is the one that catches real bugs. A value can survive redaction
 by being in a second position nobody listed, and asserting on the position
 that was redacted will never notice.
 
+**Fuzzing.** The `redact` target in
+[`er7-core/fuzz/`](../../er7-core/fuzz/), the workspace's one fuzz crate,
+builds a policy and a message from each input and checks that `redact`:
+- leaves the message as it was when it returns an error (§9.2);
+- keeps the number of segments, both in the tree and after writing and reading
+  the message again (D1);
+- writes text that parses, and that renders the same again;
+- reports a change exactly when the message changed.
+
+A local run on 2026-12-23 made 355,429 executions in 241 seconds with no
+failure. With the placeholder step of §4.4 removed on purpose, the target
+failed at once on a dropped segment. CI runs it briefly on every push.
+
 ## 11.6 What is not tested, and why
 
 - **That a message is de-identified.** No test can assert it, because it is
@@ -161,23 +174,23 @@ that was redacted will never notice.
   (recorded as T4); see [§11.7](#117-benchmarks) for why it no longer is.
 
 **Mutation testing.** `cargo mutants -p er7-redact` (cargo-mutants
-27.1.0, 2026-11-26): 323 mutants. 277 were caught, 28 did not compile, and
-none timed out. 18 survived. Nine were real gaps:
-- a lone `-` as input;
-- the exact multi-message layout of `--report` and `--uncovered`;
-- the wording for an empty action;
-- `uncovered` on `MSH-3` and on a single-subcomponent rule;
-- the sweep reaching header fields after `MSH-2`.
+27.1.0, 2026-12-23): 446 mutants. 392 were caught, 39 did not compile, and 6
+timed out, all of them loops that no longer end. 9 survived. Six were real
+gaps, now closed by tests that a re-run confirmed:
+- writing `--output` to a named pipe, and leaving the old file whole when it
+  cannot be replaced;
+- stepping over a temporary file name that is taken;
+- a placeholder chosen for one segment being given to another that had no name.
 
-Tests named after each close them, and a re-run of the affected functions
-catches 93 of 94. The rest are equivalent, meaning no output can tell them
-apart:
-- the guards at the top of `Pass::learn`: an empty or null leaf decodes to
-  `""`, below the length threshold; `keep` leaves its value unchanged, so it
-  is never collected; with the sweep off, nothing collected is ever used;
-- the sweep's empty/null skip: `""` matches no known value;
-- `KnownValues::is_empty` returning `false`: the sweep then finds nothing;
-- `<` versus `<=` in `KnownValues::find`: each value has one index.
+The other three are equivalent, meaning no output can tell them apart:
+- retrying a temporary file after any error, not only when the name is taken:
+  the last attempt reports the same error;
+- the guard at the top of `Pass::learn`: an empty or null leaf decodes to
+  `""`, below the length threshold;
+- `KnownValues::is_empty` returning `false`: the sweep then finds nothing.
+
+The run before it, on 2026-11-26, had 323 mutants. Its 18 survivors were nine
+gaps, each closed by a test, and nine equivalents.
 
 ## 11.7 Benchmarks
 

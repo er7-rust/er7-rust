@@ -154,7 +154,8 @@ concludes that linkage is guaranteed. Spec:
 
 ### Q7. Is the zero-dependency stance load-bearing, or is it theatre?
 
-`er7` has an empty `[dependencies]` table, enforced by a test. The
+`er7-core`, which holds the logic of `er7`, has an empty `[dependencies]`
+table, enforced by a test. The
 justification is that healthcare integration code gets audited and this
 crate is meant to sit at the bottom of somebody's stack.
 

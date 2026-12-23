@@ -352,6 +352,27 @@ fn a_failed_output_write_leaves_the_destination_alone() {
     assert_eq!(entries, 1);
 }
 
+/// Spec §12.4: a named pipe is written to, not replaced by a file.
+#[cfg(unix)]
+#[test]
+fn cli_output_writes_to_a_named_pipe() {
+    use std::os::unix::fs::FileTypeExt;
+
+    let directory = cli_support::TestDirectory::new();
+    let pipe = directory.path().join("pipe");
+    let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+    assert!(made.unwrap().success());
+    let source = pipe.clone();
+    let reader = std::thread::spawn(move || std::fs::read_to_string(source).unwrap());
+
+    // Checked before joining: the reader waits until something is written.
+    let (ok, _, stderr) = cli(&["--normalize", "-o", &pipe.to_string_lossy()], ORU);
+    assert!(ok, "{stderr}");
+    let kind = std::fs::symlink_metadata(&pipe).unwrap().file_type();
+    assert!(kind.is_fifo(), "{kind:?}");
+    assert!(reader.join().unwrap().starts_with("MSH"));
+}
+
 /// Spec §12.4: CR-terminated stdout flushes before returning success.
 #[cfg(unix)]
 #[test]
@@ -577,7 +598,10 @@ fn cli_fake_rejects_bad_arguments() {
         (vec!["fake", "--count", "10001"], "1..=10000"),
         (vec!["fake", "nope"], "invalid value 'nope'"),
         (vec!["fake", "--nope"], "unknown option: --nope"),
-        (vec!["fake", "adt-a01", "extra"], "extra"),
+        (
+            vec!["fake", "adt-a01", "extra"],
+            "unexpected argument 'extra' found",
+        ),
         (vec!["fake", "--seed"], "missing value for --seed"),
     ] {
         let (ok, stdout, stderr) = cli(&args, "");

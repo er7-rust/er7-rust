@@ -192,6 +192,25 @@ fn short_sequences_are_invalid_length_errors() {
         assert!(text.contains(expected), "{text}");
         assert!(!text.contains("object"), "{text}");
     }
+    // One element too many is reported as the length it reached.
+    let separators = r#"["|","^","~","\\","&",null"#;
+    for (error, length) in [
+        (
+            serde_json::from_str::<Segment>(r#"["PID",[],1]"#).unwrap_err(),
+            3,
+        ),
+        (
+            serde_json::from_str::<Message>(&format!("[{separators}],[],1]")).unwrap_err(),
+            3,
+        ),
+        (
+            serde_json::from_str::<Separators>(&format!("{separators},1]")).unwrap_err(),
+            7,
+        ),
+    ] {
+        let expected = format!("invalid length {length},");
+        assert!(error.to_string().contains(&expected), "{error}");
+    }
     for count in 0..5 {
         let values = ["\"|\"", "\"^\"", "\"~\"", "\"\\\\\"", "\"&\""][..count].join(",");
         let error = serde_json::from_str::<Separators>(&format!("[{values}]")).unwrap_err();
@@ -308,6 +327,8 @@ fn wrong_json_kinds_report_each_expected_shape() {
     assert!(error.to_string().contains("a Message object"), "{error}");
     let error = serde_json::from_str::<Segment>("1").unwrap_err();
     assert!(error.to_string().contains("a segment object"), "{error}");
+    let error = serde_json::from_str::<Separators>("1").unwrap_err();
+    assert!(error.to_string().contains("a Separators object"), "{error}");
 
     let error = serde_json::from_str::<Message>("[]").unwrap_err();
     assert!(error.to_string().contains("separators"), "{error}");

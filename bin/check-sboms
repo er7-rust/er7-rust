@@ -8,7 +8,7 @@ import sys
 import tomllib
 
 GENERATOR_VERSION = "0.5.10"
-PUBLISHED = ("er7", "er7-redact", "serde-er7")
+PUBLISHED = ("er7", "er7-core", "er7-redact", "serde-er7", "er7-fake", "er7-cli")
 
 
 def fail(message):
@@ -111,7 +111,7 @@ def main():
         workspace / "er7-core" / "fuzz" / "Cargo.toml",
         target,
     )
-    print(f"SBOM check passed: four CycloneDX 1.7 documents match Cargo for {target}.")
+    print(f"SBOM check passed: {len(PUBLISHED) + 1} CycloneDX 1.7 documents match Cargo for {target}.")
 
 
 if __name__ == "__main__":

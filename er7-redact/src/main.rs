@@ -46,6 +46,7 @@ Options:
                            MSH header so the message stays routable
   -k, --key <KEY>          Pseudonym key, a number; default 0. Not secret
                            here: visible in ps and in shell history
+      --key-file <FILE>    Read the pseudonym key from FILE instead
   -m, --message <N>        Use only the Nth message of the input
   -t, --terminator <KIND>  Segment terminator to write: cr (default), lf, crlf
       --max-bytes <BYTES>  Refuse input larger than BYTES bytes
@@ -121,6 +122,24 @@ fn parse_max_bytes(value: OsString) -> Result<u64, Exit> {
     }
 }
 
+/// The pseudonym key, from `--key` or `--key-file` (spec §10.1). No
+/// diagnostic repeats what was given: it may be the key, mistyped.
+fn parse_key(key: Option<OsString>, file: Option<OsString>) -> Result<u64, Exit> {
+    let (name, text) = match (key, file) {
+        (None, None) => return Ok(0),
+        (Some(_), Some(_)) => return fail("--key and --key-file both give the key; choose one"),
+        (Some(value), None) => ("--key", utf8(value, "--key")?),
+        (None, Some(path)) => match std::fs::read_to_string(&path) {
+            Ok(text) => ("--key-file", text.trim().to_string()),
+            Err(e) => return fail(format!("reading {}: {e}", OsPath::new(&path).display())),
+        },
+    };
+    match text.parse::<u64>() {
+        Ok(key) => Ok(key),
+        Err(_) => fail(format!("{name} wants a number from 0 to {}", u64::MAX)),
+    }
+}
+
 fn parse_terminator(text: &str) -> Result<Terminator, Exit> {
     match text {
         "cr" => Ok(Terminator::Cr),
@@ -156,7 +175,8 @@ fn parse_args() -> Result<Parsed, Exit> {
     let mut rules: Vec<String> = Vec::new();
     let mut start: Option<Start> = None;
     let mut accept_all = false;
-    let mut key: u64 = 0;
+    let mut key: Option<OsString> = None;
+    let mut key_file: Option<OsString> = None;
     let mut report_only = false;
     let mut uncovered_only = false;
     let mut show_policy = false;
@@ -210,13 +230,8 @@ fn parse_args() -> Result<Parsed, Exit> {
             "-p" | "--policy" => policies.push(value("--policy")?),
             "-r" | "--rule" => rules.push(utf8(value("--rule")?, "--rule")?),
             "-o" | "--output" => output = Some(value("--output")?),
-            "-k" | "--key" => {
-                let text = utf8(value("--key")?, "--key")?;
-                match text.parse::<u64>() {
-                    Ok(n) => key = n,
-                    Err(_) => return fail(format!("--key wants a number, not {text:?}")),
-                }
-            }
+            "-k" | "--key" => key = Some(value("--key")?),
+            "--key-file" => key_file = Some(value("--key-file")?),
             "-m" | "--message" => which = Some(parse_which(value("--message")?)?),
             "-t" | "--terminator" => {
                 terminator = parse_terminator(&utf8(value("--terminator")?, "--terminator")?)?;
@@ -247,7 +262,7 @@ fn parse_args() -> Result<Parsed, Exit> {
         rules,
         start,
         accept_all,
-        key,
+        key: parse_key(key, key_file)?,
         mode,
         show_policy,
         which,
@@ -746,6 +761,12 @@ mod tests {
         assert!(replace_file(&occupied, None, "text").is_err());
         assert_eq!(std::fs::read_to_string(&taken).unwrap(), "mine");
         assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 2);
+
+        // With a usable destination the same step over the taken name works.
+        let new = directory.join("new");
+        replace_file(&new, None, "text").unwrap();
+        assert_eq!(std::fs::read_to_string(&new).unwrap(), "text");
+        assert_eq!(std::fs::read_to_string(&taken).unwrap(), "mine");
 
         // Writing to a directory fails as it always did.
         assert!(write_file(&occupied, "text").is_err());

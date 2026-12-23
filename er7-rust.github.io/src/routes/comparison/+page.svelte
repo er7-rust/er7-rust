@@ -269,8 +269,8 @@
     <h3>Where these crates differ</h3>
     <ul>
       <li>
-        <strong>Zero runtime dependencies in <code>er7</code>, enforced by a test.</strong> The
-        dependency table is empty and a test fails if that changes. Criterion lives in a separate
+        <strong>Zero runtime dependencies in <code>er7-core</code>, enforced by a test.</strong> It holds
+        the logic of <code>er7</code>. Its dependency table is empty and a test fails if that changes. Criterion lives in a separate
         unpublished workspace member so that even the development dependencies stay empty.
       </li>
       <li>
@@ -332,7 +332,7 @@
     <p>
       The pitch is not &ldquo;your split is wrong&rdquo;. It is that the seven items above are
       exactly what <code>er7</code> implements, in about the same runtime cost, with a test for each
-      and no dependency to audit.
+      and no third-party dependency to audit.
     </p>
   </div>
 </section>

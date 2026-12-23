@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This is the **workspace root** of the `er7-rust` Cargo monorepo: five
+This is the **workspace root** of the `er7-rust` Cargo monorepo: six
 crates, each still maintained and released independently, sharing one
 workspace `Cargo.toml` and one `Cargo.lock`.
 
@@ -13,15 +13,16 @@ workspace `Cargo.toml` and one `Cargo.lock`.
 | [`er7-cli`](er7-cli/) | The `er7` command, including `er7 fake` | [`er7-cli/AGENTS.md`](er7-cli/AGENTS.md) |
 | [`er7-fake`](er7-fake/) | Synthetic messages for tests and demonstrations | [`er7-fake/AGENTS.md`](er7-fake/AGENTS.md) |
 
-`er7-redact` and `serde-er7` depend on `er7` via a path dependency
-(`{ path = "../er7", version = "0.5" }`, or the later patch a sibling
-relies on), so a change to `er7` in this
-workspace is picked up by its siblings immediately, without publishing.
+Every other crate depends on `er7-core` via a path dependency
+(`{ path = "../er7-core", version = "0.1" }`, or the later patch a crate
+relies on), so a change to `er7-core` in this workspace is picked up by the
+others immediately, without publishing. Most rename it to `er7` in their
+manifest, so their code says `er7::parse`.
 
 Three directories here are **not** crates:
 
 - [`er7-rust.github.io/`](er7-rust.github.io/) holds the source of
-  <https://er7-rust.github.io/>, the site that documents all three. It was
+  <https://er7-rust.github.io/>, the site that documents the crates. It was
   a separate repository until its history was merged into this one, so a
   change to a crate's public surface and the page that teaches it can now
   land together — and a page that still teaches a removed API is a broken
@@ -51,7 +52,7 @@ conventions, safety rules, testing, and release process, and none of that
 detail is repeated here.
 
 **If your change is about the workspace itself** — the root `Cargo.toml`,
-how the three crates relate, a policy genuinely shared by all three — see
+how the crates relate, a policy genuinely shared by them — see
 [`spec/index.md`](spec/index.md), specifically
 [§1 Family policy](spec/01-family-policy/index.md): why dependencies are
 kept minimal, what the four build checks are, the shared
@@ -60,8 +61,8 @@ spec-driven-development discipline, and the synthetic-data safety rule.
 ## Common commands
 
 ```sh
-cargo build --workspace                          # build all three
-cargo test --workspace                            # test all three
+cargo build --workspace                          # build every crate
+cargo test --workspace                            # test every crate
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --check                                  # workspace-wide
 cargo test -p er7-redact                           # one crate only
@@ -95,9 +96,10 @@ not named in the [inventory](spec/post-quantum-cryptography/inventory/index.md).
 
 ## Benchmarks and fuzzing
 
-All of it lives outside the crates it measures, so `er7` and `er7-redact`
-can each keep an empty dev-dependency table — `er7`'s is enforced by a
-test (`the_crate_has_no_runtime_dependencies`, `er7` spec §15.1, R25).
+All of it lives outside the crates it measures, so `er7-core` and
+`er7-redact` can each keep an empty dev-dependency table — `er7-core`'s is
+enforced by a test (`the_crate_has_no_runtime_dependencies`, `er7-core` spec
+§15.1, R25).
 
 ```sh
 cargo bench -p er7-bench                             # criterion; er7-bench/benches/
@@ -111,8 +113,8 @@ the crate it measures. Full figures for both are
 [`BENCHMARKS.md`](BENCHMARKS.md).
 
 ```sh
-cd er7 && cargo +nightly fuzz list                # eight targets; see er7/spec §13.6
-cd er7 && cargo +nightly fuzz run parse_roundtrip -- -max_total_time=60
+cd er7-core && cargo +nightly fuzz list           # nine targets; see er7-core/spec §13.6
+cd er7-core && cargo +nightly fuzz run parse_roundtrip -- -max_total_time=60
 ```
 
 `er7-core/fuzz` is its own workspace (nightly plus `libfuzzer-sys`), and each
@@ -125,7 +127,7 @@ writes its input to `er7-core/fuzz/artifacts/<target>/`; reproduce it with
 gitignored.
 
 See [§1.2](spec/01-family-policy/index.md#12-the-four-checks) for what each
-of the four checks verifies and why they're the same across all three
+of the four checks verifies and why they're the same across the
 crates.
 
 ## Trademarks
@@ -164,8 +166,8 @@ whether the prerequisites for promoting this project are met
 ## What is not here
 
 There is no root-level `src/`, no root-level rule-ID scheme, and no
-root-level test suite — this workspace root exists to wire the three
-crates together and to say once what would otherwise be said three times.
+root-level test suite — this workspace root exists to wire the
+crates together and to say once what would otherwise be repeated in each.
 Behavioural rules, examples, tutorials, and release checklists all live in
 the crate they describe.
 

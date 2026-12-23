@@ -29,7 +29,7 @@ const crateMetadata: Record<
 > = {
   er7: {
     description:
-      'Parse, query, edit, and write HL7® v2 messages in the ER7 pipe-hat encoding, with a byte-for-byte round trip and zero runtime dependencies.',
+      'Parse, query, edit, and write HL7® v2 messages in the ER7 pipe-hat encoding, with a byte-for-byte round trip and no third-party dependencies by default.',
     codeRepository: `${links.repository}/tree/main/er7`,
     url: `${siteUrl}`
   },
@@ -134,7 +134,7 @@ export const aboutFaqItems: FaqItem[] = [
   {
     question: 'Does er7 have any runtime dependencies?',
     answer:
-      'No. er7 has zero runtime dependencies and zero dev-dependencies, enforced by the test the_crate_has_no_runtime_dependencies. er7-redact depends only on er7, and serde-er7 depends only on serde and er7.'
+      'By default, only er7-core, which holds the logic and has no dependencies; the test the_crate_has_no_runtime_dependencies enforces that. Each optional feature of er7 adds one more crate of this family. er7-redact depends only on er7-core, and serde-er7 depends only on serde and er7-core.'
   },
   {
     question: 'How are absent, empty, and explicit null fields kept apart?',
@@ -154,7 +154,7 @@ export const aboutFaqItems: FaqItem[] = [
   {
     question: 'Under which licenses are the crates available?',
     answer:
-      'All three crates are multi-licensed under MIT, Apache-2.0, BSD-3-Clause, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or CC-BY-SA-4.0, at the recipient’s option.'
+      'All the crates are multi-licensed under MIT, Apache-2.0, BSD-3-Clause, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or CC-BY-SA-4.0, at the recipient’s option.'
   }
 ];
 
