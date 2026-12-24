@@ -92,7 +92,7 @@ of scope (R24) and because the count would be reported through an error
 type this crate does not want to grow
 ([§11](../11-error-handling/index.md)).
 
-The same two points hold for `read_messages` ([§9.5](#95-streaming-input-read_messages)) as well: neither reads
+The same two points hold for `read_messages` ([§9.5](#95-streaming-input-read_messages-r27)) as well: neither reads
 from a socket nor validates a batch count.
 
 ## 9.5 Streaming input: `read_messages` [R27]

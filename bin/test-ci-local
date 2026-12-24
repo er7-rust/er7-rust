@@ -145,6 +145,10 @@ cat >"$doc_repo/bin/check-trademarks" <<'EOF'
 #!/bin/sh
 exit 0
 EOF
+cat >"$doc_repo/bin/check-links" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
 cat >"$doc_repo/bin/check-cryptography" <<'EOF'
 #!/bin/sh
 exit 0
@@ -169,7 +173,7 @@ chmod +x "$tmpdir/fake-bin/cargo"
 	git config user.email "test@example.com"
 	git config user.name "Test User"
 	printf '# Baseline\n' >README.md
-	git add README.md bin/ci-changes bin/ci-local bin/check-trademarks bin/check-cryptography bin/test-ci-local
+	git add README.md bin/ci-changes bin/ci-local bin/check-trademarks bin/check-links bin/check-cryptography bin/test-ci-local
 	git commit -q -m "baseline"
 
 	printf '# Updated docs\n' >docs/notes.md
@@ -197,6 +201,7 @@ mkdir -p "$kache_repo/bin" "$kache_repo/er7/src"
 cp "$root/bin/ci-changes" "$kache_repo/bin/ci-changes"
 cp "$root/bin/ci-local" "$kache_repo/bin/ci-local"
 cp "$doc_repo/bin/check-trademarks" "$kache_repo/bin/check-trademarks"
+cp "$doc_repo/bin/check-links" "$kache_repo/bin/check-links"
 cp "$doc_repo/bin/check-cryptography" "$kache_repo/bin/check-cryptography"
 cp "$doc_repo/bin/test-ci-local" "$kache_repo/bin/test-ci-local"
 chmod +x "$kache_repo/bin/"*

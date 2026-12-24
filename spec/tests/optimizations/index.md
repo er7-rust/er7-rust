@@ -37,6 +37,7 @@ Checks always run cheap-first and fail-fast unless `--keep-going` is supplied:
 
 1. **`--smoke` (default):**
    - `bin/check-trademarks` (when docs, site, Rust, scripts, or CI scope applies)
+   - `bin/check-links`: every relative link in a tracked Markdown file names a file that exists, and its `#fragment` a heading (same scopes)
    - `bin/check-cryptography` (when Rust, CI, or site scope applies)
    - `bin/test-ci-local` (when scripts or CI scope applies, guarded against recursion)
    - `cargo fmt --all -- --check` (only when `rust=true`)

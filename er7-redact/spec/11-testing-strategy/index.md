@@ -139,7 +139,7 @@ by being in a second position nobody listed, and asserting on the position
 that was redacted will never notice.
 
 **Fuzzing.** The `redact` target in
-[`er7-core/fuzz/`](../../er7-core/fuzz/), the workspace's one fuzz crate,
+[`er7-core/fuzz/`](../../../er7-core/fuzz/), the workspace's one fuzz crate,
 builds a policy and a message from each input and checks that `redact`:
 - leaves the message as it was when it returns an error (§9.2);
 - keeps the number of segments, both in the tree and after writing and reading

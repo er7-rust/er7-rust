@@ -228,6 +228,7 @@ fi
 # 1. Cheap non-Cargo checks first (fail fast before any compilation).
 if [ "$docs" = "true" ] || [ "$site" = "true" ] || [ "$rust" = "true" ] || [ "$scripts" = "true" ] || [ "$ci" = "true" ]; then
 	run_step "trademarks" "$root/bin/check-trademarks"
+	run_step "links" "$root/bin/check-links"
 fi
 
 if [ "$rust" = "true" ] || [ "$ci" = "true" ] || [ "$site" = "true" ]; then

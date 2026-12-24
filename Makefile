@@ -16,6 +16,7 @@ help:
 	@echo 'test-ci-local      run self-tests for bin/ci-changes, bin/ci-local, and pre-push hook'
 	@echo 'install-hooks      configure git core.hooksPath to .githooks'
 	@echo 'check-trademarks  enforce the HL7 fair-use rules across the tree'
+	@echo 'check-links       require every relative Markdown link to resolve'
 	@echo 'check-cryptography  require the inventory to name cryptographic packages'
 	@echo 'check-site-examples compile and run site Rust examples against packaged crates'
 	@echo 'test-coverage    require 100% published-source line coverage'
@@ -50,6 +51,10 @@ install-hooks:
 .PHONY: check-trademarks
 check-trademarks:
 	@bin/check-trademarks
+
+.PHONY: check-links
+check-links:
+	@bin/check-links
 
 # spec/post-quantum-cryptography/inventory/index.md. Run it after a lockfile change.
 .PHONY: check-cryptography

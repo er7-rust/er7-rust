@@ -1,0 +1,37 @@
+#!/bin/sh
+# Pin bin/check-links with tiny repositories: links that resolve, and one of
+# each kind that does not.
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+dir=$(mktemp -d "${TMPDIR:-/tmp}/er7-links-selftest.XXXXXX")
+trap 'rm -rf "$dir"' EXIT HUP INT TERM
+# Git exports these to hooks, and they would name the real repository.
+unset $(git rev-parse --local-env-vars)
+
+mkdir "$dir/docs"
+git -C "$dir" init -q
+printf '# Guide\n\n## Step `one`: go\n\n## Twice\n\n## Twice\n' >"$dir/docs/README.md"
+
+fail=0
+expect() { # expected-status page-text
+	printf '%s\n' "$2" >"$dir/page.md"
+	git -C "$dir" add -A
+	if "$root/bin/check-links" "$dir" >/dev/null 2>&1; then got=0; else got=1; fi
+	if [ "$got" != "$1" ]; then
+		echo "FAIL: expected status $1, got $got: $2" >&2
+		fail=1
+	fi
+}
+expect 0 '[a](docs/README.md) [b](docs/) [c](docs/README.md#step-one-go) [d](docs/#twice-1)'
+expect 0 '[a](https://example.com/none) [b](mailto:a@example.com) `[c](none.md)`'
+expect 0 "$(printf '```\n[a](none.md)\n```')"
+expect 0 "$(printf '# Here\n\n[a](#here)')"
+expect 1 '[a](none.md)'
+expect 1 '[a](docs/README.md#none)'
+expect 1 '[a](docs/#twice-2)'
+expect 1 '[a](#none)'
+expect 1 "$(printf '[a][b]\n\n[b]: none.md')"
+expect 1 "$(printf '```\ncode\n```\n\n[a](none.md)')"
+[ "$fail" = 0 ] && echo "check-links selftest: ok"
+exit "$fail"

@@ -54,7 +54,7 @@ it is, unless it happens to repeat a value the table *did* find elsewhere
 one included ([§2.10](../02-redaction-model/index.md)). That reach is by
 **value**, not position, so it is not something to rely on for any
 identifier that never turns up at a named position in the first place.
-[§5.4](#54-what-the-default-policy-deliberately-does-not-touch) is the
+[§5.4](#54-what-the-default-policy-does-not-name--and-what-still-reaches-it) is the
 list of what accepting by default still means in practice.
 
 ### PID — patient identification

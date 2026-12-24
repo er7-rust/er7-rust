@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Check that every relative link in the tracked Markdown files resolves.
+
+A link must name a file or directory that exists, and a #fragment on a
+Markdown page must name one of its headings. Links to other sites are not
+fetched: they fail for reasons that have nothing to do with the change.
+
+Run from anywhere:  bin/check-links [ROOT]
+"""
+
+import collections
+import os
+import re
+import subprocess
+import sys
+import unicodedata
+from urllib.parse import unquote
+
+# A template: its links resolve in the repository that copies it to its root.
+SKIP = {"spec/special-files-for-public-repos/AI_STATEMENT.md"}
+
+FENCE = re.compile(r"\s*(?:>\s*)*(`{3,}|~{3,})")
+INLINE = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
+REFERENCE = re.compile(r"(?m)^\s*\[[^\]]+\]:\s*<?(\S+?)>?\s*$")
+
+
+def outside_fences(text):
+    """The lines that are not in a fenced code block."""
+    fence = None
+    for line in text.splitlines():
+        found = FENCE.match(line)
+        if fence is None and found:
+            fence = found.group(1)
+        elif fence is not None:
+            if found and found.group(1).startswith(fence):
+                fence = None
+        else:
+            yield line
+
+
+def slug(heading):
+    """The fragment GitHub gives a heading."""
+    heading = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)
+    heading = heading.replace("`", "").strip().lower()
+    kept = (
+        c
+        for c in heading
+        if c.isalnum() or c in " -_" or unicodedata.category(c).startswith("M")
+    )
+    return "".join(kept).replace(" ", "-")
+
+
+def anchors(text):
+    names = set()
+    seen = collections.Counter()
+    for line in outside_fences(text):
+        names.update(re.findall(r'(?:id|name)="([^"]+)"', line))
+        heading = re.match(r"#{1,6}\s+(.*?)\s*#*\s*$", line)
+        if heading:
+            name = slug(heading.group(1))
+            names.add(f"{name}-{seen[name]}" if seen[name] else name)
+            seen[name] += 1
+    return names
+
+
+def links(text):
+    prose = re.sub(r"`[^`\n]*`", "", "\n".join(outside_fences(text)))
+    return INLINE.findall(prose) + REFERENCE.findall(prose)
+
+
+def read(path):
+    with open(path, encoding="utf-8") as file:
+        return file.read()
+
+
+def problem(page, link):
+    """Why the link does not resolve, or None."""
+    path, _, fragment = link.partition("#")
+    if re.match(r"[a-z][a-z0-9+.-]*:|/", link):
+        return None
+    target = os.path.normpath(os.path.join(os.path.dirname(page), unquote(path)))
+    if not path:
+        target = page
+    if not os.path.exists(target):
+        return "no such file"
+    if os.path.isdir(target):
+        target = os.path.join(target, "README.md")
+    if fragment and target.endswith(".md") and os.path.exists(target):
+        if unquote(fragment) not in anchors(read(target)):
+            return "no such heading"
+    return None
+
+
+def main():
+    root = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    os.chdir(root)
+    listed = subprocess.run(
+        ["git", "ls-files", "-z", "*.md", "llms.txt"], check=True, capture_output=True, text=True
+    ).stdout.split("\0")
+    # README.md is often a symbolic link to index.md: check each page once.
+    pages = [p for p in listed if p and p not in SKIP and os.path.isfile(p) and not os.path.islink(p)]
+    failures = []
+    for page in pages:
+        for link in links(read(page)):
+            reason = problem(page, link)
+            if reason:
+                failures.append(f"{page}: {link}: {reason}")
+    if failures:
+        print("\n".join(failures), file=sys.stderr)
+        print(f"Link check failed: {len(failures)} broken.", file=sys.stderr)
+        return 1
+    print(f"Link check passed: {len(pages)} pages.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

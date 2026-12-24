@@ -124,6 +124,7 @@ for c in er7 er7-redact serde-er7; do
 done
 make ci-minimum-supported-rust-version         # the MSRV floor, read from the manifest
 bin/check-trademarks                           # or: make check-trademarks
+bin/check-links                                # or: make check-links
 ```
 
 CI (`.github/workflows/ci.yml`) runs the four checks, the MSRV build, and
