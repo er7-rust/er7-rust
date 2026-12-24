@@ -163,14 +163,15 @@ The `er7-cli` 0.2.0 [run of
 passed the build job, the checksum and same-bytes checks, attestation, and the
 token exchange. crates.io then refused the upload (§7.5).
 
-**Still open:** no hosted run has passed through both jobs yet. This section
-is finished when one has.
+**Done 2026-12-24:** the `er7` 0.7.0 [run](https://github.com/er7-rust/er7-rust/actions/runs/51600170880)
+passed through both jobs and published the crate.
 
 ## §7.5 Each new crate needs its own configuration
 
 `er7-core`, `er7-cli`, and `er7-fake` were first published on 2026-12-22 by
-hand. None of the three has been published by the workflow. On 2026-12-24 crates.io refused `er7-cli` 0.2.0 with "The provided access token is
-not valid for crate `er7-cli`".
+hand. On 2026-12-24 crates.io refused `er7-cli` 0.2.0 with "The provided access
+token is not valid for crate `er7-cli`"; the configuration was then added, and
+the crate was published. `er7-core` and `er7-fake` still need theirs.
 
 After the first publication of a new crate, the owner adds the configuration
 in the crate's settings on crates.io: `er7-rust/er7-rust`, `publish.yml`,

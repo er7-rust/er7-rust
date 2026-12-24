@@ -20,9 +20,6 @@ and never lands in a patch
 - `er7-core`: `Message::validate` no longer writes out every segment to look
   for blank ones. Its documentation now says that it rejects one kind of
   parsed message, a line with no segment name.
-- `er7-cli`: `er7 fake` without `--seed` names its random seed on standard
-  error, so that `--seed` can repeat the run exactly. Standard output is
-  unchanged.
 - The Homebrew formula has bottles, so `brew install er7-rust/tap/er7` no longer
   fails on a Mac whose Command Line Tools are out of date.
 - Install directions for Homebrew and winget in `INSTALL.md`, the READMEs, the
@@ -34,6 +31,11 @@ and never lands in a patch
   writes text that parses, and reports exactly what changed.
 - CI compares `rust-version` across every workspace member and makes an SBOM
   for each of the six published crates.
+
+## 2026-12-24, `er7-cli` 0.2.1
+
+- `er7 fake` without `--seed` names its random seed on standard error, so that
+  `--seed` can repeat the run exactly. Standard output is unchanged.
 
 ## 2026-12-24, `er7` 0.7.0
 
