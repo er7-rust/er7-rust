@@ -61,11 +61,9 @@ when", in the crate's own spec.
 - [x] **`er7-redact` T10: never print the first word of unreadable input
       [2].** The matching statement in `SECURITY.md` is now true.
 - [x] **Publish `er7-redact` 0.9.0 [1].** Done 2026-12-24.
-- [ ] **Publish an `er7` release that requires `er7-redact` 0.9 [1].** `er7`
-      0.6.0 uses 0.8, which has findings 1 and 2 in it. The manifest already
-      requires `er7-cli` 0.2 too, so that must be on crates.io first. Then
-      remove the warning about the `redact` feature from the website's install
-      and news pages, `INSTALL.md`, and `NEWS.md`.
+- [x] **Publish an `er7` release that requires `er7-redact` 0.9 [1].** Done
+      2026-12-24, as `er7` 0.7.0. The install pages now say to use 0.7 for
+      redaction.
 
 **After that:**
 

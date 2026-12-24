@@ -132,10 +132,9 @@ With no features, `er7` pulls in only `er7-core`, which depends on nothing,
 which matters where dependency trees get audited. Each feature adds one
 module: `redact`, `serde`, `fake`, and `cli`; `full` adds all four.
 
-**For redaction, use `cargo add er7 er7-redact`.** The `redact` and `full`
-features of `er7` 0.6 use `er7-redact` 0.8, which accepts a mistyped policy
-line such as `pid-5 clear`, gives no error, and redacts nothing for it.
-`er7-redact` 0.9 refuses that line.
+**For redaction, use `er7` 0.7 or later.** The `redact` and `full` features of
+0.6 use an older `er7-redact`, which accepts a mistyped policy line such as
+`pid-5 clear`, gives no error, and redacts nothing for it.
 
 ## From source
 

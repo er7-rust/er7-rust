@@ -50,14 +50,26 @@ Henderson. https://er7-rust.github.io`;
 </section>
 
 <section class="section">
+  <h2 class="section-heading-eyebrow">2026-12-24 · er7 0.7.0 · er7-cli 0.2.0 · er7-redact 0.9.1</h2>
+  <div class="prose">
+    <p>
+      The <code>redact</code> feature of <code>er7</code> now uses <code>er7-redact</code> 0.9, which
+      refuses a mistyped policy line instead of redacting nothing for it. If you use the
+      <code>redact</code>, <code>cli</code>, or <code>full</code> feature, change the version to 0.7.
+      With no features, nothing changes.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading-eyebrow">2026-12-22 · er7-redact 0.9.0</h2>
   <div class="prose">
     <p>
       A mistyped policy line such as <code>rejct mask</code> or <code>pid-5 clear</code> used to load
       as a rule that never matched, so nothing was redacted. It is now an error. The
       <code>er7-redact</code> command also no longer prints the first word of input it cannot read.
-      Upgrade from any earlier version, and check your policies with <code>--report</code>. The <code>redact</code>
-      feature of <code>er7</code> 0.6 still uses 0.8, so <a href="/install/">add <code>er7-redact</code> itself</a>.
+      Upgrade from any earlier version, and check your policies with <code>--report</code>. With the
+      <code>redact</code> feature of <code>er7</code>, use <code>er7</code> 0.7.
     </p>
   </div>
 </section>
