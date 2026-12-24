@@ -19,7 +19,7 @@ Status: published; see the [tap](https://github.com/er7-rust/homebrew-tap).
   The bottles are assets of the release `er7-<version>` in the tap repository.
   The macOS bottles are tagged `big_sur`, the oldest version Homebrew names;
   newer versions of macOS use them too. A bottle does not name the user who
-  built it, and building it again gives the same file.
+  built it, and building it again on the same system gives the same file.
 - **H3** `bin/homebrew-formula DIR BOTTLES` writes the bottles and generates the
   formula from the release's archives; it is not edited by hand. `bin/homebrew-formula-selftest` tests the
   generator and the notices.
@@ -39,6 +39,8 @@ Status: published; see the [tap](https://github.com/er7-rust/homebrew-tap).
    `gh run rerun <run id> --failed`.
 2. `gh release download er7-cli-v<version> --dir dist`
 3. `bin/homebrew-formula dist bottles > er7.rb`, on a checkout of that version.
+   Publish the bottles and the formula of one run: macOS and Linux `tar` make
+   files with different checksums.
 4. `gh release create er7-<version> bottles/* -R er7-rust/homebrew-tap`
 5. Commit `er7.rb` to the tap as `Formula/er7.rb`, after step 4: the formula
    names files that must exist.
