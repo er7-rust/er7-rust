@@ -17,7 +17,8 @@ done
 bin/homebrew-formula "$tmp/dist" "$tmp/bottles" > "$tmp/er7.rb"
 
 grep -q '^class Er7 < Formula$' "$tmp/er7.rb" || fail "wrong class"
-grep -qF "version \"$version\"" "$tmp/er7.rb" || fail "wrong version"
+# Homebrew reads the version from each url, and its audit rejects a repeat.
+if grep -q '^ *version ' "$tmp/er7.rb"; then fail "a redundant version"; fi
 for target in $targets; do
     archive="er7-$version-$target.tar.gz"
     sha=$(shasum -a 256 "$tmp/dist/$archive" | cut -d ' ' -f 1)

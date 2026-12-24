@@ -27,6 +27,9 @@ Status: published; see the [tap](https://github.com/er7-rust/homebrew-tap).
   tag reachable from `main`, adds `LICENSE.md` and the third-party notices
   (`bin/third-party-notices`), attests their provenance, and creates the
   release. It never replaces an existing release.
+- **H7** The tap's `Test` workflow installs the published formula on each of the
+  four platforms, and fails unless Homebrew says `Pouring` and `brew test`
+  passes.
 - **H4** Publishing the tag and the formula is a release, so the maintainer
   scopes it ([GOVERNANCE](../../GOVERNANCE.md#release-authority)).
 
@@ -44,9 +47,8 @@ Status: published; see the [tap](https://github.com/er7-rust/homebrew-tap).
 4. `gh release create er7-<version> bottles/* -R er7-rust/homebrew-tap`
 5. Commit `er7.rb` to the tap as `Formula/er7.rb`, after step 4: the formula
    names files that must exist.
-6. Check: `brew install er7-rust/tap/er7 && brew test er7`. It must
-   say `Pouring`. To leave this machine's Homebrew alone, run both in the
-   `homebrew/brew` container.
+6. Check that the tap's `Test` workflow, which the push starts, passes:
+   `gh run list -R er7-rust/homebrew-tap`.
 
 ## homebrew-core
 
