@@ -87,8 +87,17 @@ mkdir -p "$bottles"
 formula "" > "$tmp/er7.rb"
 tap="https://github.com/er7-rust/homebrew-tap/releases/download/er7-$version"
 
-# bottle TAG TARGET: write one bottle, and print its line of the formula.
-# COPYFILE_DISABLE keeps macOS metadata out of the archive.
+# The two kinds of tar name the options for an anonymous owner differently.
+if tar --version | grep -q bsdtar; then
+    anonymous="--uid 0 --gid 0 --numeric-owner"
+else
+    anonymous="--owner=0 --group=0 --numeric-owner"
+fi
+
+# bottle TAG TARGET: write one bottle, and print its line of the formula. The
+# owner, dates, and order are fixed, so a bottle does not name the user who
+# built it, and a second run makes the same file. COPYFILE_DISABLE keeps macOS
+# metadata out of the archive.
 bottle() {
     keg="$tmp/$1/er7/$version"
     mkdir -p "$keg/bin" "$keg/.brew"
@@ -96,7 +105,12 @@ bottle() {
     mv "$keg/er7" "$keg/bin/er7"
     cp "$tmp/er7.rb" "$keg/.brew/er7.rb"
     file="$bottles/er7-$version.$1.bottle.tar.gz"
-    COPYFILE_DISABLE=1 tar -czf "$file" -C "$tmp/$1" er7
+    chmod -R u=rwX,go=rX "$tmp/$1/er7"
+    find "$tmp/$1/er7" -exec env TZ=UTC touch -t 202001010000 {} +
+    (cd "$tmp/$1" && find er7 | LC_ALL=C sort) > "$tmp/files"
+    # shellcheck disable=SC2086 # the options are separate words
+    COPYFILE_DISABLE=1 tar $anonymous --no-recursion -cf "$tmp/bottle.tar" -C "$tmp/$1" -T "$tmp/files"
+    gzip -nc "$tmp/bottle.tar" > "$file"
     printf '    sha256 cellar: :any_skip_relocation, %-14s "%s"\n' "$1:" "$(shasum -a 256 "$file" | cut -d ' ' -f 1)"
 }
 

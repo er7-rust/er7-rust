@@ -36,7 +36,13 @@ for pair in arm64_big_sur:aarch64-apple-darwin big_sur:x86_64-apple-darwin \
     [ "$(tar -xzOf "$bottle" "er7/$version/bin/er7")" = "stand-in for ${pair##*:}" ] || fail "wrong binary in the $tag bottle"
     tar -tzf "$bottle" | grep -qx "er7/$version/.brew/er7.rb" || fail "no formula in the $tag bottle"
     if tar -tzf "$bottle" | grep -q '/\._'; then fail "macOS metadata in the $tag bottle"; fi
+    # The user name of whoever builds a bottle must not be published in it.
+    [ "$(tar --numeric-owner -tvzf "$bottle" | grep -c -E ' 0(/| +)0 ')" = "$(tar -tzf "$bottle" | wc -l | tr -d ' ')" ] || fail "an owner in the $tag bottle"
+    if gzip -dc "$bottle" | grep -qa "$(id -un)"; then fail "a user name in the $tag bottle"; fi
 done
+sleep 1
+bin/homebrew-formula "$tmp/dist" "$tmp/again" > "$tmp/again.rb"
+cmp "$tmp/er7.rb" "$tmp/again.rb" || fail "a second run differs"
 grep -qF 'bin.install "er7"' "$tmp/er7.rb" || fail "does not install the binary"
 if grep -q 'depends_on "rust"' "$tmp/er7.rb"; then fail "still needs Rust"; fi
 if command -v ruby > /dev/null; then
