@@ -117,8 +117,8 @@ when", in the crate's own spec.
       skipped checks; a benchmark-only change failed on "no tests to run".
       CI now runs the self-test.
 - [x] **Publish `brew install er7-rust/tap/er7`.** 0.1.0 on 2026-12-22 and
-      0.2.0 on 2026-12-23, which installed and passed `brew test` in a Linux
-      container.
+      0.2.0 on 2026-12-23. 0.2.1 on 2026-12-24, with bottles; the tap tests each
+      version on macOS and Linux.
 - [ ] **Maintainer: publish the apt repository (`spec/apt/`).** Needs a signing
       key you keep, and the built repository on the Pages site. The package's
       `copyright` file now carries the third-party notices.

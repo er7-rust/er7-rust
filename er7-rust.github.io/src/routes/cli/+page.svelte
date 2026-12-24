@@ -51,6 +51,10 @@ er7 fake oru-r01 --count 10       # ten results: adt-a01, adt-a08, or oru-r01
 er7 fake --seed 1 -o message.er7  # repeatable, written to a file`}</code></pre>
   <div class="prose">
     <p>Every value is invented, and every message is marked as a test (MSH-11 is <code>T</code>).</p>
+    <p>
+      Without <code>--seed</code>, each run is different, and names its seed on standard error. Give
+      that number to <code>--seed</code>, with the same kind and count, to repeat the run exactly.
+    </p>
   </div>
 </section>
 

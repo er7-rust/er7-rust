@@ -229,7 +229,8 @@ The `er7` command is the `er7-cli` crate. Install it with
 `cargo install er7-cli` (any platform with Rust). On Windows,
 `winget install er7` is not available yet: it is awaiting Microsoft's review.
 Use cargo until it is.
-It also writes synthetic messages: `er7 fake`. The other command is
+It also writes synthetic messages: `er7 fake`. Each run is different and names
+its seed on standard error; `--seed` repeats it. The other command is
 `cargo install er7-redact`:
 
 ```sh
