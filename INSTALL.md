@@ -62,16 +62,6 @@ cargo install er7-cli       # installs `er7`
 cargo install er7-redact    # installs `er7-redact`
 ```
 
-**Not on crates.io yet: `er7-redact` 0.9.0 and `er7` 0.6.0.** Until they are,
-`cargo install er7-redact` installs 0.8.0, which accepts a mistyped policy line
-such as `pid-5 clear`, gives no error, and redacts nothing for it. To use the
-new versions now, install from the release tag:
-
-```sh
-cargo install --locked --git https://github.com/er7-rust/er7-rust --tag er7-redact-v0.9.0 er7-redact
-cargo add --git https://github.com/er7-rust/er7-rust --tag er7-redact-v0.9.0 er7 er7-redact
-```
-
 The `er7` command comes from `er7-cli`. `cargo install er7` no longer installs
 a command: `er7` is a library.
 
@@ -141,6 +131,11 @@ assert_eq!(message.to_er7(), text);   // byte for byte
 With no features, `er7` pulls in only `er7-core`, which depends on nothing,
 which matters where dependency trees get audited. Each feature adds one
 module: `redact`, `serde`, `fake`, and `cli`; `full` adds all four.
+
+**For redaction, use `cargo add er7 er7-redact`.** The `redact` and `full`
+features of `er7` 0.6 use `er7-redact` 0.8, which accepts a mistyped policy
+line such as `pid-5 clear`, gives no error, and redacts nothing for it.
+`er7-redact` 0.9 refuses that line.
 
 ## From source
 

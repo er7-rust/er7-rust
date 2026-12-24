@@ -158,5 +158,24 @@ There are now two jobs:
 Approval is now asked for after the build has passed. The three hosted proofs
 in §7.3 are of the earlier single job.
 
-**Still open:** no hosted run has used the two jobs yet. This section is
-finished when a `verify` run has passed through both.
+The `er7-cli` 0.2.0 [run of
+2026-12-24](https://github.com/er7-rust/er7-rust/actions/runs/51356107428)
+passed the build job, the checksum and same-bytes checks, attestation, and the
+token exchange. crates.io then refused the upload (§7.5).
+
+**Still open:** no hosted run has passed through both jobs yet. This section
+is finished when one has.
+
+## §7.5 Each new crate needs its own configuration
+
+`er7-core`, `er7-cli`, and `er7-fake` were first published on 2026-12-22 by
+hand. None of the three has been published by the workflow. On 2026-12-24 crates.io refused `er7-cli` 0.2.0 with "The provided access token is
+not valid for crate `er7-cli`".
+
+After the first publication of a new crate, the owner adds the configuration
+in the crate's settings on crates.io: `er7-rust/er7-rust`, `publish.yml`,
+environment `release`. Then the owner turns on Trusted-Publishing-only mode.
+
+**A `verify` run does not show that this was done.** The token exchange
+succeeds if any crate trusts the workflow, as it did in the refused run. Only a
+publication, or the crate's settings page, shows it for one crate.

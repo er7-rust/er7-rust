@@ -11,7 +11,7 @@ readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 
 A mistyped policy line such as `rejct mask` or `pid-5 clear` used to load as a rule that never matched, so nothing was redacted. It is now an error. The `er7-redact` command also no longer prints the first word of input it cannot read.
 
-**Upgrading:** upgrade from any earlier version, and check your policies with `er7-redact --report`. It is not on crates.io yet; [`INSTALL.md`](INSTALL.md#cargo-any-platform) says how to get it now. A policy file can no longer name a segment that is not three characters; use `reject`, or build the rule in Rust.
+**Upgrading:** upgrade from any earlier version, and check your policies with `er7-redact --report`. The `redact` feature of `er7` 0.6 still uses 0.8, so add `er7-redact` itself ([`INSTALL.md`](INSTALL.md#as-a-library)). A policy file can no longer name a segment that is not three characters; use `reject`, or build the rule in Rust.
 
 ## 2026-12-22 · er7 0.6.0
 

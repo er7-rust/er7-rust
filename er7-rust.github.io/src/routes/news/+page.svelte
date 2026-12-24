@@ -56,8 +56,8 @@ Henderson. https://er7-rust.github.io`;
       A mistyped policy line such as <code>rejct mask</code> or <code>pid-5 clear</code> used to load
       as a rule that never matched, so nothing was redacted. It is now an error. The
       <code>er7-redact</code> command also no longer prints the first word of input it cannot read.
-      Upgrade from any earlier version, and check your policies with <code>--report</code>. It is not
-      on crates.io yet; the <a href="/er7-redact/#install">install directions</a> say how to get it now.
+      Upgrade from any earlier version, and check your policies with <code>--report</code>. The <code>redact</code>
+      feature of <code>er7</code> 0.6 still uses 0.8, so <a href="/install/">add <code>er7-redact</code> itself</a>.
     </p>
   </div>
 </section>

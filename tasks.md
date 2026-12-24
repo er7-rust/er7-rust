@@ -40,7 +40,7 @@ when", in the crate's own spec.
 
 **To finish the current release:**
 
-- [ ] **Maintainer: approve the waiting `er7` 0.6.0 run [5].**
+- [x] **Publish `er7` 0.6.0 [5].** Done 2026-12-24.
       `er7/index.md`, `er7-skill/SKILL.md`, and the live website already tell
       readers to use 0.6, which crates.io did not have at 22:05 UTC on
       2026-12-22. The other five crates are published.
@@ -59,8 +59,12 @@ when", in the crate's own spec.
       each segment that is nowhere in the input. It is newer than 0.9.0.
 - [x] **`er7-redact` T10: never print the first word of unreadable input
       [2].** The matching statement in `SECURITY.md` is now true.
-- [ ] **Publish `er7-redact` 0.9.0, then an `er7` release that requires it
-      [1].** 0.8.0 was published on 2026-12-22 with findings 1 and 2 in it.
+- [x] **Publish `er7-redact` 0.9.0 [1].** Done 2026-12-24.
+- [ ] **Publish an `er7` release that requires `er7-redact` 0.9 [1].** `er7`
+      0.6.0 uses 0.8, which has findings 1 and 2 in it. The manifest already
+      requires `er7-cli` 0.2 too, so that must be on crates.io first. Then
+      remove the warning about the `redact` feature from the website's install
+      and news pages, `INSTALL.md`, and `NEWS.md`.
 
 **After that:**
 
@@ -90,10 +94,8 @@ when", in the crate's own spec.
 - [x] **Correct the website's dependency statements and crate count [13].**
 - [x] **Publish the site.** Published 2026-12-23 at the maintainer's request,
       before `er7-redact` 0.9.0 was on crates.io, so it says so.
-- [ ] **Remove the "Not on crates.io yet" notice when `er7` 0.6.0 and
-      `er7-redact` 0.9.0 are on crates.io, and publish the site again.** It is in
-      `src/lib/AwaitingCratesIo.svelte` on the website and its two uses, the
-      website's news page, `INSTALL.md`, and `NEWS.md`.
+- [x] **Remove the "Not on crates.io yet" notice and publish the site
+      again.** Done 2026-12-24.
 - [x] **Correct documents that predate the `er7-core` split [10].** The
       rustdoc loop in `CLAUDE.md`; the crate count and the dependency
       paragraph in `AGENTS.md`; the `er7-cli` source path in `SECURITY.md`,
@@ -126,7 +128,10 @@ when", in the crate's own spec.
       `er7-cli` 0.2.0 passed `winget-test.yml` and was submitted on 2026-12-23
       (microsoft/winget-pkgs#515470). Needs a Microsoft moderator's approval;
       then remove the "not available yet" wording (`spec/winget/`, step 6).
-- [ ] **Maintainer: approve the `er7-cli` 0.2.0 crates.io run.** Until then
+- [ ] **Maintainer: configure Trusted Publishing for `er7-cli`, `er7-core`, and
+      `er7-fake`, then run the `er7-cli` 0.2.0 publish job again.** crates.io
+      refused the first attempt on 2026-12-24 with 403
+      ([`spec/trusted-publishing` §7.5](spec/trusted-publishing/index.md)). Until then
       `cargo install er7-cli` installs 0.1.0, while GitHub and Homebrew have
       0.2.0.
 - [ ] **Release 2026-12-22.** `er7` became a facade over `er7-core`; versions

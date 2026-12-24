@@ -1,5 +1,4 @@
 <script lang="ts">
-  import AwaitingCratesIo from '#lib/AwaitingCratesIo.svelte';
   import { links, version, versions } from '#lib/site.js';
   import type { PageData } from './$types';
 
@@ -35,7 +34,6 @@
   </div>
   <pre><code>{`cargo install er7-cli       # installs \`er7\`
 cargo install er7-redact    # installs \`er7-redact\``}</code></pre>
-  <AwaitingCratesIo />
   <div class="prose">
     <p>
       <code>cargo install</code> puts them in <code>~/.cargo/bin</code>, which Rust&rsquo;s installer
@@ -122,6 +120,15 @@ er7-redact -r "NTE-3 clear" m.er7      # or one rule, inline`}</code></pre>
 cargo add er7 --features redact # also er7::redact
 cargo add er7 --features serde  # also er7::serde
 cargo add er7 --features full   # redact, serde, fake, and cli`}</code></pre>
+  <div class="callout callout-warning">
+    <p>
+      <strong>For redaction, use <code>cargo add er7 er7-redact</code>.</strong> The
+      <code>redact</code> and <code>full</code> features of <code>er7</code> 0.6 use
+      <code>er7-redact</code> 0.8, which accepts a mistyped policy line such as
+      <code>pid-5 clear</code>, gives no error, and redacts nothing for it. <code>er7-redact</code>
+      0.9 refuses that line.
+    </p>
+  </div>
   <div class="prose">
     <p>
       Current releases: <code>er7</code> {versions.er7}, <code>er7-redact</code>
