@@ -291,6 +291,19 @@ run caller code twice. The `null` action also bypassed name checks,
 so a label of `""` could acquire an earlier occurrence. Apply the same
 collision check to every replacement label.
 
+## 16.15 Declined: a stricter merge for an unrecognised payload (D20)
+
+**Considered.** Having `Policy::append` keep the stricter of the two
+dispositions for a payload that is not ER7, as it does for the posture.
+
+**Declined** by the maintainer on 2026-12-24. A policy file that says
+nothing already means `refuse`, so appending a file reaches `pass` only
+where that file says `unrecognised pass`
+([§2.6](../02-redaction-model/index.md)). A stricter merge would overrule
+that line, and would break a policy that relies on it. The case left over is
+in Rust: `Policy::accept_all` starts from `Unrecognised::Pass`, and the
+documentation of `append` says what to call instead.
+
 ---
 
 HL7®, and FHIR® are the registered trademarks of Health Level Seven

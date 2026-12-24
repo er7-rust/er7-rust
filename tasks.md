@@ -282,7 +282,7 @@ split `serde-er7` paths between the checkout and `/src`. The site passed
 
 **Waiting on the maintainer** (details in the sections below):
 
-- Decide: `Policy::append` and `unrecognised` (H-5); whether `publish.yml`
+- Decide: whether `publish.yml`
   should check `allowed_signers` changes against the previous version;
   GitHub's classical TLS key exchange.
 - Assess backups, key storage, and any encrypted-mail key.
@@ -951,8 +951,8 @@ untrusted streams.
       `BENCHMARKS.md`** (M-16). The figures predate
       `overflow-checks = true`; the 2026-12-03 machine was too loaded
       (load average about 80) to measure.
-- [ ] **`Policy::append` still overwrites `unrecognised`** (H-5). Documented
-      as deliberate; a stricter rule needs a spec decision.
+- [x] **`Policy::append` still overwrites `unrecognised`** (H-5). The
+      maintainer decided on 2026-12-24 to keep it (`er7-redact` spec §16.15).
 - [x] **Reduce comparisons for values sharing a first word** (H-4).
       Measured before and after on 2026-12-15. At 4,096 values and notes
       the Criterion estimate fell from 54.6 ms to 2.46 ms. The regression
