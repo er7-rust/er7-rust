@@ -22,6 +22,9 @@ and never lands in a patch
   for blank ones. Its documentation now says that it rejects one kind of
   parsed message, a line with no segment name.
 - `er7`: the `cli` feature requires `er7-cli` 0.2.
+- `er7-cli`: `er7 fake` without `--seed` names its random seed on standard
+  error, so that `--seed` can repeat the run exactly. Standard output is
+  unchanged.
 - Install directions for Homebrew and winget in `INSTALL.md`, the READMEs, the
   website, `llms.txt`, and `llms.json`.
 - The publish workflow compiles and tests in one job and publishes from

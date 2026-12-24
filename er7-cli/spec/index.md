@@ -14,7 +14,7 @@ section numbers so that citations stay valid.
 | C2 | A file name need not be UTF-8; a text option must be (§12.1) | `cli_accepts_non_utf8_arguments_without_panicking` |
 | C3 | Every error exits 1 with one line starting `er7: error: ` (§12.4) | `cli_rejects_invalid_and_incomplete_arguments`, `cli_fake_rejects_bad_arguments` |
 | C4 | `--output` replaces a file in one step (§12.4) | `a_failed_output_write_leaves_the_destination_alone` |
-| C5 | `er7 fake` writes synthetic messages (§12.6) | `cli_fake_writes_readable_messages`, `cli_fake_honours_terminator_and_output` |
+| C5 | `er7 fake` writes synthetic messages (§12.6) | `cli_fake_writes_readable_messages`, `cli_fake_names_a_random_seed_that_repeats_the_run`, `cli_fake_honours_terminator_and_output` |
 | C6 | An option that would have no effect is an error (§12.1) | `cli_rejects_options_that_have_no_effect` |
 
 # 12. Command-line interface
@@ -206,9 +206,19 @@ er7 fake [OPTIONS] [KIND]
 | Option | Effect |
 |--------|--------|
 | `-c, --count <N>` | how many messages, 1 (default) to 10000 |
-| `-s, --seed <N>` | the same seed writes the same messages, for one release of `er7-fake`; without it the seed is random |
+| `-s, --seed <N>` | repeat a run exactly: the same seed, `KIND`, and `--count` write the same messages, for one release of `er7-fake`. Without it each run has a new random seed |
 | `-t, --terminator <KIND>` | `cr`, `lf`, or `crlf` |
 | `-o, --output <FILE>` | write to `FILE`, as §12.4 describes |
+
+**A run without `--seed` names the seed it used**, so that it can be repeated.
+Once the messages are written, one line goes to standard error:
+
+```
+er7: note: repeat this run with --seed 4129806153308419752
+```
+
+Standard output holds only the messages. With `--seed`, or when the run fails,
+there is no note. The seed is not suitable for anything secret.
 
 Without `--terminator`, segments end in a carriage return, except when
 standard output is a terminal: there they end in a line feed, because a

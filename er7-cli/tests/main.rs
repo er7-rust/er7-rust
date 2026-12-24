@@ -615,6 +615,37 @@ fn cli_fake_writes_readable_messages() {
     }
 }
 
+/// C5: without `--seed`, runs differ, and each one says how to repeat it.
+#[test]
+fn cli_fake_names_a_random_seed_that_repeats_the_run() {
+    let run = ["fake", "oru-r01", "--count", "3"];
+    let random = || {
+        let (ok, stdout, stderr) = cli(&run, "");
+        assert!(ok, "{stderr}");
+        let seed = stderr
+            .strip_prefix("er7: note: repeat this run with --seed ")
+            .and_then(|rest| rest.strip_suffix('\n'))
+            .unwrap_or_else(|| panic!("{stderr:?}"))
+            .to_string();
+        (stdout, seed)
+    };
+    let (first, first_seed) = random();
+    let (second, second_seed) = random();
+    assert_ne!(first_seed, second_seed);
+    assert_ne!(first, second);
+
+    for (messages, seed) in [(first, first_seed), (second, second_seed)] {
+        let (ok, stdout, stderr) = cli(&[&run[..], &["--seed", &seed]].concat(), "");
+        assert!(ok, "{stderr}");
+        assert_eq!(stdout, messages);
+        assert_eq!(stderr, "", "a chosen seed needs no note");
+    }
+
+    let (ok, _, stderr) = cli(&["fake", "-o", "no/such/directory/fake.er7"], "");
+    assert!(!ok);
+    assert!(!stderr.contains("note"), "{stderr}");
+}
+
 /// C5: each terminator, and `--output`.
 #[test]
 fn cli_fake_honours_terminator_and_output() {

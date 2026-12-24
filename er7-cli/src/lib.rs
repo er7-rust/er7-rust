@@ -26,6 +26,7 @@ use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fmt::Write as _;
 use std::fs::{File, OpenOptions, Permissions};
+use std::hash::{BuildHasher, Hasher, RandomState};
 use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -153,7 +154,7 @@ struct FakeArguments {
     /// How many messages to write, 1 to 10000
     #[arg(short, long, default_value_t = 1, value_parser = clap::value_parser!(u16).range(1..=10_000))]
     count: u16,
-    /// Seed; the same seed writes the same messages
+    /// Repeat a run exactly, by its seed [default: random, named on stderr]
     #[arg(short, long)]
     seed: Option<u64>,
     /// Segment terminator [default: cr, or lf on a terminal]
@@ -345,12 +346,28 @@ fn fake(arguments: &FakeArguments) -> Result<(), Exit> {
     };
     let terminal = arguments.output.is_none() && std::io::stdout().is_terminal();
     let ending = segment_ending(arguments.terminator, terminal);
-    let mut faker = arguments.seed.map_or_else(Faker::new, Faker::with_seed);
+    let seed = arguments.seed.unwrap_or_else(random_seed);
+    let mut faker = Faker::with_seed(seed);
     let mut out = String::new();
     for _ in 0..arguments.count {
         out.push_str(&faker.message_er7(kind).replace('\r', ending));
     }
-    write_output(arguments.output.as_deref(), &out)
+    write_output(arguments.output.as_deref(), &out)?;
+    if arguments.seed.is_none() {
+        // The messages are written, so a closed standard error is no reason
+        // to fail.
+        let _ = writeln!(
+            std::io::stderr(),
+            "er7: note: repeat this run with --seed {seed}"
+        );
+    }
+    Ok(())
+}
+
+/// A seed that differs from run to run (spec §12.6), from the random keys that
+/// the standard library gives its hash maps.
+fn random_seed() -> u64 {
+    RandomState::new().build_hasher().finish()
 }
 
 fn execute() -> Result<(), Exit> {

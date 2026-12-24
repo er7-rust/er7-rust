@@ -10,9 +10,12 @@ cargo install er7-cli           # any platform with Rust
 er7 message.er7                 # every value with the path that names it
 er7 -q PID-5.1 message.er7      # the values at a path
 er7 -n -t lf message.er7        # canonical ER7
-er7 fake                        # one synthetic ADT^A01
+er7 fake                        # one synthetic ADT^A01, different each time
 er7 fake oru-r01 -c 10 -s 1     # ten results, repeatable
 ```
+
+Each `er7 fake` run has a random seed, and names it on standard error. Give that
+number to `--seed`, with the same kind and `--count`, to repeat the run exactly.
 
 `er7 -q` prints an explicit null (`""`, which tells the receiver to clear the
 stored value) as an empty line, the same as an empty value. Add `--raw` to see
