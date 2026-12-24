@@ -614,6 +614,8 @@ is declined: family policy §1.4 requires synthetic data only.
       at `pnpm check` on 2026-12-24 (run 51572617580).
 - [ ] **Walkthrough from a fresh checkout.** A first-time contributor
       completes a bug report using only the checkout and the VS Code tasks.
+      The commands in `CONTRIBUTING.md` were run from a fresh clone on
+      2026-12-24, and one that failed was fixed. The VS Code half remains.
 
 #### Workspace audit (mistral-medium-3-5-high), synthetic-data-compatible items
 

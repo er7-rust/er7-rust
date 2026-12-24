@@ -69,7 +69,7 @@ how much it would help:
 | **Improve the documentation** | A tutorial that answers a question you had | The person who just learned something is the best person to write it down. |
 | **Triage** | Reproduce someone else's report, or narrow it | With a bus factor of one, triage is the scarcest thing. |
 | **Point out where the docs oversell** | "This claims X but §Y says Z" | Overclaiming in healthcare software is a defect. It is treated as one. |
-| **Package it** | A distribution package, a container image | Nobody has done this, and `cargo install` is not how most hospitals install anything. |
+| **Package it** | A distribution package, a container image | `cargo install` is not how most hospitals install anything. Homebrew works today ([`INSTALL.md`](INSTALL.md)); other systems need someone who uses them. |
 
 None of these need permission, and none need Rust.
 
@@ -100,7 +100,7 @@ None of these need permission, and none need Rust.
    leaves identifiers in free text and sender-specific fields
    ([`PHI.md`](PHI.md)).
 3. **The command, what you expected, and what you got.** `cargo run --locked
-   -p er7 -- message.er7` prints every value with the path that names it;
+   -p er7-cli -- message.er7` prints every value with the path that names it;
    `cargo run --locked -p er7-redact -- --report er7-redact/samples/adt_a08.er7`
    shows paths and actions with no values.
 4. **The spec section, if you can find it.** Every rule carries a stable
@@ -119,7 +119,7 @@ are the bug.
 cargo test --locked --workspace
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo fmt --check
-for c in er7 er7-redact serde-er7; do
+for c in er7 er7-core er7-redact serde-er7 er7-cli er7-fake; do
     cargo rustdoc --locked -p "$c" --lib -- -D warnings -D missing-docs
 done
 make ci-minimum-supported-rust-version         # the MSRV floor, read from the manifest
@@ -152,11 +152,11 @@ see [`.vscode/README.md`](.vscode/README.md).
 - **Every rule needs a test, and the coverage table is enforced by one.**
   A rule added without a test fails `cargo test`, rather than waiting for a
   careful reader.
-- **Dependencies are the hard case.** The counts are zero, one, and two,
-  each justified by name in
+- **Dependencies are the hard case.** Each crate has a fixed list,
+  justified by name in
   [§1.1](spec/01-family-policy/index.md). A pull request that adds one has
   to argue against that table, in the crate's own spec, not in a commit
-  message. `er7`'s empty table is enforced by
+  message. `er7-core`'s empty table is enforced by
   `the_crate_has_no_runtime_dependencies`.
 - **One `Cargo.lock`, at the workspace root.** Never one inside a member.
 - **Raising the MSRV is a breaking change** and belongs in a release
@@ -179,7 +179,7 @@ system actually sent you. Never send a real message, even redacted; if you
 need to inspect a failing record's structure locally without copying its
 values, `er7-redact --report` lists only paths and actions.
 
-The three crates are small and their behaviour is specified. What they have
+The crates are small and their behaviour is specified. What they have
 never had is a corpus of what senders in the field actually emit: the
 non-default delimiters, the character sets, the segments nobody documents,
 the escape sequences that only one vendor produces. Every one of those is a

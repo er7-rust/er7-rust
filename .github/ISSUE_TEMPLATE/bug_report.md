@@ -16,7 +16,7 @@ boundary the documentation claims — do NOT open this issue. Use SECURITY.md's
 private channels.
 -->
 
-**Which crate and version** (er7, er7-redact, or serde-er7)
+**Which crate and version** (er7, er7-core, er7-redact, serde-er7, er7-cli, or er7-fake)
 
 
 **What happened**

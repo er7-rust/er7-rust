@@ -161,7 +161,7 @@ The four checks that define "done" for any change:
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --check
-for c in er7 er7-redact serde-er7; do
+for c in er7 er7-core er7-redact serde-er7 er7-cli er7-fake; do
     cargo rustdoc --lib -p "$c" -- -D warnings -D missing-docs
 done
 ```

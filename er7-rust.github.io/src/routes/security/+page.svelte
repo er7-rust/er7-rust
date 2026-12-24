@@ -90,8 +90,9 @@
         <code>allow</code> cannot override.
       </li>
       <li>
-        <strong>Runtime dependencies: zero, one, and two</strong> &mdash; <code>er7</code> has none
-        (enforced by a test), <code>er7-redact</code> has one, <code>serde-er7</code> has two.
+        <strong>Few runtime dependencies</strong> &mdash; the parser, <code>er7-core</code>, has none
+        (enforced by a test). <code>er7-redact</code> adds nothing from outside this project, and
+        <code>serde-er7</code> adds only <code>serde</code>.
       </li>
       <li>
         <strong>No build scripts, and library code performs no I/O at all</strong> &mdash; no

@@ -69,7 +69,7 @@ maintainer cannot wave away. That is a deliberate transfer of power away
 from the person holding the merge button, and it is the main thing this
 project offers in place of a committee.
 
-The workspace-level policy shared by all three crates lives in
+The workspace-level policy shared by every crate lives in
 [`spec/`](spec/index.md) at the root: dependency minimalism, the four
 checks, the spec-driven discipline itself, the synthetic-data rule, the
 minimum Rust version window, and the trademark rules.
@@ -116,7 +116,7 @@ Three places, and which one a decision goes to is itself a decision:
 | What was considered and declined | That crate's open-questions-and-declined-decisions section, with the reasoning |
 | What is scheduled | That crate's roadmap section |
 | What is wanted but unscheduled | That crate's open-tasks section |
-| Policy shared by all three crates | The workspace [`spec/`](spec/index.md) |
+| Policy shared by every crate | The workspace [`spec/`](spec/index.md) |
 | What the project wants to learn | [`RFC.md`](RFC.md) |
 
 There is no `decisions/` directory and no ADR folder. Workspace-wide
@@ -135,7 +135,7 @@ saves everybody time:
    above, which is a different project. This is recorded at
    [`er7` §18.1](er7-core/spec/18-open-questions-and-divergences/index.md), and
    it is the most common reason a reasonable request is declined.
-2. **It would add a dependency.** The counts are zero, one, and two, each
+2. **It would add a dependency.** Each crate has a fixed list,
    justified by name in [§1.1](spec/01-family-policy/index.md). This is not
    a preference: healthcare integration code gets audited, and these crates
    are meant to sit at the bottom of somebody else's stack. A pull request
@@ -278,7 +278,7 @@ is arranged to make it cheap:
 
 - Seven licences, at your option, including permissive and copyleft ones, so
   a fork can be relicensed to suit whoever maintains it.
-- Zero, one, and two runtime dependencies, so a fork inherits an auditable
+- Few runtime dependencies, and none in the parser, so a fork inherits an auditable
   artefact rather than a tree.
 - A specification with numbered rules bound to tests, so a fork inherits
   the *reasoning*, not just the code.

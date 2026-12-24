@@ -111,7 +111,7 @@ If you have just been spawned with no prior context, do this in order:
 cargo build                              # Build
 cargo test -- --nocapture                # Show println!() output
 cargo doc --no-deps --open               # Build and open rustdoc
-cargo run -- samples/oru_r01.er7         # Run the CLI on a sample
+cargo run -p er7-cli -- samples/oru_r01.er7  # Run the CLI on a sample
 cargo run --example parse_a_message      # Run an example
 
 cargo test                                 # 1. Unit + integration + doc tests

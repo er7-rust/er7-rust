@@ -51,15 +51,17 @@ hand, not generated. When you change behaviour, check whether
 
 ## Running the CLI
 
+The `er7` command is in the `er7-cli` crate.
+
 ```sh
-cargo run -- samples/oru_r01.er7                      # Outline every value
-cargo run -- --query PID-5.1 samples/oru_r01.er7      # One path
-cargo run -- -q OBX-5 -q OBX-6 samples/oru_r01.er7    # Several paths
-cargo run -- --raw -q OBX-5 samples/oru_r01.er7       # Without decoding escapes
-cargo run -- --normalize -t lf samples/oru_r01.er7    # Canonical ER7, readable
-cargo run -- --message 2 samples/batch.er7            # One message of a batch
-cat samples/batch.er7 | cargo run --                  # From standard input
-cargo run -- --help
+cargo run -p er7-cli -- samples/oru_r01.er7                      # Outline every value
+cargo run -p er7-cli -- --query PID-5.1 samples/oru_r01.er7      # One path
+cargo run -p er7-cli -- -q OBX-5 -q OBX-6 samples/oru_r01.er7    # Several paths
+cargo run -p er7-cli -- --raw -q OBX-5 samples/oru_r01.er7       # Without decoding escapes
+cargo run -p er7-cli -- --normalize -t lf samples/oru_r01.er7    # Canonical ER7, readable
+cargo run -p er7-cli -- --message 2 samples/batch.er7            # One message of a batch
+cat samples/batch.er7 | cargo run -p er7-cli --                  # From standard input
+cargo run -p er7-cli -- --help
 ```
 
 Because ER7 uses carriage returns, a message printed with the default
@@ -104,9 +106,9 @@ The fastest way to understand an unfamiliar message is the CLI outline,
 which labels every value with the path that names it:
 
 ```sh
-cargo run -- suspect.er7 | less
-cargo run -- suspect.er7 | grep '^PID'
-cargo run -- --raw suspect.er7 | grep '\\'   # Find every escape sequence
+cargo run -p er7-cli -- suspect.er7 | less
+cargo run -p er7-cli -- suspect.er7 | grep '^PID'
+cargo run -p er7-cli -- --raw suspect.er7 | grep '\\'   # Find every escape sequence
 ```
 
 ## Common pitfalls

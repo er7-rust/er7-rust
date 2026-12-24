@@ -20,9 +20,9 @@ troubleshooting, staging feeds, or structural checks?
 
 | Crate | Add it with | Depends on | Gives you |
 | ----- | ----------- | ---------- | --------- |
-| [`er7`](../../er7/index.md) | `cargo add er7` | nothing | `parse`, `Message`, paths and `query`, escapes, `to_er7`, batch reading, and the `er7` CLI |
-| [`er7-redact`](../../er7-redact/index.md) | `cargo add er7 er7-redact` | `er7` | `Policy`, `Redactor`, `Report`, pseudonyms, and the `er7-redact` CLI |
-| [`serde-er7`](../../serde-er7/index.md) | `cargo add er7 serde-er7` | `er7`, `serde` | `Serialize` and `Deserialize` wrappers for every `er7` type, plus `Strict<T>` |
+| [`er7`](../../er7/index.md) | `cargo add er7` | `er7-core`, which depends on nothing | `parse`, `Message`, paths and `query`, escapes, `to_er7`, batch reading, and the `er7` CLI |
+| [`er7-redact`](../../er7-redact/index.md) | `cargo add er7 er7-redact` | `er7-core` | `Policy`, `Redactor`, `Report`, pseudonyms, and the `er7-redact` CLI |
+| [`serde-er7`](../../serde-er7/index.md) | `cargo add er7 serde-er7` | `er7-core`, `serde` | `Serialize` and `Deserialize` wrappers for every `er7` type, plus `Strict<T>` |
 
 Add `er7` directly as well whenever your own code calls `er7::parse` or
 names an `er7` type. `serde-er7` also re-exports it as `serde_er7::er7`.

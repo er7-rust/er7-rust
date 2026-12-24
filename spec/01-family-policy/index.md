@@ -20,13 +20,14 @@ That produces a specific rule per crate, not one shared number:
 
 | Crate | Runtime dependencies | Why |
 | ----- | --------------------- | --- |
-| `er7` | **Zero.** (`er7` R25) | It is the bottom of the stack; nothing above it needs it to depend on anything. |
-| `er7-redact` | **Exactly one: `er7`.** (`er7-redact` D16) | `er7` is the value tree being edited; there is no way to redact an HL7 message without a way to represent one. |
-| `serde-er7` | **Exactly two: `serde` and `er7`.** (`serde-er7` S1, S2) | `serde` is the trait vocabulary this crate implements against; `er7` is the tree it wraps. No format crate (`serde_json`, `serde_yaml`, …) is a runtime dependency — this crate is format-agnostic by design. |
-| `er7-fake` | **Exactly two: `er7` and `fastrand`.** ([spec](../../er7-fake/spec/index.md)) | A random number generator is not written in this workspace. |
-| `er7-cli` | **Exactly three: `clap`, `er7`, and `er7-fake`.** | It is a program at the top of the stack, not something a library user inherits. |
+| `er7-core` | **Zero.** (R25) | It is the bottom of the stack; nothing above it needs it to depend on anything. |
+| `er7` | **Exactly one by default: `er7-core`.** ([spec](../../er7/spec/index.md)) | It re-exports the crates below. Each optional feature adds one of them. |
+| `er7-redact` | **Exactly one: `er7-core`.** (`er7-redact` D16) | `er7-core` is the value tree being edited; there is no way to redact an HL7 message without a way to represent one. |
+| `serde-er7` | **Exactly two: `serde` and `er7-core`.** (`serde-er7` S1, S2) | `serde` is the trait vocabulary this crate implements against; `er7-core` is the tree it wraps. No format crate (`serde_json`, `serde_yaml`, …) is a runtime dependency — this crate is format-agnostic by design. |
+| `er7-fake` | **Exactly two: `er7-core` and `fastrand`.** ([spec](../../er7-fake/spec/index.md)) | A random number generator is not written in this workspace. |
+| `er7-cli` | **Exactly three: `clap`, `er7-core`, and `er7-fake`.** | It is a program at the top of the stack, not something a library user inherits. |
 
-A pull request that adds a dependency to any of the three needs to justify
+A pull request that adds a dependency to any of them needs to justify
 it against this table, in that crate's own spec, not just in a commit
 message.
 

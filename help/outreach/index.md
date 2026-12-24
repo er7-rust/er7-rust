@@ -68,7 +68,7 @@ passed since the date this page states, or after any change to
 `TRADEMARKS.md`, `.github/`, or a crate's published version:
 
 ```sh
-for c in er7 er7-redact serde-er7; do
+for c in er7 er7-core er7-redact serde-er7 er7-cli er7-fake; do
   mod=$(echo "$c" | tr '-' '_')
   curl -sL -o /dev/null -w "%{http_code} $c\n" "https://docs.rs/$c/latest/$mod/"
 done

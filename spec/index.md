@@ -10,8 +10,8 @@ history before being merged in here, each still following its own
 spec-driven development discipline in its own `spec/` directory.
 
 This root `spec/` is **not** a replacement for those. It holds only the
-policy that is genuinely shared across all three crates, stated once so it
-does not drift across three restatements. Every behavioural rule, every
+policy that is genuinely shared across the crates, stated once so it
+does not drift across restatements. Every behavioural rule, every
 rule ID (`R<n>` for `er7`, `D<n>` for `er7-redact`, `S<n>` for
 `serde-er7`), and every crate-specific guarantee still lives in that
 crate's own `spec/index.md` — start there for anything about what a
