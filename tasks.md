@@ -69,8 +69,8 @@ when", in the crate's own spec.
 
 **After that:**
 
-- [ ] **Run `publish.yml` once with `verify` [3].** The split into a build
-      job and a publish job is written but no hosted run has used it. See
+- [x] **Run `publish.yml` once with `verify` [3].** Not needed: the split into
+      a build job and a publish job published four releases on 2026-12-24. See
       [`spec/trusted-publishing` §7.4](spec/trusted-publishing/index.md).
 - [x] **`er7-redact` T11: fuzz redaction [4].**
 - [x] **`er7-redact` T12: repeat the mutation run [4].**
@@ -78,9 +78,7 @@ when", in the crate's own spec.
       crate's spec, with new runs of `er7-core` and `serde-er7`.
 - [x] **`er7-redact` T14: document dropped batch envelopes [9].**
 - [x] **`er7-redact` T13: `--key-file` [6].**
-- [ ] **Publish `er7-redact` 0.9.1, then the site.** The website source already
-      describes 0.9.1 and lists `--key-file`, so publish the site only when 0.9.1
-      is on crates.io.
+- [x] **Publish `er7-redact` 0.9.1, then the site.** Done 2026-12-24.
 - [x] **`er7-core` T9 and T10: document what `validate` rejects, and stop it
       rendering every segment [7, 8].**
 - [x] **`er7-cli` CT2: escape direction controls in the outline [9].**
@@ -130,12 +128,11 @@ when", in the crate's own spec.
       `er7-cli` 0.2.0 passed `winget-test.yml` and was submitted on 2026-12-23
       (microsoft/winget-pkgs#515470). Needs a Microsoft moderator's approval;
       then remove the "not available yet" wording (`spec/winget/`, step 6).
-- [ ] **Maintainer: configure Trusted Publishing for `er7-cli`, `er7-core`, and
-      `er7-fake`, then run the `er7-cli` 0.2.0 publish job again.** crates.io
-      refused the first attempt on 2026-12-24 with 403
-      ([`spec/trusted-publishing` §7.5](spec/trusted-publishing/index.md)). Until then
-      `cargo install er7-cli` installs 0.1.0, while GitHub and Homebrew have
-      0.2.0.
+- [x] **Maintainer: configure Trusted Publishing for `er7-cli`, then run the
+      0.2.0 publish job again.** Done 2026-12-24.
+- [ ] **Maintainer: configure Trusted Publishing for `er7-core` and
+      `er7-fake`** before their next release
+      ([`spec/trusted-publishing` §7.5](spec/trusted-publishing/index.md)).
 - [ ] **Release 2026-12-22.** `er7` became a facade over `er7-core`; versions
       `er7` 0.6.0, `er7-core`/`er7-fake`/`er7-cli` 0.1.0, `er7-redact` 0.8.0,
       `serde-er7` 0.7.0. Still to do after publishing: Trusted Publishing for

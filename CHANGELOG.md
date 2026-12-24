@@ -17,11 +17,9 @@ and never lands in a patch
 
 ## Unreleased
 
-- `er7`: the `redact` feature requires `er7-redact` 0.9.
 - `er7-core`: `Message::validate` no longer writes out every segment to look
   for blank ones. Its documentation now says that it rejects one kind of
   parsed message, a line with no segment name.
-- `er7`: the `cli` feature requires `er7-cli` 0.2.
 - `er7-cli`: `er7 fake` without `--seed` names its random seed on standard
   error, so that `--seed` can repeat the run exactly. Standard output is
   unchanged.
@@ -34,6 +32,16 @@ and never lands in a patch
   writes text that parses, and reports exactly what changed.
 - CI compares `rust-version` across every workspace member and makes an SBOM
   for each of the six published crates.
+
+## 2026-12-24, `er7` 0.7.0
+
+- **Breaking:** the `redact` feature requires `er7-redact` 0.9, which refuses a
+  mistyped policy line such as `pid-5 clear`. Version 0.6 used 0.8, which
+  accepts that line and redacts nothing for it. A policy file can no longer name
+  a segment that is not three characters.
+- **Breaking:** the `cli` feature requires `er7-cli` 0.2, which refuses an option
+  that has no effect.
+- With no features, nothing changes.
 
 ## 2026-12-24, `er7-redact` 0.9.1
 
