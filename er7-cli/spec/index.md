@@ -169,6 +169,12 @@ message that failed to parse is identified by its 1-based position in the
 input: `er7: error: message 3: input contains no HL7 segments`. Selecting
 `--message 3` preserves that number in the diagnostic.
 
+**A query prints an explicit null as an empty line**, the same as a value that
+is present and empty, because `--query` decodes
+([§8.2.1](../../er7-core/spec/08-paths-and-queries/index.md)). A null tells the
+receiver to clear the stored value, so a script that must tell the two apart
+uses `--raw`, which prints it as `""`.
+
 **A query that matches nothing prints nothing and still exits 0.** The
 message simply did not carry that value, which is not a failure — R20 at
 the CLI level. Scripts that need to distinguish should test for empty

@@ -14,6 +14,10 @@ er7 fake                        # one synthetic ADT^A01
 er7 fake oru-r01 -c 10 -s 1     # ten results, repeatable
 ```
 
+`er7 -q` prints an explicit null (`""`, which tells the receiver to clear the
+stored value) as an empty line, the same as an empty value. Add `--raw` to see
+the `""`.
+
 On Windows, `winget install er7` is not available yet: it is awaiting
 Microsoft's review. Use cargo until it is. The repository's
 [`INSTALL.md`](https://github.com/er7-rust/er7-rust/blob/main/INSTALL.md) has

@@ -153,6 +153,12 @@ er7 -q PID-5.1 -q PID-7 -q OBX-5 message.er7
 
 # Exactly as sent, escapes intact
 er7 --raw --query OBX-5 message.er7`}</code></pre>
+  <div class="prose">
+    <p>
+      <code>--query</code> prints an explicit null, <code>""</code>, as an empty line, the same as an
+      empty value. Add <code>--raw</code> to tell them apart.
+    </p>
+  </div>
 
   <h3>Make a message readable</h3>
   <pre><code>{`# ER7 ends segments with a carriage return, so a terminal draws them

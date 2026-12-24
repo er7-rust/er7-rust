@@ -47,6 +47,11 @@ fn cli_shows_nulls_and_control_characters_legibly() {
     let (ok, stdout, _) = cli(&["--raw", "-q", "NTE-3"], EDGES);
     assert!(ok);
     assert_eq!(stdout, "Line one\\.br\\Line two \\S\\ more\\X0D\\tail#\n");
+
+    // A decoded query shows a null as an empty line; --raw shows it as sent
+    // (spec §12.4).
+    assert_eq!(cli(&["-q", "PID-5"], EDGES).1, "\n");
+    assert_eq!(cli(&["--raw", "-q", "PID-5"], EDGES).1, "\"\"\n");
 }
 
 #[test]

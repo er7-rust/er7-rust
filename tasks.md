@@ -609,9 +609,9 @@ is declined: family policy §1.4 requires synthetic data only.
       undocumented `pub fn` passed. All three now `#![deny(missing_docs)]`;
       a probe `pub fn` fails `cargo rustdoc --lib -- -D missing-docs` in
       each crate, and the real trees pass. Family policy §1.2 updated.
-- [ ] **Negative tests for the new checks.** A site-only PR with a broken
-      component must fail the `site` job; a Clippy task
-      must navigate to the source.
+- [ ] **Negative tests for the new checks.** A Clippy task must navigate to the
+      source. The other half is done: a type error in a page failed the `site` job
+      at `pnpm check` on 2026-12-24 (run 51572617580).
 - [ ] **Walkthrough from a fresh checkout.** A first-time contributor
       completes a bug report using only the checkout and the VS Code tasks.
 
