@@ -9,15 +9,15 @@
    matches the actual `Serialize`/`Deserialize` behaviour — if it does not,
    that is a bug per [`spec/index.md`](../spec/index.md)'s own rule ("a
    code change that isn't reflected here is a bug").
-3. `Cargo.toml`'s `er7` dependency is a path dependency during development
-   (`{ path = "../er7", version = "0.5" }`) so the workspace picks up local
-   `er7` changes immediately. The `version` is the first `er7` release whose
+3. `Cargo.toml`'s `er7` dependency is the `er7-core` crate, by path during
+   development so the workspace picks up local changes immediately. The
+   `version` is the first `er7-core` release whose
    behaviour this crate relies on, never a bare `"0"` (workspace
-   family-policy §1.6). Publish `er7` first. Before publishing, confirm the
-   requirement matches the `er7` release this version was tested against
+   family-policy §1.6). Publish `er7-core` first. Before publishing, confirm the
+   requirement matches the `er7-core` release this version was tested against
    — `cargo publish` strips the `path` and publishes against the version
    requirement alone, so an out-of-date requirement would silently pull a
-   different `er7` than what was tested.
+   different `er7-core` than what was tested.
 4. `examples/` all still run: `for e in round_trip_via_json
    build_message_from_json inspect_a_segment_as_json
    catch_a_typo_with_strict; do cargo run --example "$e"; done`.

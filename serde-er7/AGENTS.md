@@ -23,7 +23,7 @@ drives changes.
 | Crate        | https://crates.io/crates/serde-er7                                          |
 | Docs         | https://docs.rs/serde-er7/                                                  |
 | Website      | https://er7-rust.github.io/serde-er7/                                       |
-| Sibling      | `er7` is a **path** dependency (`{ path = "../er7", version = "0.5" }`); `tests/` reads that crate's `samples/` from `../er7` via `include_str!` |
+| Sibling      | `er7-core`, used under the name `er7`, is a **path** dependency ([spec §3.1](spec/03-dependencies-and-format-agnosticism/index.md)); `tests/` reads its `samples/` from `../er7-core` via `include_str!` |
 | Maintainer   | Joel Parker Henderson — joel@joelparkerhenderson.com                        |
 
 ## How this repo is documented

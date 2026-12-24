@@ -47,7 +47,7 @@ bump.
 ```sh
 # 1. Set the version
 $EDITOR Cargo.toml                # version = "x.y.z"
-$EDITOR spec/index.md             # "Applies to: er7 x.y.z"
+$EDITOR spec/index.md             # "Applies to: er7-core x.y.z"
 $EDITOR CITATION.cff              # if the description or authors changed
 
 # 2. Verify
@@ -63,14 +63,14 @@ cargo package --locked
 # 4. Commit and tag
 git add -A
 git commit -m "Release x.y.z"
-git tag -a er7-vx.y.z -m "Release x.y.z"   # prefixed: this repo holds 3 crates
-git push && git push --tags
+git tag -s er7-core-vx.y.z -m "Release x.y.z"   # signed, and prefixed with the crate
+git push && git push origin er7-core-vx.y.z
 
 # 5. Publish through the protected, manual OIDC workflow
 release_commit="$(git rev-parse HEAD)"
-gh workflow run publish.yml -f operation=publish -f crate=er7 \
+gh workflow run publish.yml -f operation=publish -f crate=er7-core \
   -f version=x.y.z -f commit="$release_commit" \
-  -f confirmation='publish er7 x.y.z'
+  -f confirmation='publish er7-core x.y.z'
 ```
 
 Approve the `release` environment, then retain the successful workflow URL
@@ -103,10 +103,10 @@ workflow repeats Cargo's publish dry-run before authentication.
 
 ## After releasing
 
-1. Confirm <https://docs.rs/er7> built. A docs.rs failure is almost always a
+1. Confirm <https://docs.rs/er7-core> built. A docs.rs failure is almost always a
    doc-test or an intra-doc link, both of which
    `cargo rustdoc --lib -- -D warnings -D missing-docs` would have caught locally.
-2. Confirm <https://crates.io/crates/er7> shows the right description,
+2. Confirm <https://crates.io/crates/er7-core> shows the right description,
    keywords, categories, and license.
 3. Open the next cycle by editing
    [`spec/16-roadmap/index.md`](../spec/16-roadmap/index.md) if the

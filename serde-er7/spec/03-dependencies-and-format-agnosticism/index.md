@@ -7,11 +7,12 @@
 ```toml
 [dependencies]
 serde = "1"
-er7 = { path = "../er7", version = "0.5" }
+er7 = { package = "er7-core", path = "../er7-core", version = "0.1" }
 ```
 
 Both are the point of the crate: `serde` is the trait vocabulary being
-implemented against, and `er7` is the value tree being wrapped. Neither can
+implemented against, and `er7-core`, used under the name `er7`, is the value
+tree being wrapped. Neither can
 be dropped without dropping the crate's purpose. No third runtime
 dependency should be added without updating this section and explaining,
 here, what it buys that these two do not.

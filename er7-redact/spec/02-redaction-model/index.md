@@ -121,7 +121,8 @@ three-character shape is refused when a policy line is read (D27,
 shape, matches nothing, and leaves the patient's name in place. Only the
 person who wrote the rule can tell the two apart, so the CLI asks them: it
 warns, and still succeeds
-([§10.4](../10-command-line-interface/index.md)). The library does not warn;
+([§10.4](../10-command-line-interface/index.md)). It also warns about a policy
+that cannot redact anything, such as an empty file. The library does not warn;
 `Policy::rules` and the message give a Rust caller the same facts.
 
 The [report](../08-report/index.md) is where this becomes visible: a rule

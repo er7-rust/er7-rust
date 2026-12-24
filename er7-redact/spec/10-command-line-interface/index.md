@@ -33,7 +33,7 @@ so they are dropped and never written.
 | `--reject-all` | start from `Policy::reject_all()`: reject every value, header included ([§5.6](../05-built-in-policies/index.md)) |
 | `--all-but-the-header` | start from `Policy::all_but_the_header()`: reject every value but keep `MSH` ([§5.2](../05-built-in-policies/index.md)). This is what `--all` did |
 | `-k, --key <KEY>` | the pseudonym key, a `u64`; default `0` ([§7](../07-pseudonyms/index.md)). A command line is visible to other users of the machine (`ps`) and kept in shell history, so a key given this way is not a secret |
-| `--key-file <FILE>` | read the pseudonym key from `FILE`: one `u64` in decimal, with any white space around it ignored. Giving `--key` as well is an error. The key stays out of the process list and shell history; the pseudonyms are no stronger ([§7.2](../07-pseudonyms/index.md)) |
+| `--key-file <FILE>` | read the pseudonym key from `FILE`: one `u64` in decimal, with a leading byte-order mark and any white space around it ignored. Giving `--key` as well is an error. The key stays out of the process list and shell history; the pseudonyms are no stronger ([§7.2](../07-pseudonyms/index.md)) |
 | `-m, --message <N>` | use only the Nth message of the input, counting from 1 |
 | `-t, --terminator <KIND>` | segment terminator to write: `cr` (default), `lf`, `crlf` |
 | `--max-bytes <BYTES>` | refuse input larger than `BYTES` bytes (a positive integer) |
@@ -289,9 +289,12 @@ er7-redact: warning: no PDI segment in the input, so nothing was done for PDI-5,
 er7-redact: warning: no OBX[9] segment in the input, so nothing was done for OBX[9]-5
 ```
 
-- It covers rules from `--policy` and `--rule`. The built-in policies name
-  segments that most messages lack, and cannot be mistyped, so they never
-  cause one.
+- It covers rules from `--policy` and `--rule`, except a rule for a segment
+  that the built-in policy names ([§5.1](../05-built-in-policies/index.md)),
+  such as `GT1`. Such a name is not mistyped, and most messages lack several
+  of them, so a policy file that began as `--show-policy` output would warn on
+  every run. A rule that gives an occurrence, such as `PID[2]-5`, is still
+  covered.
 - The input is every payload the run used: a segment in any message of a
   batch is enough, and with `--message` only that message counts. A payload
   that is not ER7 has no segments.
@@ -302,6 +305,16 @@ er7-redact: warning: no OBX[9] segment in the input, so nothing was done for OBX
 - The exit code stays 0, and standard output is unchanged. A run that fails
   writes its error and no warning.
 - It quotes the policy and never the input.
+
+**A policy that cannot redact anything gets a warning**: it accepts by default,
+and has no rule except `keep` rules. An empty policy file is the usual cause.
+
+```
+er7-redact: warning: the policy has no rule that redacts and no "reject", so no message was redacted
+```
+
+`--accept-all` asks for that outcome, so with it there is no such warning. The
+exit code, standard output, `--show-policy`, and a run that fails are as above.
 
 A closed output pipe (`er7-redact … | head -3`) exits 0 rather than
 reporting a broken-pipe error, which is what every other Unix filter does.

@@ -38,11 +38,10 @@ change:
   a version bump here, and every new method it adds becomes reachable
   through the wrapper for free.
 
-## 8.3 Following `er7`'s own versions
+## 8.3 Following `er7-core`'s own versions
 
-This crate's `Cargo.toml` depends on `er7` by path during development
-(`../er7`) and should track a semver-compatible range once both are
-published to crates.io. A breaking change in `er7`'s own value tree
+This crate's `Cargo.toml` depends on `er7-core` by path and by version
+([§3.1](../03-dependencies-and-format-agnosticism/index.md)). A breaking change in its value tree
 (renaming a field, changing `Separators`) requires updating this crate's
 wire shape to match and bumping this crate's own version accordingly, even
 if nothing in this crate's own code changed — the wire shape is defined in

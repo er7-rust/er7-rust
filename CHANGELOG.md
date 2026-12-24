@@ -21,14 +21,6 @@ and never lands in a patch
 - `er7-core`: `Message::validate` no longer writes out every segment to look
   for blank ones. Its documentation now says that it rejects one kind of
   parsed message, a line with no segment name.
-- `er7-redact`: `--key-file <FILE>` reads the pseudonym key from a file, which
-  keeps it out of the process list and shell history. An unusable `--key` is no
-  longer repeated in the error message.
-- `er7-redact`: the command warns on standard error when a `--policy` or
-  `--rule` rule names a segment that is nowhere in the input, such as `PDI-5`
-  for `PID-5`, which used to leave the name in place without a word. The exit
-  code and standard output are unchanged. A script that treats any text on
-  standard error as a failure will notice.
 - `er7`: the `cli` feature requires `er7-cli` 0.2.
 - Install directions for Homebrew and winget in `INSTALL.md`, the READMEs, the
   website, `llms.txt`, and `llms.json`.
@@ -39,6 +31,20 @@ and never lands in a patch
   writes text that parses, and reports exactly what changed.
 - CI compares `rust-version` across every workspace member and makes an SBOM
   for each of the six published crates.
+
+## 2026-12-24, `er7-redact` 0.9.1
+
+- `--key-file <FILE>` reads the pseudonym key from a file, which keeps it out of
+  the process list and shell history. An unusable `--key` is no longer repeated
+  in the error message.
+- The command warns on standard error when a `--policy` or `--rule` rule names a
+  segment that is nowhere in the input, such as `PDI-5` for `PID-5`, which used
+  to leave the name in place without a word. Segments that the built-in policy
+  names cause no warning.
+- It also warns when the policy cannot redact anything. An empty policy file
+  used to write every message out unchanged without a word.
+- The exit code and standard output are unchanged. A script that treats any text
+  on standard error as a failure will notice.
 
 ## 2026-12-23, `er7-cli` 0.2.0
 

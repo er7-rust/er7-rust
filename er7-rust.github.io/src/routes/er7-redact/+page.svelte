@@ -26,6 +26,7 @@
     { flag: '--reject-all', effect: 'Reject every value no rule names, the MSH header included' },
     { flag: '--all-but-the-header', effect: 'Reject every value no rule names, but keep the MSH header so the message stays routable' },
     { flag: '-k, --key <KEY>', effect: 'Pseudonym key, a number; default 0' },
+    { flag: '--key-file <FILE>', effect: 'Read the pseudonym key from FILE, which keeps it out of the process list and shell history' },
     { flag: '-m, --message <N>', effect: 'Use only the Nth message of the input' },
     { flag: '-t, --terminator <KIND>', effect: 'Segment terminator to write: cr (default), lf, crlf' },
     { flag: '--max-bytes <BYTES>', effect: 'Refuse input larger than BYTES bytes (a positive integer)' },
@@ -335,7 +336,8 @@ known-values on             # sweep every repeat of a value already redacted`}</
       A malformed line is refused at load time, with the line number, and so is a line naming a
       segment that is not three characters such as <code>PID</code>. That strictness is deliberate:
       a typo in a policy means a value that silently was not redacted. A wrong name of the right
-      shape, such as <code>PDI-5</code>, still loads, so check a new policy with
+      shape, such as <code>PDI-5</code>, still loads. The command warns when no message has that
+      segment, and when the whole policy redacts nothing. Check a new policy with
       <code>--report</code>.
     </p>
   </div>

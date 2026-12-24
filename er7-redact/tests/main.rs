@@ -362,6 +362,9 @@ fn the_crate_has_one_runtime_dependency() {
         dependencies,
         [r#"er7 = { package = "er7-core", path = "../er7-core", version = "0.1" }"#]
     );
+    // The specification quotes the table, and must follow it.
+    let spec = include_str!("../spec/12-dependencies-and-build/index.md");
+    assert!(spec.contains(&dependencies.join("\n")), "spec §12.1");
 }
 
 /// Run the command with `args`, feeding it `stdin`, and return
@@ -805,6 +808,10 @@ fn cli_reads_the_pseudonym_key_from_a_file() {
     assert_eq!(from_file, with(&["--key", "20260815"]).1);
     assert_ne!(from_file, with(&[]).1);
 
+    // Windows tools put a byte-order mark at the start of a text file.
+    std::fs::write(&file, "\u{feff}20260815\r\n").unwrap();
+    assert_eq!(from_file, with(&["--key-file", &name]).1);
+
     let (ok, stdout, stderr) = with(&["--key-file", &name, "--key", "20260815"]);
     assert!(!ok && stdout.is_empty(), "{stdout}");
     assert!(stderr.contains("choose one"), "{stderr}");
@@ -1107,11 +1114,13 @@ fn cli_warns_about_a_rule_whose_segment_is_nowhere_in_the_input() {
             "-r",
             "OBX[2]-5 clear",
             "-r",
-            "GT1 clear",
+            "NTE clear",
             "-r",
             "OBX[1]-5 clear",
             "-r",
-            "GT1 mask",
+            "NTE mask",
+            "-r",
+            "PID[2]-5 clear",
         ],
         input,
     );
@@ -1119,7 +1128,8 @@ fn cli_warns_about_a_rule_whose_segment_is_nowhere_in_the_input() {
     assert_eq!(
         stderr,
         "er7-redact: warning: no OBX[2] segment in the input, so nothing was done for OBX[2]-5\n\
-         er7-redact: warning: no GT1 segment in the input, so nothing was done for GT1\n"
+         er7-redact: warning: no NTE segment in the input, so nothing was done for NTE\n\
+         er7-redact: warning: no PID[2] segment in the input, so nothing was done for PID[2]-5\n"
     );
 
     // A policy file's rules count too, whatever the starting policy.
@@ -1143,6 +1153,8 @@ fn cli_does_not_warn_about_a_rule_that_is_not_suspect() {
         (vec![], input),
         (vec!["--reject-all"], input),
         (vec!["--all-but-the-header"], input),
+        // The built-in policy names it, so it is not mistyped.
+        (vec!["-r", "GT1-3 clear"], input),
         // The segment is there; the field is not.
         (vec!["-r", "PID-30 clear"], input),
         // Nothing was read, so nothing was missing.
@@ -1154,28 +1166,67 @@ fn cli_does_not_warn_about_a_rule_that_is_not_suspect() {
     }
 
     // One message of a batch is enough, unless `--message` leaves it out.
-    let batch = "MSH|^~\\&|A\rPID|1||9\rMSH|^~\\&|B\rGT1|1";
-    let (ok, _, stderr) = cli(&["-r", "GT1-1 clear"], batch);
+    let batch = "MSH|^~\\&|A\rPID|1||9\rMSH|^~\\&|B\rNTE|1";
+    let (ok, _, stderr) = cli(&["-r", "NTE-1 clear"], batch);
     assert!(ok);
     assert_eq!(stderr, "");
-    let (ok, _, stderr) = cli(&["-r", "GT1-1 clear", "-m", "1"], batch);
+    let (ok, _, stderr) = cli(&["-r", "NTE-1 clear", "-m", "1"], batch);
     assert!(ok);
-    assert!(stderr.contains("warning: no GT1 segment"), "{stderr}");
+    assert!(stderr.contains("warning: no NTE segment"), "{stderr}");
 
     // A payload that is not ER7 has no segments.
     let directory = cli_support::TestDirectory::new();
     let policy = directory.path().join("pass.policy");
-    std::fs::write(&policy, "PID-5 clear\nunrecognised pass\n").unwrap();
+    std::fs::write(&policy, "NTE-3 clear\nunrecognised pass\n").unwrap();
     let policy = policy.to_string_lossy().into_owned();
-    let (ok, _, stderr) = cli(&["-p", &policy], "PID-5 is not a message");
+    let (ok, _, stderr) = cli(&["-p", &policy], "NTE-3 is not a message");
     assert!(ok, "{stderr}");
-    assert!(stderr.contains("warning: no PID segment"), "{stderr}");
+    assert!(stderr.contains("warning: no NTE segment"), "{stderr}");
+
+    // The built-in policy, written to a file to edit, says nothing new.
+    let base = directory.path().join("base.policy");
+    std::fs::write(&base, cli(&["--show-policy"], "").1).unwrap();
+    let base = base.to_string_lossy().into_owned();
+    let (ok, stdout, stderr) = cli(&["-p", &base], input);
+    assert!(ok, "{stderr}");
+    assert_eq!(stderr, "");
+    assert_eq!(stdout, cli(&[], input).1);
 
     // A run that fails says why, and nothing else.
     let (ok, _, stderr) = cli(&["-r", "PDI-5 clear"], "not a message");
     assert!(!ok);
     assert!(stderr.starts_with("er7-redact: error: "), "{stderr}");
     assert_eq!(stderr.lines().count(), 1, "{stderr}");
+}
+
+#[test]
+fn cli_warns_about_a_policy_that_cannot_redact() {
+    // D8, spec §10.4: an empty file, as a failed `--show-policy >` leaves,
+    // would otherwise write out the patient's name without a word.
+    let input = "MSH|^~\\&|LAB\rPID|1||9||SMITH^JOHN\r";
+    let warning = "er7-redact: warning: the policy has no rule that redacts and no \"reject\", \
+                   so no message was redacted\n";
+    let directory = cli_support::TestDirectory::new();
+    let path = directory.path().join("some.policy");
+    let name = path.to_string_lossy().into_owned();
+
+    for text in ["", "# PID-5 clear\n", "PID-5 keep\naccept\n"] {
+        std::fs::write(&path, text).unwrap();
+        let (ok, stdout, stderr) = cli(&["-p", &name], input);
+        assert!(ok, "{stderr}");
+        assert_eq!(stderr, warning, "{text:?}");
+        assert_eq!(stdout, input, "{text:?}");
+        for mode in ["--report", "--uncovered"] {
+            assert_eq!(cli(&["-p", &name, mode], input).2, warning, "{mode}");
+        }
+        for quiet in ["--accept-all", "--reject-all", "--show-policy"] {
+            assert_eq!(cli(&["-p", &name, quiet], input).2, "", "{quiet}");
+        }
+        assert_eq!(cli(&["-p", &name, "-r", "PID-5 clear"], input).2, "");
+    }
+
+    std::fs::write(&path, "reject clear\n").unwrap();
+    assert_eq!(cli(&["-p", &name], input).2, "");
 }
 
 #[test]

@@ -7,19 +7,19 @@ numbers (§12.x) are stable and cited from code, tests, and commit messages.
 
 ```toml
 [dependencies]
-er7 = { path = "../er7", version = "0.5.3" }
+er7 = { package = "er7-core", path = "../er7-core", version = "0.1" }
 ```
 
-And that is the whole table. `er7` is the value tree this crate edits and
-the path notation its policies are written in; there is nothing else it
-needs. The `path` points at the sibling workspace member so local changes
-to `er7` are picked up immediately; the `version` requirement is kept
+And that is the whole table. `er7-core`, used under the name `er7`, is the
+value tree this crate edits and the path notation its policies are written in;
+there is nothing else it needs. The `path` points at the sibling workspace
+member so local changes to `er7-core` are picked up immediately; the `version` requirement is kept
 alongside it so the manifest is still valid once this crate is packaged and
 published on its own (see
 [§13.4](../13-compatibility-and-versioning/index.md)).
 
 Healthcare integration code gets audited, and every transitive dependency
-is another crate somebody has to review. `er7` guarantees zero
+is another crate somebody has to review. `er7-core` guarantees zero
 dependencies of its own (its R25), so a project that adds `er7-redact`
 adds two crates in total and no transitive graph at all.
 
@@ -29,7 +29,7 @@ Specifically not depended on:
 | -------- | ------- | ------- |
 | a serialization crate | policies are a line format ([§6](../06-policy-file-format/index.md)), read in about sixty-five lines (grew from about forty as D22 and D23 each added a reserved word) | hand-rolled parser |
 | a crypto crate | the honest position on pseudonyms is [§7.3](../07-pseudonyms/index.md), not a stronger primitive with the same key handling | FNV-1a, documented as non-cryptographic |
-| a CLI argument crate | the CLI has twelve options and no subcommands (corrected to twelve, from eleven, once `--uncovered` (D22) landed — counted directly from [§10.1](../10-command-line-interface/index.md)'s table, `-h`/`-V` excluded) | hand-rolled loop, as in `er7` |
+| a CLI argument crate | the CLI has a short, flat list of options ([§10.1](../10-command-line-interface/index.md)) and no subcommands | hand-rolled loop |
 | a regex crate | policies name positions, not patterns ([§16.2](../16-open-questions-and-declined-decisions/index.md)) | — |
 
 Adding a dependency requires the user to ask for it, and a note in

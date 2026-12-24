@@ -52,16 +52,15 @@ No stray file, and **no message that is not synthetic** — see
 From the green CI run for the release commit, retain
 `er7-redact-<version>-x86_64-unknown-linux-gnu.cdx.json` from the
 `cyclonedx-sboms` artifact. Attach that file if a GitHub Release is created;
-the other three documents describe different build surfaces (workspace spec
-§15).
+the other documents describe different build surfaces (workspace spec §15).
 
 ## 5. Publish
 
 ```sh
 git add -A
 git commit -m "Release x.y.z"
-git tag -a er7-redact-vx.y.z -m "er7-redact x.y.z"   # prefixed: this repo holds 3 crates
-git push && git push --tags
+git tag -s er7-redact-vx.y.z -m "er7-redact x.y.z"   # signed, and prefixed with the crate
+git push && git push origin er7-redact-vx.y.z
 release_commit="$(git rev-parse HEAD)"
 gh workflow run publish.yml -f operation=publish -f crate=er7-redact \
   -f version=x.y.z -f commit="$release_commit" \

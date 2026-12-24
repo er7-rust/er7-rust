@@ -48,7 +48,7 @@ disclosure.
 ## 3. Set the version
 
 - [ ] `Cargo.toml` — `version = "x.y.z"`.
-- [ ] `spec/index.md` — "Applies to: er7 x.y.z".
+- [ ] `spec/index.md` — "Applies to: er7-core x.y.z".
 - [ ] `CITATION.cff` — if the description or authors changed.
 
 ## 4. Verify the package
@@ -59,7 +59,7 @@ disclosure.
       builds with no dependencies (R25); the protected workflow repeats
       Cargo's publish dry-run against the normalized package.
 - [ ] From the green CI run for this release commit, retain
-      `er7-<version>-x86_64-unknown-linux-gnu.cdx.json` from the
+      `er7-core-<version>-x86_64-unknown-linux-gnu.cdx.json` from the
       `cyclonedx-sboms` artifact. Attach that file if a GitHub Release is
       created; the `er7-fuzz` document is maintenance evidence, not an
       `er7` release SBOM (workspace spec §15).
@@ -67,21 +67,20 @@ disclosure.
 ## 5. Commit, tag, publish
 
 - [ ] `git add -A && git commit -m "Release x.y.z"`
-- [ ] `git tag -a er7-vx.y.z -m "Release x.y.z"` — put the release summary
-      in the tag annotation; there is no CHANGELOG file. The `er7-` prefix
-      is required: this repository holds three crates, and an unprefixed
-      `vx.y.z` tag would collide with a release of `er7-redact` or
-      `serde-er7`.
-- [ ] `git push && git push --tags`
+- [ ] `git tag -s er7-core-vx.y.z -m "Release x.y.z"` — put the release summary
+      in the tag annotation; there is no CHANGELOG file. The tag
+      must be signed, and the `er7-core-` prefix is required: `publish.yml`
+      looks for the signed tag `<crate>-v<version>`.
+- [ ] `git push && git push origin er7-core-vx.y.z`
 - [ ] Dispatch `.github/workflows/publish.yml` with `operation=publish`,
-      `crate=er7`, the exact version and full release-commit SHA, and the
-      confirmation phrase `publish er7 x.y.z`; approve the protected
+      `crate=er7-core`, the exact version and full release-commit SHA, and the
+      confirmation phrase `publish er7-core x.y.z`; approve the protected
       `release` environment and retain the successful run URL.
 
 ## 6. Afterwards
 
-- [ ] <https://docs.rs/er7> built. A failure is almost always a doc-test or
+- [ ] <https://docs.rs/er7-core> built. A failure is almost always a doc-test or
       an intra-doc link.
-- [ ] <https://crates.io/crates/er7> shows the right description, keywords,
+- [ ] <https://crates.io/crates/er7-core> shows the right description, keywords,
       categories, and license.
 - [ ] `spec/16-roadmap/index.md` updated if priorities moved.

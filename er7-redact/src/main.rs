@@ -24,7 +24,7 @@ use std::path::{Path as OsPath, PathBuf};
 use std::process::ExitCode;
 
 use er7::{Message, Path, RenderOptions, Terminator};
-use er7_redact::{Policy, Posture, Redactor, Report, Rule, Unrecognised, shareable_paths};
+use er7_redact::{Action, Policy, Posture, Redactor, Report, Rule, Unrecognised, shareable_paths};
 
 const USAGE: &str = "\
 Redact patient detail from HL7® v2 messages in the ER7 pipe-hat encoding.
@@ -131,7 +131,10 @@ fn parse_key(key: Option<OsString>, file: Option<OsString>) -> Result<u64, Exit>
         (Some(_), Some(_)) => return fail("--key and --key-file both give the key; choose one"),
         (Some(value), None) => ("--key", utf8(value, "--key")?),
         (None, Some(path)) => match std::fs::read_to_string(&path) {
-            Ok(text) => ("--key-file", text.trim().to_string()),
+            Ok(text) => {
+                let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+                ("--key-file", text.trim().to_string())
+            }
             Err(e) => return fail(format!("reading {}: {e}", OsPath::new(&path).display())),
         },
     };
@@ -307,7 +310,15 @@ fn run() -> Result<(), Exit> {
     };
     write_output(cli.output.as_deref(), &rendered)?;
 
-    for warning in absent_segments(&redactor.policy().rules[built_in..], &payloads) {
+    let policy = redactor.policy();
+    let mut warnings = absent_segments(&policy.rules[built_in..], &payloads);
+    if !cli.accept_all && cannot_redact(policy) {
+        warnings.push(
+            "the policy has no rule that redacts and no \"reject\", so no message was redacted"
+                .to_string(),
+        );
+    }
+    for warning in warnings {
         // The output is already written, so a closed standard error is no
         // reason to fail.
         let _ = writeln!(std::io::stderr(), "er7-redact: warning: {warning}");
@@ -318,9 +329,20 @@ fn run() -> Result<(), Exit> {
 /// One warning for each segment that `rules` name and no message has, since
 /// such a rule may be mistyped (D8, spec §10.4). Redaction changes no
 /// segment name that a policy line can spell, so these messages will do.
+///
+/// A name the built-in policy uses is not mistyped, and most messages lack
+/// some of those, so a file made from `--show-policy` would always warn.
 fn absent_segments(rules: &[Rule], payloads: &[(usize, Payload)]) -> Vec<String> {
+    let built_in = Policy::patient_identifiers().rules;
     let mut absent: Vec<(String, Vec<String>)> = Vec::new();
     for Rule { path, .. } in rules {
+        if path.segment_occurrence.is_none()
+            && built_in
+                .iter()
+                .any(|rule| rule.path.segment == path.segment)
+        {
+            continue;
+        }
         let present = payloads.iter().any(|(_, payload)| match payload {
             Payload::Message(message, ..) => {
                 let named = message.segments.iter().filter(|s| s.name == path.segment);
@@ -351,6 +373,12 @@ fn absent_segments(rules: &[Rule], payloads: &[(usize, Payload)]) -> Vec<String>
             )
         })
         .collect()
+}
+
+/// Whether no message can be changed by `policy`, as with an empty policy
+/// file (spec §10.4).
+fn cannot_redact(policy: &Policy) -> bool {
+    policy.posture == Posture::Accept && policy.rules.iter().all(|r| r.action == Action::Keep)
 }
 
 #[derive(Clone, Copy)]

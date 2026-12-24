@@ -56,7 +56,8 @@ when", in the crate's own spec.
       standard [1].** Rule D27.
 - [x] **`er7-redact` T9: decide how to show a rule that matched nothing
       [1].** The maintainer chose a warning on 2026-12-23. The command names
-      each segment that is nowhere in the input. It is newer than 0.9.0.
+      each segment that is nowhere in the input. Ships in 0.9.1, which also
+      warns about a policy that redacts nothing.
 - [x] **`er7-redact` T10: never print the first word of unreadable input
       [2].** The matching statement in `SECURITY.md` is now true.
 - [x] **Publish `er7-redact` 0.9.0 [1].** Done 2026-12-24.
@@ -77,8 +78,9 @@ when", in the crate's own spec.
       crate's spec, with new runs of `er7-core` and `serde-er7`.
 - [x] **`er7-redact` T14: document dropped batch envelopes [9].**
 - [x] **`er7-redact` T13: `--key-file` [6].**
-- [ ] **Add `--key-file` to the options table on the website's `er7-redact`
-      page when the version that has it is released.**
+- [ ] **Publish `er7-redact` 0.9.1, then the site.** The website source already
+      describes 0.9.1 and lists `--key-file`, so publish the site only when 0.9.1
+      is on crates.io.
 - [x] **`er7-core` T9 and T10: document what `validate` rejects, and stop it
       rendering every segment [7, 8].**
 - [x] **`er7-cli` CT2: escape direction controls in the outline [9].**

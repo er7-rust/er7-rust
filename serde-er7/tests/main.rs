@@ -482,6 +482,10 @@ fn the_crate_has_exactly_two_runtime_dependencies() {
             r#"er7 = { package = "er7-core", path = "../er7-core", version = "0.1" }"#
         ]
     );
+    // The specification quotes the table, and must follow it.
+    let spec = include_str!("../spec/03-dependencies-and-format-agnosticism/index.md");
+    let quoted = manifest_dependencies("[dependencies]").join("\n");
+    assert!(spec.contains(&quoted), "spec §3.1");
 }
 
 #[test]

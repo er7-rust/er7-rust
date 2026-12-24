@@ -139,7 +139,9 @@ er7-redact: warning: no PDI segment in the input, so nothing was done for PDI-5
 ```
 
 If the segment really is absent, ignore the warning. If you meant `PID`, the
-patient's name is still in the output
+patient's name is still in the output. Segments that the built-in policy names,
+such as `GT1`, cause no warning. A policy with no rule that redacts, such as an
+empty file, does
 ([spec §10.4](../../spec/10-command-line-interface/index.md)).
 
 ## Will the built-in policy change?

@@ -42,9 +42,9 @@ must stay that way.
   crate against the same fixtures `er7` tests itself against, rather than
   against literals written to order — and it is why `tests/` is excluded
   from the published package.
-- **`er7` is a path dependency, not a registry dependency.** `Cargo.toml`
-  says `er7 = { path = "../er7", version = "0.5" }`, so a local change to
-  `er7` is picked up immediately — no `[patch.crates-io]` needed. Only
+- **`er7-core` is a path dependency, not a registry dependency.** `Cargo.toml`
+  names `../er7-core` and calls it `er7`, so a local change to
+  `er7-core` is picked up immediately — no `[patch.crates-io]` needed. Only
   when this crate is published on its own does the `version` requirement
   take over.
 - **A wire shape is a compatibility surface.** Changing one is a breaking

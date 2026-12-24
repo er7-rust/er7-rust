@@ -55,15 +55,15 @@ Every change to the table is a change to
 [§5.1](../05-built-in-policies/index.md) in the same commit, and appears in
 the release notes.
 
-## 13.4 Dependency on `er7`
+## 13.4 Dependency on `er7-core`
 
-`Cargo.toml` depends on `er7` by path (`{ path = "../er7", version = "0.5.3" }`)
-so the workspace picks up local changes to `er7` immediately. The published
-crate requires at least 0.5.3 within the 0.5 series because its CLI uses
-`split_messages` and needs the bare-`MSH` and closed-batch delimiter fixes.
-Types from `er7` — `Message`, `Path`, `Error` —
-appear in this crate's public API, so an `er7` major version is a major
-version here too.
+`Cargo.toml` depends on `er7-core` by path and by version
+([§12.1](../12-dependencies-and-build/index.md)), so the workspace picks up
+local changes to it immediately. The version is the first `er7-core` release
+whose behaviour this crate relies on. Types from `er7-core` — `Message`,
+`Path`, `Error` — appear in this crate's public API, so a breaking `er7-core`
+version is a breaking version here too. The `er7` crate re-exports the same
+types, so a caller may use either.
 
 ## 13.5 Before 1.0
 

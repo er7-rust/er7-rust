@@ -74,7 +74,7 @@ test that enforces it.
 | D5 | The header's delimiter fields are never redacted, by any rule. | [§4.4](../04-what-redaction-preserves/index.md) |
 | D6 | `Null` is the only action that changes shape: it collapses the named position to `""`. | [§3.4](../03-actions/index.md) |
 | D7 | Rules apply in order, each to the message as it stands. | [§2.4](../02-redaction-model/index.md) |
-| D8 | A rule that matches nothing is not an error; the CLI warns when its segment is nowhere in the input. | [§2.5](../02-redaction-model/index.md) |
+| D8 | A rule that matches nothing is not an error; the CLI warns when its segment may be mistyped, and when the whole policy redacts nothing. | [§2.5](../02-redaction-model/index.md) |
 | D9 | A policy accepts or rejects by default; rejecting applies its action to every leaf no rule named. | [§2.6](../02-redaction-model/index.md) |
 | D10 | Every action except `Pseudonym` is idempotent. | [§3.6](../03-actions/index.md) |
 | D11 | Replacement text is encoded on the way in, so redaction can never introduce a delimiter. | [§3.5](../03-actions/index.md) |
