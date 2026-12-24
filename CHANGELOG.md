@@ -23,6 +23,8 @@ and never lands in a patch
 - `er7-cli`: `er7 fake` without `--seed` names its random seed on standard
   error, so that `--seed` can repeat the run exactly. Standard output is
   unchanged.
+- The Homebrew formula has bottles, so `brew install er7-rust/tap/er7` no longer
+  fails on a Mac whose Command Line Tools are out of date.
 - Install directions for Homebrew and winget in `INSTALL.md`, the READMEs, the
   website, `llms.txt`, and `llms.json`.
 - The publish workflow compiles and tests in one job and publishes from

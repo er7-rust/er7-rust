@@ -11,9 +11,10 @@ version=$(sed -n 's/^version = "\(.*\)"$/\1/p' er7-cli/Cargo.toml)
 targets="aarch64-apple-darwin x86_64-apple-darwin aarch64-unknown-linux-musl x86_64-unknown-linux-musl"
 mkdir "$tmp/dist"
 for target in $targets; do
-    printf 'stand-in for %s' "$target" > "$tmp/dist/er7-$version-$target.tar.gz"
+    printf 'stand-in for %s' "$target" > "$tmp/er7"
+    tar -C "$tmp" -czf "$tmp/dist/er7-$version-$target.tar.gz" er7
 done
-bin/homebrew-formula "$tmp/dist" > "$tmp/er7.rb"
+bin/homebrew-formula "$tmp/dist" "$tmp/bottles" > "$tmp/er7.rb"
 
 grep -q '^class Er7 < Formula$' "$tmp/er7.rb" || fail "wrong class"
 grep -qF "version \"$version\"" "$tmp/er7.rb" || fail "wrong version"
@@ -24,19 +25,32 @@ for target in $targets; do
     # The hash must sit on the line after its own archive's url.
     grep -A1 -F "/$archive\"" "$tmp/er7.rb" | grep -qF "sha256 \"$sha\"" || fail "wrong sha256 for $target"
 done
+# Each bottle holds the binary of its own platform, where Homebrew looks for it.
+grep -qF "root_url \"https://github.com/er7-rust/homebrew-tap/releases/download/er7-$version\"" "$tmp/er7.rb" || fail "wrong root_url"
+for pair in arm64_big_sur:aarch64-apple-darwin big_sur:x86_64-apple-darwin \
+    arm64_linux:aarch64-unknown-linux-musl x86_64_linux:x86_64-unknown-linux-musl; do
+    tag=${pair%%:*}
+    bottle="$tmp/bottles/er7-$version.$tag.bottle.tar.gz"
+    sha=$(shasum -a 256 "$bottle" | cut -d ' ' -f 1)
+    grep -q "sha256 cellar: :any_skip_relocation, $tag: *\"$sha\"$" "$tmp/er7.rb" || fail "wrong bottle sha256 for $tag"
+    [ "$(tar -xzOf "$bottle" "er7/$version/bin/er7")" = "stand-in for ${pair##*:}" ] || fail "wrong binary in the $tag bottle"
+    tar -tzf "$bottle" | grep -qx "er7/$version/.brew/er7.rb" || fail "no formula in the $tag bottle"
+    if tar -tzf "$bottle" | grep -q '/\._'; then fail "macOS metadata in the $tag bottle"; fi
+done
 grep -qF 'bin.install "er7"' "$tmp/er7.rb" || fail "does not install the binary"
 if grep -q 'depends_on "rust"' "$tmp/er7.rb"; then fail "still needs Rust"; fi
 if command -v ruby > /dev/null; then
     ruby -c "$tmp/er7.rb" > /dev/null || fail "not valid Ruby"
 fi
 if bin/homebrew-formula > /dev/null 2>&1; then fail "accepted no argument"; fi
-if bin/homebrew-formula "$tmp/missing" > /dev/null 2>&1; then fail "accepted a missing directory"; fi
+if bin/homebrew-formula "$tmp/dist" "$tmp/bottles" > /dev/null 2>&1; then fail "replaced existing bottles"; fi
+if bin/homebrew-formula "$tmp/missing" "$tmp/b1" > /dev/null 2>&1; then fail "accepted a missing directory"; fi
 mkdir "$tmp/broken"
 printf '#!/bin/sh\nexit 1\n' > "$tmp/broken/shasum"
 chmod +x "$tmp/broken/shasum"
-if PATH="$tmp/broken:$PATH" bin/homebrew-formula "$tmp/dist" > /dev/null 2>&1; then fail "accepted a failed checksum"; fi
+if PATH="$tmp/broken:$PATH" bin/homebrew-formula "$tmp/dist" "$tmp/b2" > /dev/null 2>&1; then fail "accepted a failed checksum"; fi
 rm "$tmp/dist/er7-$version-x86_64-apple-darwin.tar.gz"
-if bin/homebrew-formula "$tmp/dist" > /dev/null 2>&1; then fail "accepted a missing archive"; fi
+if bin/homebrew-formula "$tmp/dist" "$tmp/b3" > /dev/null 2>&1; then fail "accepted a missing archive"; fi
 
 bin/third-party-notices > "$tmp/notices"
 for name in clap clap_builder clap_derive clap_lex fastrand musl "Rust standard library"; do

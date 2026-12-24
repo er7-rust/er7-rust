@@ -1,13 +1,17 @@
 #!/bin/sh
 # Prints the Homebrew formula for the current er7-cli version, installing the
-# prebuilt binaries of its GitHub release. See spec/homebrew/index.md.
+# prebuilt binaries of its GitHub release, and writes its bottles. See
+# spec/homebrew/index.md.
 #
-# Usage: bin/homebrew-formula DIR
-#   DIR  holds the release's er7-<version>-<target>.tar.gz archives
+# Usage: bin/homebrew-formula DIR BOTTLES
+#   DIR      holds the release's er7-<version>-<target>.tar.gz archives
+#   BOTTLES  is a new directory for the bottles
 set -eu
 
-[ "$#" -eq 1 ] || { echo "usage: bin/homebrew-formula DIR" >&2; exit 2; }
+[ "$#" -eq 2 ] || { echo "usage: bin/homebrew-formula DIR BOTTLES" >&2; exit 2; }
 dir=$1
+bottles=$2
+[ ! -e "$bottles" ] || { echo "homebrew-formula: already exists: $bottles" >&2; exit 2; }
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/er7-cli/Cargo.toml")
@@ -30,6 +34,8 @@ stanza() {
     echo "      sha256 \"$(shasum -a 256 "$dir/$archive" | cut -d ' ' -f 1)\""
 }
 
+# formula BOTTLE_BLOCK: the formula, with that block after the licence.
+formula() {
 cat <<FORMULA
 class Er7 < Formula
   desc "Read, query, normalize, and fake HL7 v2 messages in the ER7 encoding"
@@ -44,7 +50,7 @@ class Er7 < Formula
     "OGL-UK-3.0",
     "CC-BY-SA-4.0",
   ]
-
+$1
   on_macos do
     on_arm do
 $(stanza aarch64-apple-darwin)
@@ -73,3 +79,36 @@ $(stanza x86_64-unknown-linux-musl)
   end
 end
 FORMULA
+}
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$bottles"
+formula "" > "$tmp/er7.rb"
+tap="https://github.com/er7-rust/homebrew-tap/releases/download/er7-$version"
+
+# bottle TAG TARGET: write one bottle, and print its line of the formula.
+# COPYFILE_DISABLE keeps macOS metadata out of the archive.
+bottle() {
+    keg="$tmp/$1/er7/$version"
+    mkdir -p "$keg/bin" "$keg/.brew"
+    tar -xzf "$dir/er7-$version-$2.tar.gz" -C "$keg"
+    mv "$keg/er7" "$keg/bin/er7"
+    cp "$tmp/er7.rb" "$keg/.brew/er7.rb"
+    file="$bottles/er7-$version.$1.bottle.tar.gz"
+    COPYFILE_DISABLE=1 tar -czf "$file" -C "$tmp/$1" er7
+    printf '    sha256 cellar: :any_skip_relocation, %-14s "%s"\n' "$1:" "$(shasum -a 256 "$file" | cut -d ' ' -f 1)"
+}
+
+{
+    echo
+    echo "  bottle do"
+    echo "    root_url \"$tap\""
+    bottle arm64_big_sur aarch64-apple-darwin
+    bottle big_sur x86_64-apple-darwin
+    bottle arm64_linux aarch64-unknown-linux-musl
+    bottle x86_64_linux x86_64-unknown-linux-musl
+    echo "  end"
+} > "$tmp/block"
+formula "$(cat "$tmp/block")
+"
