@@ -48,7 +48,8 @@ numbers are its findings.
 - [x] **Correct the warning about a policy that cannot redact [6].**
 - [x] **Keep diagnostics on one line whatever a file name holds [7].**
 - [x] **Make the coverage and link checks independent of the machine [8].**
-- [ ] **Publish `er7-redact` 0.10.0, then `er7` 0.8.0, which requires it [1].**
+- [x] **Publish `er7-redact` 0.10.0, then `er7` 0.8.0, which requires it [1].**
+      Both published 2026-12-25, and tested from crates.io.
 
 ### Audit, 2026-12-22 (commit `82456ec`)
 
