@@ -7,6 +7,14 @@ changed in the code, change by change; this file records what is worth
 telling someone who is not reading diffs. The same material, written for
 readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 
+## 2026-12-25 · er7-redact 0.10.1 and er7-cli 0.2.2
+
+Redaction reports use less memory on messages with long, non-standard
+segment names. Both commands keep errors on one line even when a file name
+contains a Unicode line or paragraph separator. The `er7` outline and
+decoded queries escape those separators too. Use `--query` with `--raw`
+to read the text as sent.
+
 ## 2026-12-25 · er7 0.8.0
 
 The `redact` feature now uses `er7-redact` 0.10, which refuses a policy file with lone carriage returns instead of possibly losing rules from it. With no features, nothing changes.

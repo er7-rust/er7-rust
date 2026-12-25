@@ -25,7 +25,7 @@ export const links = {
  */
 export const versions = {
   er7: '0.8.0',
-  'er7-redact': '0.10.0',
+  'er7-redact': '0.10.1',
   'serde-er7': '0.7.0'
 } as const;
 

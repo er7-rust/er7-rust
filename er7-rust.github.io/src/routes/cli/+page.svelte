@@ -129,7 +129,9 @@ er7 fake --seed 1 -o message.er7  # repeatable, written to a file`}</code></pre>
       </li>
       <li>
         Carriage returns, line feeds, and tabs inside a decoded value are shown as
-        <code>\r</code>, <code>\n</code>, and <code>\t</code>, so one value stays on one line.
+        <code>\r</code>, <code>\n</code>, and <code>\t</code>. The outline and decoded queries
+        also escape Unicode line and paragraph separators (U+2028 and U+2029).
+        Use <code>--query</code> with <code>--raw</code> to preserve them.
       </li>
     </ul>
     <p>

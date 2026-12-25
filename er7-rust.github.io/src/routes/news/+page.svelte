@@ -50,6 +50,18 @@ Henderson. https://er7-rust.github.io`;
 </section>
 
 <section class="section">
+  <h2 class="section-heading-eyebrow">2026-12-25 · er7-redact 0.10.1 · er7-cli 0.2.2</h2>
+  <div class="prose">
+    <p>
+      Redaction reports use less memory on messages with long, non-standard segment names.
+      Both commands keep errors on one line even when a file name contains a Unicode line
+      or paragraph separator. The <code>er7</code> outline and decoded queries escape those
+      separators too. Use <code>--query</code> with <code>--raw</code> to read the text as sent.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading-eyebrow">2026-12-25 · er7 0.8.0 · er7-redact 0.10.0</h2>
   <div class="prose">
     <p>

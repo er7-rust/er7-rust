@@ -17,13 +17,6 @@ and never lands in a patch
 
 ## Unreleased
 
-- `er7-redact`: `Redactor::redact_with_shareable_report` and
-  `Redactor::shareable_uncovered` give paths that are safe to share. The command
-  uses them, so `--report` and `--uncovered` no longer need memory that grows
-  with the square of a long segment name.
-- `er7-cli` and `er7-redact` escape line breaks in file names and unknown
-  options, including Unicode line and paragraph separators. The `er7`
-  outline and decoded queries also escape those separators.
 - `er7-core`: `Message::validate` no longer writes out every segment to look
   for blank ones. Its documentation now says that it rejects one kind of
   parsed message, a line with no segment name.
@@ -38,6 +31,16 @@ and never lands in a patch
   writes text that parses, and reports exactly what changed.
 - CI compares `rust-version` across every workspace member and makes an SBOM
   for each of the six published crates.
+
+## 2026-12-25, `er7-redact` 0.10.1 and `er7-cli` 0.2.2
+
+- `er7-redact --report` and `--uncovered` use short labels for non-standard
+  segment names as they build each row. This avoids copying a long name
+  for every field. Rust callers can use `Redactor::redact_with_shareable_report`
+  and `Redactor::shareable_uncovered` for the same behaviour.
+- Both commands escape line breaks in file names and unknown options,
+  including Unicode line and paragraph separators. The `er7` outline and
+  decoded queries also escape those separators. Raw queries preserve them.
 
 ## 2026-12-25, `er7` 0.8.0
 

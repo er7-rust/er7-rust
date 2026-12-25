@@ -195,6 +195,11 @@ PID[1]-7[1].1.1  first 4`}</code></pre>
       to check the result. The CLI replaces non-standard segment IDs with numbered
       labels because they can contain sender text. Those labels cannot be queried.
     </p>
+    <p>
+      In Rust, <code>Redactor::redact_with_shareable_report</code> and
+      <code>Redactor::shareable_uncovered</code> use the same short labels as the command.
+      They avoid copying a long segment name into every row.
+    </p>
   </div>
 
   <h3>3. Say what you want redacted</h3>
