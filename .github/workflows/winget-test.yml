@@ -7,6 +7,9 @@ name: winget package
 on:
   workflow_dispatch:
   push:
+    # Branches only: GitHub ignores a paths filter for tags, and an er7-cli tag
+    # is pushed before its archives exist.
+    branches: ['**']
     paths:
       - .github/workflows/winget-test.yml
       - bin/winget-manifest
