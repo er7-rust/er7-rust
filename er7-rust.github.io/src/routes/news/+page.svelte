@@ -50,6 +50,19 @@ Henderson. https://er7-rust.github.io`;
 </section>
 
 <section class="section">
+  <h2 class="section-heading-eyebrow">2026-12-25 · er7-redact 0.10.0</h2>
+  <div class="prose">
+    <p>
+      A policy file with lone carriage returns, the line ending of old Mac files and of ER7 itself,
+      could lose the rules after one, so values those rules named were left in the output with no error or
+      warning. Such a file is now an error. Upgrade from any earlier version, save policy files with
+      LF or CRLF line endings, and check the output of any policy that is refused, since an earlier
+      version may have skipped some of its rules.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading-eyebrow">2026-12-24 · er7 0.7.0 · er7-cli 0.2.0 · er7-redact 0.9.1</h2>
   <div class="prose">
     <p>

@@ -22,6 +22,8 @@ PID-19   null               # tell the receiver to clear its copy
 NTE-3    clear
 ```
 
+- Save the file with LF or CRLF line endings. Any other line break, such as a
+  lone carriage return, is an error, because it could hide a rule.
 - Blank lines are ignored.
 - `#` starts a comment, on its own line or after a rule. It also ends an
   action's argument, so replacement text cannot contain a `#`.

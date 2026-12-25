@@ -19,7 +19,7 @@ include = ["src/**/*", "spec/**/*", "/LICENSE.md", "/README.md", "/index.md"]
 er7-core = { path = "../er7-core", version = "0.1" }
 er7-cli = { path = "../er7-cli", version = "0.2", optional = true }
 er7-fake = { path = "../er7-fake", version = "0.1", optional = true }
-er7-redact = { path = "../er7-redact", version = "0.9", optional = true }
+er7-redact = { path = "../er7-redact", version = "0.10", optional = true }
 serde-er7 = { path = "../serde-er7", version = "0.7", optional = true }
 
 [features]

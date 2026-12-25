@@ -60,7 +60,7 @@ than just reading it:
 ```toml
 [dependencies]
 er7 = "0.7"
-# er7-redact = "0.9"   # only if you are redacting
+# er7-redact = "0.10"  # only if you are redacting
 # serde-er7 = "0.7"    # only if you need Serde
 ```
 

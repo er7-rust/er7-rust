@@ -334,7 +334,8 @@ known-values on             # sweep every repeat of a value already redacted`}</
     </p>
     <p>
       A malformed line is refused at load time, with the line number, and so is a line naming a
-      segment that is not three characters such as <code>PID</code>. That strictness is deliberate:
+      segment that is not three characters such as <code>PID</code>, or a file whose lines end in
+      anything but LF or CRLF. That strictness is deliberate:
       a typo in a policy means a value that silently was not redacted. A wrong name of the right
       shape, such as <code>PDI-5</code>, still loads. The command warns when no message has that
       segment, and when the whole policy redacts nothing. Check a new policy with

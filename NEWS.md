@@ -7,6 +7,12 @@ changed in the code, change by change; this file records what is worth
 telling someone who is not reading diffs. The same material, written for
 readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 
+## 2026-12-25 · er7-redact 0.10.0
+
+A policy file with lone carriage returns, the line ending of old Mac files and of ER7 itself, could lose the rules after one, so values those rules named were left in the output with no error or warning. Such a file is now an error.
+
+**Upgrading:** upgrade from any earlier version. Save policy files with LF or CRLF line endings, and check the output of any policy that is refused, since an earlier version may have skipped some of its rules.
+
 ## 2026-12-24 · er7 0.7.0
 
 The `redact` feature now uses `er7-redact` 0.9, which refuses a mistyped policy line instead of redacting nothing for it. With no features, nothing changes.
