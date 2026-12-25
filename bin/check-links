@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Check that every relative link in the tracked Markdown files resolves.
 
-A link must name a file or directory that exists, and a #fragment on a
-Markdown page must name one of its headings. Links to other sites are not
+A link must name a file or directory that Git tracks, so that it resolves in a
+clean checkout, and a #fragment on a Markdown page must name one of its headings. Links to other sites are not
 fetched: they fail for reasons that have nothing to do with the change.
 
 Run from anywhere:  bin/check-links [ROOT]
@@ -73,7 +73,20 @@ def read(path):
         return file.read()
 
 
-def problem(page, link):
+def tracked_paths():
+    """Every tracked file, and every directory that holds one."""
+    listed = subprocess.run(
+        ["git", "ls-files", "-z"], check=True, capture_output=True, text=True
+    ).stdout.split("\0")
+    paths = {"."}
+    for path in filter(None, listed):
+        while path and path not in paths:
+            paths.add(path)
+            path = os.path.dirname(path)
+    return paths
+
+
+def problem(page, link, tracked):
     """Why the link does not resolve, or None."""
     path, _, fragment = link.partition("#")
     if re.match(r"[a-z][a-z0-9+.-]*:|/", link):
@@ -83,6 +96,10 @@ def problem(page, link):
         target = page
     if not os.path.exists(target):
         return "no such file"
+    # A link can pass through a tracked symbolic link to a directory.
+    resolved = os.path.relpath(os.path.realpath(target), os.path.realpath("."))
+    if target not in tracked and resolved not in tracked:
+        return "not tracked by Git"
     if os.path.isdir(target):
         target = os.path.join(target, "README.md")
     if fragment and target.endswith(".md") and os.path.exists(target):
@@ -99,10 +116,11 @@ def main():
     ).stdout.split("\0")
     # README.md is often a symbolic link to index.md: check each page once.
     pages = [p for p in listed if p and p not in SKIP and os.path.isfile(p) and not os.path.islink(p)]
+    tracked = tracked_paths()
     failures = []
     for page in pages:
         for link in links(read(page)):
-            reason = problem(page, link)
+            reason = problem(page, link, tracked)
             if reason:
                 failures.append(f"{page}: {link}: {reason}")
     if failures:

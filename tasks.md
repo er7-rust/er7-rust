@@ -32,6 +32,24 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Audit, 2026-12-25 (commit `61a20ac`)
+
+From [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md); bracketed
+numbers are its findings.
+
+- [x] **Refuse a policy line break other than LF or CRLF [1].** Rule D28.
+- [x] **Correct the advice to test a report for empty output [2].**
+- [x] **Redact without building a report nobody reads [3].** The audit's 12,014
+      byte example needs 4.6 MB rather than 22 MB.
+- [ ] **`er7-redact` T15: the same for `--report` and `--uncovered` [3].**
+- [x] **Choose segment name placeholders that a second pass keeps [4].** A
+      temporary fuzz assertion found no other case in 187,634 runs.
+- [x] **Correct the fuzz target's claim about empty reports [5].**
+- [x] **Correct the warning about a policy that cannot redact [6].**
+- [x] **Keep diagnostics on one line whatever a file name holds [7].**
+- [x] **Make the coverage and link checks independent of the machine [8].**
+- [ ] **Publish `er7-redact` 0.10.0, then `er7` 0.8.0, which requires it [1].**
+
 ### Audit, 2026-12-22 (commit `82456ec`)
 
 From [`docs/audits/2026-12-22.md`](docs/audits/2026-12-22.md); bracketed

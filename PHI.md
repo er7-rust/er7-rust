@@ -4,7 +4,7 @@
 anyone filling in a vendor questionnaire.** This page consolidates claims
 that are made — and enforced — in the normative sources, and cites them
 rather than restating them, so it cannot drift far from them: the
-`er7-redact` specification (rules `D1`–`D27`, especially
+`er7-redact` specification (rules `D1`–`D28`, especially
 [`§1.3`](er7-redact/spec/01-purpose-and-scope/index.md),
 [`§5`](er7-redact/spec/05-built-in-policies/index.md), and
 [`§7`](er7-redact/spec/07-pseudonyms/index.md)) and

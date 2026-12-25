@@ -128,8 +128,25 @@ that fails safely (D19).
 
 That is deliberate. A policy is written against a family of messages, not
 one: a rule for `GT1` against a message with no guarantor segment has to be
-a no-op, or every policy would need a variant per message type. Use
-`--report` and test for empty output if a script needs to know.
+a no-op, or every policy would need a variant per message type.
+
+If a script needs to know, have it run `--report` and look for the paths you
+expect under each `# message N` heading. Do not just test for empty output: a
+batch report has its headings even when nothing changed.
+
+```sh
+cat one.er7 two.er7 | er7-redact --report -r 'PID-19 clear'
+```
+
+```
+# message 1
+
+# message 2
+PID[1]-19[1].1.1  clear
+```
+
+Here nothing changed in the first message. A payload that is not ER7 has a
+comment in place of rows, such as `# message 3: unrecognised payload, mask *`.
 
 If one of your own rules names a segment that is nowhere in the input, the
 command also warns on standard error, because the name may be mistyped:

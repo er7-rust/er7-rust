@@ -111,11 +111,21 @@ or matches a rule's segment ID or any original segment ID. The same
 applies if its leading run of letters and digits is `MSH`, `FHS`, `BHS`,
 `BTS`, or `FTS`.
 
-Choose the first placeholder in `REDACTED`, `REDACTED2`, `REDACTED3`, …
-that no rule names and no segment retains. This includes names left
-unchanged by a custom action or a known-value match, even if that
-name occurs later. Segments
-that need a placeholder can share it. Applying the same placeholder again
+The placeholder is the first of these that no rule names and no segment
+retains:
+
+| Action | Placeholders |
+| ------ | ------------ |
+| `mask C` | `C` eight times, then nine, then ten, … |
+| `first N`, `last N` | `REDACTED`, `RE`, `A`, `B`, … `Z`, each cut to `N` characters |
+| any other, or when none of those can be used | `REDACTED`, `REDACTED2`, `REDACTED3`, … |
+
+The same action leaves its own placeholder alone, so a second pass changes
+nothing (D10). The one exception is a `first` or `last` whose every
+placeholder is taken. The length says nothing about the name that was there. A
+retained name includes one left unchanged by a custom action or a known-value
+match, even if it occurs later. Segments that need a placeholder for the same
+action share it. Applying the same placeholder again
 produces no report entry. The same collision check applies to a `null`
 action on a segment name. If `""` is already a label, the new name uses
 the placeholder. The action still writes explicit nulls to eligible leaves.

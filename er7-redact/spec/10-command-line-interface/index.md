@@ -244,7 +244,8 @@ uses the selected segment terminator on files and pipes on every platform.
 | 1 | any error: bad arguments, an unreadable policy or input, a message that failed to parse, or an unwritable output |
 
 An error goes to standard error, prefixed `er7-redact: error: `, one
-line. A message that failed to parse is identified by its 1-based position
+line. A control character in a file name, or one that reorders text (U+202A to
+U+202E and U+2066 to U+2069), is written as its escape, such as `\n`. A message that failed to parse is identified by its 1-based position
 in the input:
 
 ```
@@ -277,7 +278,10 @@ every payload is redacted before any is written.
 **A policy that changes nothing is not an error.** The message is written
 out unchanged and the run exits 0 — the message simply carried none of the
 positions the policy names (D8). A script that needs to know should use
-`--report` and test for empty output.
+`--report` and look for the paths it expects, **under each message's heading**.
+Testing for empty output is not enough: a batch has its headings, and an
+unrecognised payload its comment, even when nothing changed. Nor does one row
+show that a policy did all it should.
 
 **A rule whose segment is nowhere in the input gets a warning** (D8,
 [§2.5](../02-redaction-model/index.md)), because it may be mistyped. There is
@@ -307,10 +311,12 @@ er7-redact: warning: no OBX[9] segment in the input, so nothing was done for OBX
 - It quotes the policy and never the input.
 
 **A policy that cannot redact anything gets a warning**: it accepts by default,
-and has no rule except `keep` rules. An empty policy file is the usual cause.
+and has no rule except `keep` rules. An empty policy file is the usual cause. It is
+about ER7 messages only, since the policy may still mask a payload that is not
+one.
 
 ```
-er7-redact: warning: the policy has no rule that redacts and no "reject", so no message was redacted
+er7-redact: warning: the policy has no rule that redacts and no "reject", so nothing in an ER7 message was redacted
 ```
 
 `--accept-all` asks for that outcome, so with it there is no such warning. The

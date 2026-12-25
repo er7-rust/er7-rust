@@ -52,7 +52,7 @@ test:
 | Crate | Spec | Rules |
 | ----- | ---- | ----- |
 | `er7` | 19 sections | `R1`–`R27` |
-| `er7-redact` | 17 sections | `D1`–`D27` |
+| `er7-redact` | 17 sections | `D1`–`D28` |
 | `serde-er7` | 11 sections | `S1`–`S14` |
 
 **This site explains and illustrates those specifications.** It never

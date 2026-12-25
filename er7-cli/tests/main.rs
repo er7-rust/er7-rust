@@ -312,6 +312,20 @@ fn cli_reports_input_and_output_file_errors() {
     assert!(!ok);
     assert!(stderr.contains("reading"), "{stderr}");
 
+    // One line, whatever the name holds (C3).
+    let (ok, _, stderr) = cli(&["nonexistent\nSECOND\u{202e}"], "");
+    assert!(!ok);
+    assert_eq!(stderr.lines().count(), 1, "{stderr}");
+    assert!(
+        stderr.contains("reading nonexistent\\nSECOND\\u{202e}: "),
+        "{stderr}"
+    );
+    let output = "nonexistent/a\nb";
+    let (ok, _, stderr) = cli(&["--normalize", "--output", output], ORU);
+    assert!(!ok);
+    assert!(stderr.contains("writing nonexistent/a\\nb: "), "{stderr}");
+    assert_eq!(stderr.lines().count(), 1, "{stderr}");
+
     let unwritable = "/a/path/that/does/not/exist/er7-output";
     let (ok, _, stderr) = cli(&["--normalize", "--output", unwritable], ORU);
     assert!(!ok);

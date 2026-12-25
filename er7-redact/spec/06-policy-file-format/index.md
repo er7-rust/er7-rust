@@ -31,6 +31,13 @@ OBX-5    keep
 accept
 ```
 
+- **[D28] A line ends with LF or CRLF**, and the last one needs no ending.
+  Any other line break is an error: a carriage return without a line feed, a
+  vertical tab, a form feed, U+0085, U+2028, or U+2029. An editor can show what
+  follows one as a line of its own, while a comment or a replacement text would
+  take it in, so a rule would be lost without a word. The check comes before
+  comments are removed. `Rule::parse` and `--rule` read one rule, so there an
+  LF inside the text is an error too.
 - **Blank lines are ignored.**
 - **A `#` starts a comment**, either on its own line or after a rule. A
   `#` inside an action's argument ends the line there too, so a policy
@@ -153,6 +160,7 @@ policy line 7: "PID-0 clear": invalid HL7 path "PID-0": indices are 1-based, so 
 policy line 9: "first 4": expected a path and an action
 policy line 11: "accept everything": "accept" takes no argument, but got "everything"
 policy line 13: "unrecognised": "unrecognised" wants "refuse", "pass", or an action
+policy line 1: contains the line break U+000D; write one rule on each line, and end the line with LF or CRLF
 ```
 
 Reading a policy is the one place this crate is strict. A typo in a policy
@@ -189,7 +197,7 @@ policy. Two kinds of value have no spelling:
 
 - a `Mask` or `Replace` argument that the line-oriented comment and
   trimming grammar of [§6.1](#61-shape) cannot hold: a mask of `#` or of
-  whitespace, and replacement text that contains `#` or a line break, or
+  whitespace, and replacement text that contains `#` or a line break (D28), or
   that starts or ends with whitespace. `Display` writes `<unwritable>` in
   that action's place (in a rule, a `reject` line, or an `unrecognised`
   line), so a line break can never add a line of its own. Assigning

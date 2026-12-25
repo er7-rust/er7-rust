@@ -10,7 +10,9 @@
 //! 2. **All or nothing.** On an error the message is as it was.
 //! 3. **Shape.** The segments are as many as before, and what is written
 //!    parses into the same segments and renders the same again.
-//! 4. **Honest report.** It lists a change exactly when there is one.
+//! 4. **Honest report.** A message that changed has a row. One rule can undo
+//!    another, so rows do not show that the message changed (spec §8.4).
+//! 5. **The report is optional.** Leaving it out writes the same message.
 #![forbid(unsafe_code)]
 #![no_main]
 
@@ -33,15 +35,20 @@ fuzz_target!(|data: &[u8]| {
         _ => Policy::all_but_the_header(),
     });
 
+    let redactor = Redactor::new(policy);
     let mut redacted = original.clone();
-    let Ok(report) = Redactor::new(policy).redact(&mut redacted) else {
+    let mut unreported = original.clone();
+    let quiet = redactor.redact_without_report(&mut unreported);
+    let Ok(report) = redactor.redact(&mut redacted) else {
+        assert!(quiet.is_err());
         assert_eq!(redacted, original, "a failed redaction changed the message");
         return;
     };
-    assert_eq!(
-        report.is_empty(),
-        redacted == original,
-        "the report and the message disagree: {report}"
+    assert!(quiet.is_ok());
+    assert_eq!(unreported, redacted, "the report changed the message");
+    assert!(
+        !report.is_empty() || redacted == original,
+        "the message changed, and the report is empty"
     );
     assert_eq!(redacted.segments.len(), original.segments.len());
 

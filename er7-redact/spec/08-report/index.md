@@ -73,6 +73,11 @@ per leaf that actually changed. A rule that matched nothing produces none
 both named produces two rows, in the order the rules ran (D7), which is
 what makes an unintended overlap visible.
 
+**A row records an edit, not a net change.** If the second of two rules writes
+back what the message first held, the report has both rows and the message is
+as it began. The reverse always holds: an empty report means an unchanged
+message.
+
 `Action::Keep` never produces a row: nothing changed. Neither does an
 action applied to an empty or null leaf, since those are skipped before
 the action runs (D3, D4).
@@ -90,3 +95,13 @@ the action runs (D3, D4).
 It is not a guarantee that everything sensitive was found — only that
 these positions were changed. See
 [§5.5](../05-built-in-policies/index.md).
+
+## 8.6 Redacting without a report
+
+`Redactor::redact_without_report` writes the same message and fails in the
+same cases, and builds no report. Each row owns a copy of its segment's name,
+which a sender can make long, so a message whose one segment has an N-character
+name and N fields needs N² characters of names. The command uses this method
+unless `--report` is given, so its ordinary output needs memory in proportion
+to its input. `--report` and `--uncovered` still build every path
+([T15](../15-open-tasks/index.md)).

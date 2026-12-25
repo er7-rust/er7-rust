@@ -439,7 +439,10 @@ fn read_input(path: Option<&OsStr>, max_bytes: Option<u64>) -> Result<String, Ex
         },
         Some(path) => match File::open(path).and_then(|file| read_bounded(file, max_bytes)) {
             Ok(text) => Ok(text),
-            Err(e) => fail(format!("reading {}: {e}", Path::new(path).display())),
+            Err(e) => fail(format!(
+                "reading {}: {e}",
+                for_display(&path.to_string_lossy())
+            )),
         },
     }
 }
@@ -448,7 +451,10 @@ fn write_output(path: Option<&OsStr>, text: &str) -> Result<(), Exit> {
     match path {
         Some(path) => match write_file(Path::new(path), text) {
             Ok(()) => Ok(()),
-            Err(e) => fail(format!("writing {}: {e}", Path::new(path).display())),
+            Err(e) => fail(format!(
+                "writing {}: {e}",
+                for_display(&path.to_string_lossy())
+            )),
         },
         None => write_to(std::io::stdout(), text),
     }

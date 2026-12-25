@@ -135,7 +135,7 @@ fn parse_key(key: Option<OsString>, file: Option<OsString>) -> Result<u64, Exit>
                 let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
                 ("--key-file", text.trim().to_string())
             }
-            Err(e) => return fail(format!("reading {}: {e}", OsPath::new(&path).display())),
+            Err(e) => return fail(format!("reading {}: {e}", shown(&path))),
         },
     };
     match text.parse::<u64>() {
@@ -151,6 +151,21 @@ fn parse_terminator(text: &str) -> Result<Terminator, Exit> {
         "crlf" => Ok(Terminator::CrLf),
         _ => fail(format!("--terminator wants cr, lf, or crlf, not {text:?}")),
     }
+}
+
+/// A file name for a diagnostic, which is one line whatever the name holds
+/// (spec §10.4): a character that breaks a line, moves the cursor, or changes
+/// the direction of the text is written as its escape.
+fn shown(path: &OsStr) -> String {
+    let mut out = String::new();
+    for c in path.to_string_lossy().chars() {
+        if c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// An option's argument that must be text rather than a file name.
@@ -314,7 +329,7 @@ fn run() -> Result<(), Exit> {
     let mut warnings = absent_segments(&policy.rules[built_in..], &payloads);
     if !cli.accept_all && cannot_redact(policy) {
         warnings.push(
-            "the policy has no rule that redacts and no \"reject\", so no message was redacted"
+            "the policy has no rule that redacts and no \"reject\", so nothing in an ER7 message was redacted"
                 .to_string(),
         );
     }
@@ -436,9 +451,18 @@ fn redact_payloads<'a>(
                 // a rejecting posture rewrites segment.name (D26).
                 OutputMode::Report | OutputMode::Redact => {
                     let original = matches!(mode, OutputMode::Report).then(|| message.clone());
+                    let redacted = if original.is_some() {
+                        redactor.redact(&mut message)
+                    } else {
+                        // Nobody reads it, and it can be far larger than the
+                        // message (spec §8.6).
+                        redactor
+                            .redact_without_report(&mut message)
+                            .map(|()| Report::default())
+                    };
                     // Fail closed: an action that wrote nothing for a leaf
                     // aborts the run before anything is written (spec §9.2).
-                    let report = match redactor.redact(&mut message) {
+                    let report = match redacted {
                         Ok(report) => report,
                         Err(e) => return fail(format!("message {number}: {e}")),
                     };
@@ -571,7 +595,7 @@ fn policy(
         policy.search_known_values = false;
     }
     for path in policies {
-        let name = OsPath::new(path).display();
+        let name = shown(path);
         let text = match std::fs::read_to_string(path) {
             Ok(text) => text,
             Err(e) => return fail(format!("reading {name}: {e}")),
@@ -618,7 +642,7 @@ fn read_input(path: Option<&OsStr>, max_bytes: Option<u64>) -> Result<String, Ex
         Some(path) if path != "-" => {
             match File::open(path).and_then(|file| read_bounded(file, max_bytes)) {
                 Ok(text) => Ok(text),
-                Err(e) => fail(format!("reading {}: {e}", OsPath::new(path).display())),
+                Err(e) => fail(format!("reading {}: {e}", shown(path))),
             }
         }
         _ => match read_bounded(std::io::stdin().lock(), max_bytes) {
@@ -632,7 +656,7 @@ fn write_output(path: Option<&OsStr>, text: &str) -> Result<(), Exit> {
     match path.map(OsPath::new) {
         Some(path) => match write_file(path, text) {
             Ok(()) => Ok(()),
-            Err(e) => fail(format!("writing {}: {e}", path.display())),
+            Err(e) => fail(format!("writing {}: {e}", shown(path.as_os_str()))),
         },
         None => write_to(std::io::stdout(), text),
     }

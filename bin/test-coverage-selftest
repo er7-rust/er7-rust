@@ -1,6 +1,6 @@
 #!/bin/sh
 # Pin bin/test-coverage's LCOV checking with tiny reports: a missing crate,
-# an uncovered line, and every crate covered.
+# an uncovered line, two source roots, and every crate covered.
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -12,6 +12,7 @@ rec() { printf 'SF:/w/%s/src/lib.rs\nDA:1,%s\nend_of_record\n' "$1" "$2"; }
 { rec er7-core 1; } > "$dir/missing.lcov"
 { rec er7-core 1; rec er7-redact 0; rec serde-er7 1; rec er7-cli 1; rec er7-fake 1; } > "$dir/uncovered.lcov"
 { rec er7-core 1; rec er7-redact 3; rec serde-er7 2; rec er7-cli 1; rec er7-fake 1; } > "$dir/ok.lcov"
+{ cat "$dir/ok.lcov"; rec er7-core 1 | sed 's|/w/|/src/|'; } > "$dir/mixed.lcov"
 
 fail=0
 expect() { # expected-status file
@@ -23,6 +24,7 @@ expect() { # expected-status file
 }
 expect 1 "$dir/missing.lcov"
 expect 1 "$dir/uncovered.lcov"
+expect 1 "$dir/mixed.lcov"
 expect 0 "$dir/ok.lcov"
 [ "$fail" = 0 ] && echo "test-coverage selftest: ok"
 exit "$fail"

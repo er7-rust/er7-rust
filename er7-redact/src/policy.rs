@@ -82,10 +82,13 @@ impl Rule {
     ///
     /// [`Error::BadPolicy`] naming the rule and the problem: a line with
     /// no action, an action that does not exist, a path that is not a
-    /// path, or a segment name that is not the standard shape (D27, spec
-    /// §6.4). [`Rule::new`] accepts any segment name.
+    /// path, a segment name that is not the standard shape (D27, spec
+    /// §6.4), or a second line (D28, spec §6.1). [`Rule::new`] accepts any
+    /// segment name.
     pub fn parse(line: &str) -> Result<Rule, Error> {
-        let at = |e: Error| Error::BadPolicy(format!("rule {:?}: {e}", line.trim()));
+        let line = line.trim();
+        let at = |e: Error| Error::BadPolicy(format!("rule {line:?}: {e}"));
+        one_line(line).map_err(at)?;
         let Some((path, action)) = split_line(line) else {
             return Err(at(Error::BadPolicy(
                 "expected a path and an action".to_string(),
@@ -126,6 +129,29 @@ fn written_rule(path: &str, action: Action) -> Result<Rule, Error> {
     )))
 }
 
+/// Whether `c` ends a line for some reader of a policy file. A policy line ends
+/// with LF or CRLF only (D28, spec §6.1).
+fn is_line_break(c: char) -> bool {
+    matches!(
+        c,
+        '\n' | '\u{b}' | '\u{c}' | '\r' | '\u{85}' | '\u{2028}' | '\u{2029}'
+    )
+}
+
+/// Refuse a line that holds another line break. An editor can show the rest
+/// as a rule of its own, while a comment or a replacement text would take it
+/// in, and nothing would be redacted for it (D28, spec §6.1).
+fn one_line(line: &str) -> Result<(), Error> {
+    match line.chars().find(|&c| is_line_break(c)) {
+        None => Ok(()),
+        Some(c) => Err(Error::BadPolicy(format!(
+            "contains the line break U+{:04X}; write one rule on each line, and end the \
+             line with LF or CRLF",
+            u32::from(c)
+        ))),
+    }
+}
+
 /// `path` as a policy line spells it, if it reads back as itself. No word
 /// that starts a directive is a standard segment name.
 fn writable_path(path: &Path) -> Option<String> {
@@ -138,7 +164,9 @@ fn writable_path(path: &Path) -> Option<String> {
 /// and trimming grammar would read it back as something else (spec §6.5).
 fn file_action(action: &Action) -> String {
     let unwritable = match action {
-        Action::Replace(text) => text.contains(['#', '\n', '\r']) || text.trim() != text,
+        Action::Replace(text) => {
+            text.contains(|c| c == '#' || is_line_break(c)) || text.trim() != text
+        }
         Action::Mask(mask) => *mask == '#' || mask.is_whitespace(),
         _ => false,
     };
@@ -809,13 +837,17 @@ impl Policy {
     /// # Errors
     ///
     /// [`Error::BadPolicy`] naming the **line number**, the line, and the
-    /// problem. Reading a policy is the one place this crate is strict,
+    /// problem. A line break other than LF or CRLF is one (D28, spec §6.1),
+    /// and there the line is not repeated. Reading a policy is the one place this crate is strict,
     /// because a typo means a value that silently was not redacted (spec
     /// §6.4).
     pub fn parse(text: &str) -> Result<Policy, Error> {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let mut policy = Policy::accept_all().on_unrecognised(Unrecognised::Refuse);
         for (index, line) in text.lines().enumerate() {
+            let number = index + 1;
+            // Before the comment goes, since it could hide a rule (D28).
+            one_line(line).map_err(|e| Error::BadPolicy(format!("policy line {number}: {e}")))?;
             // A `#` starts a comment wherever it appears, so replacement
             // text cannot contain one (spec §16.4).
             let line = match line.split_once('#') {
@@ -826,7 +858,6 @@ impl Policy {
             if line.is_empty() {
                 continue;
             }
-            let number = index + 1;
             let at = |e: Error| Error::BadPolicy(format!("policy line {number}: {line:?}: {e}"));
 
             // The reserved words come first, and a line is one or the
@@ -1026,6 +1057,43 @@ fn split_line(line: &str) -> Option<(&str, &str)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refuses_a_line_break_other_than_lf_or_crlf() {
+        // D28, spec §6.1.
+        let two = |ending: &str| format!("PID-5 clear # name{ending}PID-3 clear{ending}");
+        for ending in ["\n", "\r\n"] {
+            assert_eq!(Policy::parse(&two(ending)).unwrap().rules.len(), 2);
+        }
+        let mixed = Policy::parse("PID-5 clear\r\nPID-3 clear\nPID-7 clear").unwrap();
+        assert_eq!(mixed.rules.len(), 3);
+
+        for (c, code) in [
+            ('\r', "000D"),
+            ('\u{b}', "000B"),
+            ('\u{c}', "000C"),
+            ('\u{85}', "0085"),
+            ('\u{2028}', "2028"),
+            ('\u{2029}', "2029"),
+        ] {
+            let error = Policy::parse(&format!("accept\n{}", two(&c.to_string()))).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!(
+                    "policy line 2: contains the line break U+{code}; write one rule on each \
+                     line, and end the line with LF or CRLF"
+                )
+            );
+            assert!(Rule::parse(&format!("PID-5 replace X{c}PID-3 clear")).is_err());
+            // Written out, such a text cannot come back as something else.
+            let policy = Policy::accept_all()
+                .with("PID-5", Action::Replace(format!("a{c}b")))
+                .unwrap();
+            assert!(policy.to_string().contains("PID-5  <unwritable>"));
+        }
+        // At the end of one, it is only whitespace.
+        assert_eq!(Rule::parse("PID-5 clear\r\n"), Rule::parse("PID-5 clear"));
+    }
 
     #[test]
     fn a_policy_round_trips_through_display() {

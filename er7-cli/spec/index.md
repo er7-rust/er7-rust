@@ -164,7 +164,8 @@ terminator to files and pipes on every platform.
 | 0 | success |
 | 1 | any error: bad arguments, unreadable input, a message that failed to parse, or an unwritable output |
 
-Diagnostics go to standard error, prefixed `er7: error: `, one line. A
+Diagnostics go to standard error, prefixed `er7: error: `, one line. A file
+name in one is escaped as a value is (§12.3). A
 message that failed to parse is identified by its 1-based position in the
 input: `er7: error: message 3: input contains no HL7 segments`. Selecting
 `--message 3` preserves that number in the diagnostic.

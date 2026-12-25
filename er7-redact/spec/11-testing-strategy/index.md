@@ -23,7 +23,7 @@ enforces it. A rule with no test is a bug in this table.
 | D7 | `applies_rules_in_order` | `src/redact.rs` |
 | D8 | `a_rule_that_matches_nothing_does_nothing`, `cli_warns_about_a_rule_whose_segment_is_nowhere_in_the_input`, `cli_warns_about_a_policy_that_cannot_redact` | `src/redact.rs`, `tests/main.rs` |
 | D9 | `rejecting_by_default_covers_what_no_rule_named`, `a_segment_wide_accept_is_not_narrowed` | `src/redact.rs` |
-| D10 | `every_action_but_pseudonym_is_idempotent`, `a_second_pass_changes_nothing_with_the_sweep_on`, `a_rewritten_segment_name_never_collides_with_existing_or_rule_paths`, `segment_name_redaction_decodes_escapes_and_stays_idempotent` | `src/action.rs`, `src/redact.rs`, `tests/main.rs` |
+| D10 | `every_action_but_pseudonym_is_idempotent`, `a_second_pass_changes_nothing_with_the_sweep_on`, `a_rewritten_segment_name_never_collides_with_existing_or_rule_paths`, `segment_name_redaction_decodes_escapes_and_stays_idempotent`, `a_placeholder_segment_name_survives_a_second_pass` | `src/action.rs`, `src/redact.rs`, `tests/main.rs` |
 | D11 | `replacement_text_cannot_break_the_message` | `tests/main.rs` |
 | D12 | `pseudonyms_are_stable_and_keyed`, `pseudonyms_link_across_messages` | `src/pseudonym.rs`, `tests/main.rs` |
 | D13 | `a_report_carries_no_values` | `src/redact.rs` |
@@ -41,6 +41,7 @@ enforces it. A rule with no test is a bug in this table.
 | D25 | `a_null_fails_closed_when_quote_is_a_delimiter`, `masking_with_quotes_never_writes_an_explicit_null`, `cli_reports_errors_on_stderr` | `src/redact.rs`, `tests/main.rs` |
 | D26 | `shareable_paths_copy_only_standard_segment_ids`, `errors_never_copy_a_nonstandard_segment_id`, `cli_report_and_uncovered_never_copy_a_nonstandard_segment_id`, `cli_never_prints_the_first_word_of_unreadable_input` | `src/redact.rs`, `tests/main.rs` |
 | D27 | `refuses_a_segment_name_that_cannot_be_standard`, `cli_refuses_a_mistyped_policy_line` | `src/policy.rs`, `tests/main.rs` |
+| D28 | `refuses_a_line_break_other_than_lf_or_crlf`, `cli_refuses_a_policy_line_that_holds_another_line_break` | `src/policy.rs`, `tests/main.rs` |
 
 Further tests carry no single rule, because they assert the whole-message
 properties every rule exists to produce, or a contract that is a table

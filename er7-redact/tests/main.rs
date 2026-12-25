@@ -1205,7 +1205,7 @@ fn cli_warns_about_a_policy_that_cannot_redact() {
     // would otherwise write out the patient's name without a word.
     let input = "MSH|^~\\&|LAB\rPID|1||9||SMITH^JOHN\r";
     let warning = "er7-redact: warning: the policy has no rule that redacts and no \"reject\", \
-                   so no message was redacted\n";
+                   so nothing in an ER7 message was redacted\n";
     let directory = cli_support::TestDirectory::new();
     let path = directory.path().join("some.policy");
     let name = path.to_string_lossy().into_owned();
@@ -1227,6 +1227,103 @@ fn cli_warns_about_a_policy_that_cannot_redact() {
 
     std::fs::write(&path, "reject clear\n").unwrap();
     assert_eq!(cli(&["-p", &name], input).2, "");
+
+    // The warning is about ER7 messages, so it stays true of a payload that
+    // is not one and was masked.
+    std::fs::write(&path, "unrecognised mask *\n").unwrap();
+    let (ok, stdout, stderr) = cli(&["-p", &name], "UNPARSED");
+    assert!(ok, "{stderr}");
+    assert_eq!((stdout.as_str(), stderr.as_str()), ("********\r", warning));
+    let (ok, stdout, stderr) = cli(&["-p", &name], &format!("UNPARSED\r{input}"));
+    assert!(ok, "{stderr}");
+    assert_eq!(stdout, format!("********\r{input}"));
+    assert_eq!(stderr, warning);
+}
+
+/// D28, spec §6.1: a line break the format does not use could hide the rules
+/// after it, so the run fails and the destination is not touched.
+#[test]
+fn cli_refuses_a_policy_line_that_holds_another_line_break() {
+    let input = "MSH|^~\\&|SRC\rPID|1||FAKE42||EXAMPLE\r";
+    let redacted = "MSH|^~\\&|SRC\rPID|1||||\r";
+    let directory = cli_support::TestDirectory::new();
+    let path = directory.path().join("some.policy");
+    let name = path.to_string_lossy().into_owned();
+    let output = directory.path().join("out.er7");
+    let output_name = output.to_string_lossy().into_owned();
+
+    for ending in ["\n", "\r\n"] {
+        let text = ["PID-5 clear # name", "PID-3 clear", ""].join(ending);
+        std::fs::write(&path, text).unwrap();
+        let (ok, stdout, stderr) = cli(&["-p", &name], input);
+        assert!(ok, "{stderr}");
+        assert_eq!(stdout, redacted, "{ending:?}");
+    }
+
+    std::fs::write(&output, "as it was").unwrap();
+    for text in [
+        "PID-5 clear # name\rPID-3 clear\r",
+        "PID-5 replace X\rPID-3 clear",
+        "PID-5 clear # name\u{2028}PID-3 clear\n",
+    ] {
+        std::fs::write(&path, text).unwrap();
+        let (ok, stdout, stderr) = cli(&["-p", &name, "-o", &output_name], input);
+        assert!(!ok, "{text:?}");
+        assert_eq!(stdout, "");
+        assert!(
+            stderr.contains("policy line 1: contains the line break U+"),
+            "{stderr}"
+        );
+        assert_eq!(stderr.lines().count(), 1, "{stderr}");
+        assert_eq!(std::fs::read_to_string(&output).unwrap(), "as it was");
+    }
+
+    let (ok, _, stderr) = cli(&["-r", "PID-5 replace X\nPID-3 clear"], input);
+    assert!(!ok);
+    assert!(
+        stderr.contains("contains the line break U+000A"),
+        "{stderr}"
+    );
+    assert_eq!(stderr.lines().count(), 1, "{stderr}");
+}
+
+/// Spec §10.4: a report of a batch has headings even when nothing changed, so
+/// a script looks for the rows it expects under each one.
+#[test]
+fn cli_a_batch_report_with_no_changes_is_not_empty() {
+    let one = "MSH|^~\\&|SRC\rPID|1||FAKE42||EXAMPLE\r";
+    let two = "MSH|^~\\&|SRC\rPID|1||||EXAMPLE\r";
+
+    let (ok, stdout, stderr) = cli(&["--report", "-r", "PID-19 clear"], &format!("{one}{one}"));
+    assert!(ok);
+    assert_eq!(stdout, "# message 1\n\n# message 2\n");
+    assert_eq!(stderr, "");
+
+    let (ok, stdout, _) = cli(&["--report", "-r", "PID-3 clear"], &format!("{one}{two}"));
+    assert!(ok);
+    assert_eq!(
+        stdout,
+        "# message 1\nPID[1]-3[1].1.1  clear\n\n# message 2\n"
+    );
+}
+
+/// Spec §10.4: a diagnostic is one line, whatever a file name holds.
+#[test]
+fn cli_escapes_a_file_name_in_a_diagnostic() {
+    let missing = "nonexistent\nSECOND\u{202e}LINE\u{1b}[0m";
+    let shown = "nonexistent\\nSECOND\\u{202e}LINE\\u{1b}[0m";
+    let output = format!("nonexistent/{missing}");
+    for args in [
+        vec![missing],
+        vec!["-p", missing],
+        vec!["--key-file", missing],
+        vec!["-o", &output],
+    ] {
+        let (ok, _, stderr) = cli(&args, ADT);
+        assert!(!ok, "{args:?}");
+        assert_eq!(stderr.lines().count(), 1, "{stderr}");
+        assert!(stderr.contains(shown), "{stderr}");
+    }
 }
 
 #[test]
@@ -1282,7 +1379,7 @@ fn every_rule_has_a_coverage_row() {
     let declared = rule_ids(include_str!("../spec/01-purpose-and-scope/index.md"));
     let covered = rule_ids(include_str!("../spec/11-testing-strategy/index.md"));
 
-    assert_eq!(declared.len(), 27, "§1.4 should index D1–D27");
+    assert_eq!(declared.len(), 28, "§1.4 should index D1–D28");
     let missing: Vec<&String> = declared.iter().filter(|d| !covered.contains(d)).collect();
     assert!(missing.is_empty(), "no row in §11.1 for {missing:?}");
     let orphan: Vec<&String> = covered.iter().filter(|d| !declared.contains(d)).collect();
@@ -1876,6 +1973,109 @@ fn segment_name_redaction_decodes_escapes_and_stays_idempotent() {
         sweep_second.is_empty(),
         "second sweep pass must be idempotent: {sweep_second}"
     );
+}
+
+/// D10, spec §4.4: where an action cannot name a segment, the placeholder is
+/// one the action leaves alone, so a second pass changes nothing.
+#[test]
+fn a_placeholder_segment_name_survives_a_second_pass() {
+    let mask = Action::Mask;
+    for (action, name, expected) in [
+        (mask('X'), "abc", "XXXXXXXX"),
+        (Action::First(4), "MSH-X", "REDA"),
+        (Action::Last(4), "x-PID", "-PID"),
+        (Action::Last(3), "x-PID", "RE"),
+        (Action::First(3), "PIDS", "RE"),
+        (Action::First(1), "\u{feff}abc", "R"),
+        (Action::First(0), "abcd", "REDACTED"),
+        (mask(' '), "abcd", "REDACTED"),
+        (Action::Clear, "abcd", "REDACTED"),
+        (Action::Replace("PID".into()), "abcd", "REDACTED"),
+    ] {
+        let policy = Policy::accept_all().posture(er7_redact::Posture::Reject(action.clone()));
+        let redactor = Redactor::new(policy);
+        let mut message = parse(&format!("MSH|^~\\&|A\r{name}|test"));
+        let report = redactor.redact(&mut message).unwrap();
+        assert_eq!(message.segments[1].name, expected, "{action:?} {name:?}");
+        assert!(!report.is_empty());
+
+        let first = message.clone();
+        let report = redactor.redact(&mut message).unwrap();
+        assert!(report.is_empty(), "{action:?} {name:?}: {report}");
+        assert_eq!(message, first, "{action:?} {name:?}");
+    }
+
+    // The placeholder is free of the names that stay, and of a rule's.
+    for (action, text, expected) in [
+        (
+            mask('X'),
+            "XXXXXXXX|a\rabc|b\rdef|c",
+            ["XXXXXXXX", "XXXXXXXXX", "XXXXXXXXX"],
+        ),
+        (
+            Action::First(4),
+            "REDA|a\rMSH-X|b\rBHS.x|c",
+            ["REDA", "RE", "RE"],
+        ),
+    ] {
+        let policy = Policy::accept_all().posture(er7_redact::Posture::Reject(action));
+        let redactor = Redactor::new(policy);
+        let mut message = parse(&format!("MSH|^~\\&|A\r{text}"));
+        redactor.redact(&mut message).unwrap();
+        let names: Vec<&str> = message.segments[1..]
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect();
+        assert_eq!(names, expected);
+        let first = message.clone();
+        assert!(redactor.redact(&mut message).unwrap().is_empty());
+        assert_eq!(message, first);
+    }
+}
+
+/// Spec §8.6: leaving out the report changes nothing else.
+#[test]
+fn redacting_without_a_report_writes_the_same_message() {
+    let odd = "MSH|^~\\&|A\rPID|1||9||SMITHSON\rabc|test\rSMITHSON x|note\rMSH-X|SMITHSON";
+    let blank = "MSH ^~\\& LAB\r A\rPID 1";
+    for text in [ADT, ORU, odd, blank] {
+        for policy in [
+            Policy::patient_identifiers(),
+            Policy::reject_all(),
+            Policy::parse("reject mask X").unwrap(),
+            Policy::parse("reject clear").unwrap(),
+            Policy::parse("PID-5 null").unwrap(),
+        ] {
+            let redactor = Redactor::new(policy);
+            let mut with = parse(text);
+            let mut without = with.clone();
+            redactor.redact(&mut with).unwrap();
+            redactor.redact_without_report(&mut without).unwrap();
+            assert_eq!(with, without, "{text:?}");
+        }
+    }
+
+    // It fails closed the same way.
+    let redactor = Redactor::new(
+        Policy::accept_all()
+            .with("PID-5", Action::custom(|_, _| None))
+            .unwrap(),
+    );
+    let mut message = parse(ADT);
+    assert!(redactor.redact_without_report(&mut message).is_err());
+    assert_eq!(message, parse(ADT));
+}
+
+/// Spec §8.4: a row records an edit, so a report can have rows for a message
+/// that ends as it began. The reverse always holds.
+#[test]
+fn a_rule_that_undoes_another_leaves_rows_and_no_change() {
+    let policy = Policy::parse("ZXX-1 replace B\nZXX-1 replace A").unwrap();
+    let mut message = parse("MSH|^~\\&|LAB\rZXX|A");
+    let original = message.clone();
+    let report = Redactor::new(policy).redact(&mut message).unwrap();
+    assert_eq!(report.len(), 2);
+    assert_eq!(message, original);
 }
 
 /// Pin exact CLI stdout, stderr, and exit codes across redact, --report,

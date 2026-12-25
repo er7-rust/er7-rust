@@ -377,14 +377,57 @@ impl Redactor {
         // Work on a copy, so that a failure part-way through never leaves
         // a half-redacted message that looks finished.
         let mut work = message.clone();
-        let report = self.redact_in_place(message, &mut work)?;
+        let changes = self.redact_in_place(message, &mut work, Some(Vec::new()))?;
         *message = work;
-        Ok(report)
+        Ok(Report {
+            changes: changes.unwrap_or_default(),
+        })
+    }
+
+    /// Redact `message` in place, as [`Redactor::redact`] does, without
+    /// building the report (spec §8.6).
+    ///
+    /// Every row of a report owns a copy of its segment's name. A message
+    /// whose sender put long text there can make the report far larger than
+    /// the message, so use this when nobody will read it.
+    ///
+    /// Example:
+    ///
+    /// ```
+    /// # fn main() -> Result<(), er7_redact::Error> {
+    /// use er7_redact::{Policy, Redactor};
+    ///
+    /// let redactor = Redactor::new(Policy::patient_identifiers());
+    /// let mut message = er7::parse("MSH|^~\\&|LAB\rPID|1||9||SMITH^JOHN")?;
+    /// let mut same = message.clone();
+    ///
+    /// redactor.redact_without_report(&mut message)?;
+    /// redactor.redact(&mut same)?;
+    /// assert_eq!(message, same);
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As [`Redactor::redact`]. On error `message` is left exactly as it
+    /// was passed in: unredacted, so the caller must not write it out.
+    pub fn redact_without_report(&self, message: &mut Message) -> Result<(), Error> {
+        let mut work = message.clone();
+        self.redact_in_place(message, &mut work, None)?;
+        *message = work;
+        Ok(())
     }
 
     /// The pass behind [`Redactor::redact`], which may leave `message`
-    /// part-redacted when it fails.
-    fn redact_in_place(&self, original: &Message, message: &mut Message) -> Result<Report, Error> {
+    /// part-redacted when it fails. It adds a row to `changes` for each
+    /// change, if the caller wants them.
+    fn redact_in_place(
+        &self,
+        original: &Message,
+        message: &mut Message,
+        changes: Option<Vec<Change>>,
+    ) -> Result<Option<Vec<Change>>, Error> {
         // The segment name and occurrence of every segment, taken before
         // anything is borrowed mutably, so that a change can be labelled
         // with the path that names it.
@@ -409,8 +452,8 @@ impl Redactor {
                 .map(|rule| rule.path.segment.as_str())
                 .collect(),
             original_segments: original.segments.iter().map(|s| s.name.as_str()).collect(),
-            pending_names: HashMap::new(),
-            report: Report::default(),
+            pending_names: Vec::new(),
+            changes,
             known: KnownValues::default(),
             original,
             collect: fallback.is_none() && self.policy.search_known_values,
@@ -452,8 +495,8 @@ impl Redactor {
             }
         }
 
-        pass.finish_segment_names(message, &counts);
-        Ok(pass.report)
+        pass.finish_segment_names(message, &counts, fallback);
+        Ok(pass.changes)
     }
 
     /// Every leaf that carries text, and every non-standard segment name,
@@ -595,6 +638,47 @@ fn placeholder_segment_name(reserved: &HashSet<&str>) -> String {
     }
 }
 
+/// The name for a segment that `action` cannot name. Applying `action` to it
+/// again changes nothing, so a second pass keeps it (D10, spec §4.4).
+///
+/// Only an action that reads the old text can disagree with `REDACTED`. A
+/// custom action is not asked, since calling it may have effects.
+fn placeholder_for(action: &Action, reserved: &HashSet<&str>, separators: &Separators) -> String {
+    let spelled = |text: String| {
+        let name = er7::escape::escape(&action.apply(&text, 0)?, separators).into_owned();
+        can_name_a_segment(&name).then_some(name)
+    };
+    let free = |name: &String| !reserved.contains(name.as_str());
+    let settled = match action {
+        // Each length is a different name, so one of them is free. Only a
+        // blank mask cannot be a name, and then none of them can.
+        Action::Mask(_) => (0..=reserved.len())
+            .map_while(|extra| spelled(format!("{REDACTED_NAME}{}", "D".repeat(extra))))
+            .find(free),
+        // Three characters of `REDACTED` would look like a standard name.
+        Action::First(_) | Action::Last(_) => [REDACTED_NAME, "RE"]
+            .into_iter()
+            .map(str::to_string)
+            .chain(('A'..='Z').map(String::from))
+            .filter_map(spelled)
+            .find(free),
+        _ => None,
+    };
+    settled.unwrap_or_else(|| placeholder_segment_name(reserved))
+}
+
+/// Whether `name` stays an ordinary segment name when the message is read
+/// again. A blank one would drop, one that starts with a byte order mark or a
+/// header's name could become a header, and a standard one could be another
+/// segment (D1, spec §4.4).
+fn can_name_a_segment(name: &str) -> bool {
+    let run = name.split(|c: char| !c.is_alphanumeric()).next();
+    !name.trim().is_empty()
+        && !name.starts_with('\u{feff}')
+        && !matches!(run, Some("MSH" | "FHS" | "BHS" | "BTS" | "FTS"))
+        && !is_standard_segment_id(name)
+}
+
 fn leaf_carries_text(leaf: &Subcomponent, separators: &Separators) -> bool {
     !leaf.is_empty() && !is_explicit_null(leaf.is_null(), separators)
 }
@@ -669,6 +753,15 @@ struct At<'a> {
     occurrence: usize,
 }
 
+/// A segment name that its action could not write.
+struct PendingName {
+    /// The segment.
+    index: usize,
+    /// Its row in the report, if there is one.
+    row: Option<usize>,
+    action: Action,
+}
+
 /// One run of a policy over one message: the state that outlives a single
 /// rule, and the descent that every rule shares.
 struct Pass<'m> {
@@ -687,9 +780,10 @@ struct Pass<'m> {
     rule_segments: HashSet<&'m str>,
     /// Segment IDs present in the original message.
     original_segments: HashSet<&'m str>,
-    /// Report row to segment index for names awaiting a safe placeholder.
-    pending_names: HashMap<usize, usize>,
-    report: Report,
+    /// The segments whose names await a safe placeholder.
+    pending_names: Vec<PendingName>,
+    /// One row for each change, or `None` when nobody will read them.
+    changes: Option<Vec<Change>>,
     /// Every value a rule found at a named position, lowercase, paired
     /// with that rule's own action — first occurrence wins on a repeat.
     /// A `Keep` rule contributes none (D23, spec §2.10).
@@ -703,32 +797,48 @@ struct Pass<'m> {
 }
 
 impl Pass<'_> {
-    /// Choose one placeholder after all actions have run. Even a sweep hit
+    /// Choose the placeholders after all actions have run. Even a sweep hit
     /// or a custom action may have left a later label untouched (§4.4).
-    fn finish_segment_names(&mut self, message: &mut Message, counts: &[usize]) {
+    fn finish_segment_names(
+        &mut self,
+        message: &mut Message,
+        counts: &[usize],
+        fallback: Option<&Action>,
+    ) {
         if self.pending_names.is_empty() && !self.separators.field.is_whitespace() {
             return;
         }
         let mut reserved = self.rule_segments.clone();
         reserved.extend(message.segments.iter().map(|segment| segment.name.as_str()));
-        let placeholder = placeholder_segment_name(&reserved);
+        // Segments with the same action share one.
+        let mut chosen: Vec<(&Action, String)> = Vec::new();
+        for PendingName { action, .. } in &self.pending_names {
+            if !chosen.iter().any(|(known, _)| *known == action) {
+                let name = placeholder_for(action, &reserved, &self.separators);
+                chosen.push((action, name));
+            }
+        }
+        let blank_line = match fallback {
+            Some(action) => placeholder_for(action, &reserved, &self.separators),
+            None => placeholder_segment_name(&reserved),
+        };
 
-        // Keep each change in its original report position, dropping a
-        // provisional row if the segment already had the chosen name.
-        if !self.pending_names.is_empty() {
-            self.report.changes = std::mem::take(&mut self.report.changes)
-                .into_iter()
-                .enumerate()
-                .filter_map(|(row, change)| {
-                    if let Some(&index) = self.pending_names.get(&row) {
-                        message.segments[index].name.clone_from(&placeholder);
-                        if change.path.segment == placeholder {
-                            return None;
-                        }
-                    }
-                    Some(change)
-                })
-                .collect();
+        // Drop the row of a segment that already had the chosen name, and
+        // keep every other one where it was.
+        let mut unchanged = HashSet::new();
+        for pending in &self.pending_names {
+            for (_, name) in chosen.iter().filter(|(a, _)| **a == pending.action) {
+                message.segments[pending.index].name.clone_from(name);
+                if self.original.segments[pending.index].name == *name {
+                    unchanged.extend(pending.row);
+                }
+            }
+        }
+        if let Some(changes) = &mut self.changes
+            && !unchanged.is_empty()
+        {
+            let mut row = 0..;
+            changes.retain(|_| row.next().is_none_or(|row| !unchanged.contains(&row)));
         }
 
         for (index, segment) in message.segments.iter_mut().enumerate() {
@@ -739,18 +849,20 @@ impl Pass<'_> {
                     .trim()
                     .is_empty()
             {
-                segment.name.clone_from(&placeholder);
-                self.report.changes.push(Change {
-                    path: Path {
-                        segment: self.original.segments[index].name.clone(),
-                        segment_occurrence: Some(counts[index]),
-                        field: None,
-                        repetition: None,
-                        component: None,
-                        subcomponent: None,
-                    },
-                    action: Action::Replace(placeholder.clone()),
-                });
+                segment.name.clone_from(&blank_line);
+                if let Some(changes) = &mut self.changes {
+                    changes.push(Change {
+                        path: Path {
+                            segment: self.original.segments[index].name.clone(),
+                            segment_occurrence: Some(counts[index]),
+                            field: None,
+                            repetition: None,
+                            component: None,
+                            subcomponent: None,
+                        },
+                        action: Action::Replace(blank_line.clone()),
+                    });
+                }
             }
         }
     }
@@ -940,28 +1052,28 @@ impl Pass<'_> {
             er7::escape::escape(&replacement, &self.separators).into_owned()
         };
 
-        // A blank or BOM-prefixed name drops or turns into a header on
-        // reparse, and a header, envelope, standard, rule-named, or original
-        // segment name would shift occurrences or activate rules on replay.
-        let run = name.split(|c: char| !c.is_alphanumeric()).next();
-        if name.trim().is_empty()
-            || name.starts_with('\u{feff}')
-            || matches!(run, Some("MSH" | "FHS" | "BHS" | "BTS" | "FTS"))
-            || is_standard_segment_id(&name)
+        // A rule-named or original segment name would shift occurrences or
+        // activate rules on replay.
+        if !can_name_a_segment(&name)
             || self.rule_segments.contains(name.as_str())
             || self.original_segments.contains(name.as_str())
         {
             // The original ID is free unless another occurrence survives.
-            self.pending_names
-                .insert(self.report.changes.len(), at.index);
+            self.pending_names.push(PendingName {
+                index: at.index,
+                row: self.changes.as_ref().map(Vec::len),
+                action: action.clone(),
+            });
             segment.name.clear();
         } else {
             segment.name = name;
         }
-        self.report.changes.push(Change {
-            path,
-            action: action.clone(),
-        });
+        if let Some(changes) = &mut self.changes {
+            changes.push(Change {
+                path,
+                action: action.clone(),
+            });
+        }
         Ok(())
     }
 
@@ -1215,7 +1327,10 @@ impl Pass<'_> {
         subcomponent: usize,
         action: &Action,
     ) {
-        self.report.changes.push(Change {
+        let Some(changes) = &mut self.changes else {
+            return;
+        };
+        changes.push(Change {
             path: Path {
                 segment: at.name.to_string(),
                 segment_occurrence: Some(at.occurrence),

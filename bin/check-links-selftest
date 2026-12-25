@@ -33,5 +33,11 @@ expect 1 '[a](docs/#twice-2)'
 expect 1 '[a](#none)'
 expect 1 "$(printf '[a][b]\n\n[b]: none.md')"
 expect 1 "$(printf '```\ncode\n```\n\n[a](none.md)')"
+# A clean checkout has no untracked file, nor a directory of them.
+printf 'draft.md\ndrafts/\n' >"$dir/.gitignore"
+mkdir "$dir/drafts"
+printf '# Draft\n' | tee "$dir/draft.md" >"$dir/drafts/README.md"
+expect 1 '[a](draft.md)'
+expect 1 '[a](drafts/)'
 [ "$fail" = 0 ] && echo "check-links selftest: ok"
 exit "$fail"

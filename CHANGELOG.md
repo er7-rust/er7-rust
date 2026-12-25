@@ -17,6 +17,24 @@ and never lands in a patch
 
 ## Unreleased
 
+- **Breaking:** `er7-redact` refuses a policy file with any line break other than
+  LF or CRLF, and a `--rule` with any at all (D28). A lone carriage return used to
+  hide every rule after it when the line had a comment, and became part of the
+  replacement text when it did not, so values the policy named were written out
+  with no error or warning. Save policy files with LF or CRLF.
+- `er7-redact`: a segment name that `mask`, `first`, or `last` cannot write gets a
+  placeholder that a second pass keeps, such as `XXXXXXXX` for `mask X` in place
+  of `REDACTED`.
+- `er7-redact`: `Redactor::redact_without_report` redacts without building the
+  report, which can be far larger than the message. The command uses it unless
+  `--report` is given.
+- `er7-redact`: the warning about a policy that cannot redact now speaks only of
+  ER7 messages. It could appear beside a masked payload that is not ER7.
+- `er7-redact` and `er7-cli`: a line break or other control character in a file
+  name is escaped in an error message, which stays on one line.
+- The `er7-redact` FAQ said to test `--report` for empty output. That misses a
+  batch in which nothing changed, which still has headings. Look for the expected
+  paths under each message's heading.
 - `er7-core`: `Message::validate` no longer writes out every segment to look
   for blank ones. Its documentation now says that it rejects one kind of
   parsed message, a line with no segment name.
