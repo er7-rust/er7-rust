@@ -2033,6 +2033,22 @@ fn a_placeholder_segment_name_survives_a_second_pass() {
     }
 }
 
+/// Spec §4.4: the sweep can apply several actions to segment names, and each
+/// gets the placeholder that its own action keeps.
+#[test]
+fn each_action_gets_its_own_placeholder_segment_name() {
+    let policy = Policy::parse("PID-3 mask X\nPID-5 replace OBX").unwrap();
+    let redactor = Redactor::new(policy);
+    let mut message = parse("MSH|^~\\&|A\rPID|1||abc||SMITHSON\rabc|1\rSMITHSON|2\rabc|3");
+    let report = redactor.redact(&mut message).unwrap();
+    let names: Vec<&str> = message.segments.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["MSH", "PID", "XXXXXXXX", "REDACTED", "XXXXXXXX"]);
+    assert_eq!(report.len(), 5);
+    let first = message.clone();
+    redactor.redact(&mut message).unwrap();
+    assert_eq!(message, first);
+}
+
 /// Spec §8.6: leaving out the report changes nothing else.
 #[test]
 fn redacting_without_a_report_writes_the_same_message() {

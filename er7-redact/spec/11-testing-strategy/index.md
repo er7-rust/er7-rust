@@ -23,7 +23,7 @@ enforces it. A rule with no test is a bug in this table.
 | D7 | `applies_rules_in_order` | `src/redact.rs` |
 | D8 | `a_rule_that_matches_nothing_does_nothing`, `cli_warns_about_a_rule_whose_segment_is_nowhere_in_the_input`, `cli_warns_about_a_policy_that_cannot_redact` | `src/redact.rs`, `tests/main.rs` |
 | D9 | `rejecting_by_default_covers_what_no_rule_named`, `a_segment_wide_accept_is_not_narrowed` | `src/redact.rs` |
-| D10 | `every_action_but_pseudonym_is_idempotent`, `a_second_pass_changes_nothing_with_the_sweep_on`, `a_rewritten_segment_name_never_collides_with_existing_or_rule_paths`, `segment_name_redaction_decodes_escapes_and_stays_idempotent`, `a_placeholder_segment_name_survives_a_second_pass` | `src/action.rs`, `src/redact.rs`, `tests/main.rs` |
+| D10 | `every_action_but_pseudonym_is_idempotent`, `a_second_pass_changes_nothing_with_the_sweep_on`, `a_rewritten_segment_name_never_collides_with_existing_or_rule_paths`, `segment_name_redaction_decodes_escapes_and_stays_idempotent`, `a_placeholder_segment_name_survives_a_second_pass`, `each_action_gets_its_own_placeholder_segment_name` | `src/action.rs`, `src/redact.rs`, `tests/main.rs` |
 | D11 | `replacement_text_cannot_break_the_message` | `tests/main.rs` |
 | D12 | `pseudonyms_are_stable_and_keyed`, `pseudonyms_link_across_messages` | `src/pseudonym.rs`, `tests/main.rs` |
 | D13 | `a_report_carries_no_values` | `src/redact.rs` |
