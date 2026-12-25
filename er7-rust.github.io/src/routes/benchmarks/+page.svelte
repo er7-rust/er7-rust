@@ -4,32 +4,32 @@
 
   let { data }: { data: PageData } = $props();
 
-  // Measured 2026-08-26 on an Apple M4 Max, macOS 26.6.1, rustc 1.98.0,
+  // Measured 2026-12-25 on an Apple M4 Max, macOS 27.2.1, rustc 1.100.1,
   // aarch64-apple-darwin, release profile. Criterion, 100 samples each; the
-  // figure is the median and the bracket is Criterion's confidence interval.
+  // figure is Criterion's estimate and the bracket is its confidence interval.
   const parsing = [
-    { name: 'parse/small', time: '2.64 µs', range: '2.60 – 2.70', extra: '63.9 MiB/s · ≈ 378,000 messages/second' },
-    { name: 'parse/large', time: '260.6 µs', range: '257.7 – 264.4', extra: '78.8 MiB/s · ≈ 3,800 messages/second · ≈ 648 ns/segment' }
+    { name: 'parse/small', time: '2.32 µs', range: '2.29 – 2.36', extra: '72.6 MiB/s · ≈ 430,000 messages/second' },
+    { name: 'parse/large', time: '237.0 µs', range: '234.1 – 239.8', extra: '86.6 MiB/s · ≈ 4,200 messages/second · ≈ 590 ns/segment' }
   ];
 
   const writing = [
-    { name: 'render/small', time: '369 ns', range: '365 – 375', extra: '≈ 2.7 million messages/second' },
-    { name: 'render/large', time: '21.4 µs', range: '21.1 – 21.7', extra: '≈ 46,800 messages/second' },
-    { name: 'render/large_crlf_trailing', time: '21.2 µs', range: '21.0 – 21.6', extra: 'A non-default terminator costs nothing measurable' }
+    { name: 'render/small', time: '384 ns', range: '378 – 390', extra: '≈ 2.6 million messages/second' },
+    { name: 'render/large', time: '22.4 µs', range: '22.1 – 22.7', extra: '≈ 44,600 messages/second' },
+    { name: 'render/large_crlf_trailing', time: '22.3 µs', range: '22.0 – 22.6', extra: 'A non-default terminator costs nothing measurable' }
   ];
 
   const escapes = [
-    { name: 'escape/escape_plain', time: '10.8 ns', range: '10.6 – 11.0', extra: 'A value with nothing to escape — the common case' },
-    { name: 'escape/escape_delimited', time: '110.9 ns', range: '109.1 – 113.0', extra: 'A value full of delimiters' },
-    { name: 'escape/unescape_sequenced', time: '196.1 ns', range: '192.6 – 200.3', extra: 'A value full of escape sequences to decode' },
-    { name: 'escape/tokenize_sequenced', time: '122.5 ns', range: '119.3 – 127.9', extra: 'Iterating the sequences without decoding' }
+    { name: 'escape/escape_plain', time: '9.1 ns', range: '9.0 – 9.2', extra: 'A value with nothing to escape — the common case' },
+    { name: 'escape/escape_delimited', time: '108.9 ns', range: '107.9 – 110.1', extra: 'A value full of delimiters' },
+    { name: 'escape/unescape_sequenced', time: '153.1 ns', range: '151.1 – 155.2', extra: 'A value full of escape sequences to decode' },
+    { name: 'escape/tokenize_sequenced', time: '103.5 ns', range: '101.9 – 105.2', extra: 'Iterating the sequences without decoding' }
   ];
 
   const queries = [
-    { name: 'query/subcomponent', time: '80.3 ns', range: '78.9 – 81.9', extra: 'PID-3.4.2' },
-    { name: 'query/last_segment', time: '149.7 ns', range: '146.3 – 154.5', extra: 'NTE-3' },
-    { name: 'query/field', time: '168.8 ns', range: '166.7 – 171.3', extra: 'PID-3' },
-    { name: 'query/all_segments', time: '7.23 µs', range: '7.13 – 7.34', extra: 'query_all("OBX-5") — 200 matches, ≈ 36 ns each' }
+    { name: 'query/subcomponent', time: '77.1 ns', range: '76.6 – 77.7', extra: 'PID-3.4.2' },
+    { name: 'query/last_segment', time: '128.5 ns', range: '127.4 – 129.6', extra: 'NTE-3' },
+    { name: 'query/field', time: '197.3 ns', range: '195.5 – 199.4', extra: 'PID-3' },
+    { name: 'query/all_segments', time: '8.36 µs', range: '8.29 – 8.42', extra: 'query_all("OBX-5") — 200 matches, ≈ 42 ns each' }
   ];
 
   const groups = [
@@ -60,15 +60,15 @@
 <section class="section">
   <div class="stat-row">
     <div class="stat">
-      <span class="stat-value">260 µs</span>
+      <span class="stat-value">237 µs</span>
       <span class="stat-label">to parse a 402-segment lab result</span>
     </div>
     <div class="stat">
-      <span class="stat-value">12×</span>
+      <span class="stat-value">10×</span>
       <span class="stat-label">cheaper to write a message than to parse it</span>
     </div>
     <div class="stat">
-      <span class="stat-value">80 ns</span>
+      <span class="stat-value">77 ns</span>
       <span class="stat-label">for one query, whatever the message length</span>
     </div>
     <div class="stat">
@@ -119,9 +119,9 @@
   <h2 class="section-heading">Results</h2>
   <div class="prose">
     <p>
-      Measured <strong>2026-08-26</strong>. Apple M4 Max, macOS 26.6.1, <code>rustc 1.98.0</code>,
+      Measured <strong>2026-12-25</strong>. Apple M4 Max, macOS 27.2.1, <code>rustc 1.100.1</code>,
       <code>aarch64-apple-darwin</code>, release profile. Criterion, 100 samples per benchmark; the
-      figure is the median and the bracket is Criterion&rsquo;s confidence interval.
+      figure is Criterion&rsquo;s estimate and the bracket is its confidence interval.
     </p>
   </div>
   {#each groups as group (group.heading)}
@@ -147,7 +147,7 @@
   <div class="prose">
     <p>
       Three things are worth carrying away. Parsing gets <em>more</em> efficient per byte as
-      messages grow, because per-message fixed costs amortise away. Writing is roughly twelve times
+      messages grow, because per-message fixed costs amortise away. Writing is roughly ten times
       cheaper than parsing, which matters for the common integration shape: parse once, edit, write
       many. And a single <code>query</code> returns on first match rather than walking the whole
       message, so looking up <code>PID-3.4.2</code> in a 402-segment message costs about what it
@@ -253,7 +253,9 @@ cargo bench -p er7-bench -- parse`}</code></pre>
   <div class="prose">
     <p>
       See <a href="{links.repository}/blob/main/BENCHMARKS.md"><code>BENCHMARKS.md</code></a> for
-      measured baselines and methodology.
+      measured baselines and methodology. Redacting that message takes about 34 µs with the
+      built-in policy. About 13 µs of that is the search for removed values in the rest of the
+      message, which is on by default because it stops leaks.
     </p>
   </div>
 </section>
@@ -270,7 +272,7 @@ cargo bench -p er7-bench -- parse`}</code></pre>
       and each asserts a property the specification states rather than merely checking for panics.
     </p>
   </div>
-  <pre><code>{`cd er7 && cargo +nightly fuzz run parse_roundtrip -- -max_total_time=60`}</code></pre>
+  <pre><code>{`cd er7-core && cargo +nightly fuzz run parse_roundtrip -- -max_total_time=60`}</code></pre>
   <div class="prose">
     <p>
       The full write-up, with the method and the raw Criterion output, is

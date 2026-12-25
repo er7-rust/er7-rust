@@ -48,17 +48,20 @@ traffic.
 
 ### Results
 
-Measured **2026-08-26**. Apple M4 Max, macOS 26.6.1, `rustc 1.98.0`,
-`aarch64-apple-darwin`, release profile. Criterion, 100 samples per
-benchmark; the figure is the median and the bracket is Criterion's
-confidence interval.
+Measured **2026-12-25**. Apple M4 Max, macOS 27.2.1, `rustc 1.100.1`,
+`aarch64-apple-darwin`, release profile, which has overflow checks on. Criterion,
+100 samples per benchmark; the figure is Criterion's estimate and the bracket
+is its confidence interval. A second run agreed within about 5%, except three query
+benchmarks that other work disturbed; a third run of those agreed again.
+
+Turning overflow checks off made no measurable difference.
 
 #### Parsing
 
 | Benchmark | Time | Throughput | Derived |
 | --------- | ---- | ---------- | ------- |
-| `parse/small` | 2.64 µs [2.60 – 2.70] | 63.9 MiB/s | ≈ 378,000 messages/second |
-| `parse/large` | 260.6 µs [257.7 – 264.4] | 78.8 MiB/s | ≈ 3,800 messages/second, ≈ 648 ns/segment |
+| `parse/small` | 2.32 µs [2.29 – 2.36] | 72.6 MiB/s | ≈ 430,000 messages/second |
+| `parse/large` | 237.0 µs [234.1 – 239.8] | 86.6 MiB/s | ≈ 4,200 messages/second, ≈ 590 ns/segment |
 
 Parsing is the expensive half of a round trip, and throughput improves with
 message size: the large message parses at a higher rate per byte than the
@@ -68,21 +71,21 @@ small one, because per-message fixed costs amortise away.
 
 | Benchmark | Time | Derived |
 | --------- | ---- | ------- |
-| `render/small` | 369 ns [365 – 375] | ≈ 2.7 million messages/second |
-| `render/large` | 21.4 µs [21.1 – 21.7] | ≈ 46,800 messages/second |
-| `render/large_crlf_trailing` | 21.2 µs [21.0 – 21.6] | Non-default terminator and a trailing terminator cost nothing measurable |
+| `render/small` | 384 ns [378 – 390] | ≈ 2.6 million messages/second |
+| `render/large` | 22.4 µs [22.1 – 22.7] | ≈ 44,600 messages/second |
+| `render/large_crlf_trailing` | 22.3 µs [22.0 – 22.6] | Non-default terminator and a trailing terminator cost nothing measurable |
 
-Writing is roughly **12× cheaper than parsing** on the large message. That
+Writing is roughly **10× cheaper than parsing** on the large message. That
 matters for the common integration shape: parse once, edit, write many.
 
 #### Escape sequences
 
 | Benchmark | What it measures | Time |
 | --------- | ---------------- | ---- |
-| `escape/escape_plain` | A value with nothing to escape — the common case | 10.8 ns [10.6 – 11.0] |
-| `escape/escape_delimited` | A value full of delimiters | 110.9 ns [109.1 – 113.0] |
-| `escape/unescape_sequenced` | A value full of escape sequences to decode | 196.1 ns [192.6 – 200.3] |
-| `escape/tokenize_sequenced` | Iterating the sequences without decoding | 122.5 ns [119.3 – 127.9] |
+| `escape/escape_plain` | A value with nothing to escape — the common case | 9.1 ns [9.0 – 9.2] |
+| `escape/escape_delimited` | A value full of delimiters | 108.9 ns [107.9 – 110.1] |
+| `escape/unescape_sequenced` | A value full of escape sequences to decode | 153.1 ns [151.1 – 155.2] |
+| `escape/tokenize_sequenced` | Iterating the sequences without decoding | 103.5 ns [101.9 – 105.2] |
 
 The plain case is the one to watch: escaping a value that needs no escaping
 costs about ten nanoseconds and does not allocate, which is what keeps
@@ -94,15 +97,15 @@ Against the 402-segment large message:
 
 | Benchmark | Query | Time |
 | --------- | ----- | ---- |
-| `query/subcomponent` | `PID-3.4.2` | 80.3 ns [78.9 – 81.9] |
-| `query/last_segment` | `NTE-3` | 149.7 ns [146.3 – 154.5] |
-| `query/field` | `PID-3` | 168.8 ns [166.7 – 171.3] |
-| `query/all_segments` | `query_all("OBX-5")` — 200 matches | 7.23 µs [7.13 – 7.34] |
+| `query/subcomponent` | `PID-3.4.2` | 77.1 ns [76.6 – 77.7] |
+| `query/last_segment` | `NTE-3` | 128.5 ns [127.4 – 129.6] |
+| `query/field` | `PID-3` | 197.3 ns [195.5 – 199.4] |
+| `query/all_segments` | `query_all("OBX-5")` — 200 matches | 8.36 µs [8.29 – 8.42] |
 
 A single `query` returns on first match rather than walking the whole
 message, which is why `PID-3.4.2` against a 402-segment message costs about
 as much as against a 4-segment one. `query_all` necessarily walks
-everything: 7.23 µs for 200 matches is about 36 ns per match found.
+everything: 8.36 µs for 200 matches is about 42 ns per match found.
 
 ### Optimisation history
 
@@ -117,7 +120,7 @@ looked slow:
 
 1. **These are single-machine numbers on fast hardware.** An M4 Max is not
    an interface engine in a hospital data centre. Treat the ratios — write
-   is 12× cheaper than parse, a single query does not scale with message
+   is 10× cheaper than parse, a single query does not scale with message
    length — as the durable finding, and the absolute figures as an upper
    bound.
 2. **No comparison to other libraries is claimed here.** Benchmarking
@@ -138,7 +141,7 @@ Performance work is only safe next to correctness work. The crate carries
 `cargo-fuzz` targets alongside these benchmarks:
 
 ```sh
-cd er7 && cargo +nightly fuzz run parse_roundtrip -- -max_total_time=60
+cd er7-core && cargo +nightly fuzz run parse_roundtrip -- -max_total_time=60
 ```
 
 Seven targets: `parse_roundtrip`, `parse_with_total`, `escape_roundtrip`, `query_paths`, `malformed_header`, `escape_custom_delimiters`, and `repeating_fields`. See [`er7-core/fuzz/`](er7-core/fuzz/) and
@@ -174,23 +177,29 @@ alone.
 
 ### Results
 
-Measured **2026-08-28**. Apple M4 Max, macOS 26.6.1, `rustc 1.98.0`,
-`aarch64-apple-darwin`, release profile. Criterion, 100 samples per
-benchmark.
+Measured **2026-12-25**. Apple M4 Max, macOS 27.2.1, `rustc 1.100.1`,
+`aarch64-apple-darwin`, release profile, which has overflow checks on. Criterion,
+100 samples per benchmark.
 
 | Benchmark | Time | Derived |
 | --------- | ---- | ------- |
-| `redact/small` | 17.56 µs [17.50 – 17.62] | ≈ 57,000 messages/second |
-| `redact/batch_of_50` | 793.6 µs [791.0 – 796.4] | ≈ 15.9 µs/message — consistent with the single-message figure, as it should be: nothing in `Redactor::redact` shares state across messages |
-| `posture/accept_by_default` | 17.39 µs [17.33 – 17.46] | `Policy::patient_identifiers()` — only the leaves a rule names are visited |
-| `posture/reject_by_default` | 19.01 µs [18.97 – 19.05] | `Policy::all_but_the_header()` — every leaf in the message is visited and judged |
+| `redact/small` | 33.8 µs [33.5 – 34.1] | ≈ 29,600 messages/second |
+| `redact/known_value_sweep_long_note` | 60.0 µs [59.5 – 60.5] | The same message with an 11,000-character note to search |
+| `redact/batch_of_50` | 1.604 ms [1.594 – 1.614] | ≈ 32.1 µs/message — consistent with the single-message figure, as it should be: nothing in `Redactor::redact` shares state across messages |
+| `posture/accept_by_default` | 35.0 µs [34.7 – 35.3] | `Policy::patient_identifiers()` |
+| `posture/accept_without_known_values` | 21.6 µs [21.3 – 21.9] | The same policy with `search_known_values(false)` |
+| `posture/reject_by_default` | 21.6 µs [21.2 – 21.9] | `Policy::all_but_the_header()` — every leaf in the message is visited and judged |
 
-Rejecting by default costs about **9% more** than accepting by default on
-this message, which tracks the shape of the work: a reject-by-default
-policy has to walk and judge every leaf, not just the ones a rule names.
-That gap will grow on a message with more untouched leaves than this
-eight-segment example carries, and shrink toward zero on one where nearly
-every leaf is named — this figure is one data point, not a general ratio.
+**Searching for known values is the largest single cost**, about 13 µs of the 35
+on this message. An accept-by-default policy looks for every value it removed in
+the text that no rule names, such as a patient's name in a note
+([`er7-redact` §2.10](er7-redact/spec/02-redaction-model/index.md)). The search
+is on by default because it stops leaks. It was added on 2026-08-29, after the
+first figures here, which were about 17.5 µs.
+
+Rejecting by default has no unnamed text left to search, so it costs about the
+same as accepting without the search. This is one eight-segment message, not a
+general ratio.
 
 ### How to read these numbers, and how not to
 

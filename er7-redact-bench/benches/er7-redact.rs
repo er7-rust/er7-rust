@@ -100,6 +100,7 @@ fn bench_redact(c: &mut Criterion) {
 fn bench_posture(c: &mut Criterion) {
     let small = er7::parse(&adt_a08()).unwrap();
     let accept_redactor = Redactor::new(Policy::patient_identifiers());
+    let without_sweep = Redactor::new(Policy::patient_identifiers().search_known_values(false));
     let reject_redactor = Redactor::new(Policy::all_but_the_header());
     let mut group = c.benchmark_group("posture");
     group.bench_function("accept_by_default", |b| {
@@ -108,6 +109,21 @@ fn bench_posture(c: &mut Criterion) {
             |mut message| {
                 black_box(
                     accept_redactor
+                        .redact(black_box(&mut message))
+                        .expect("redacts"),
+                )
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    // The difference from `accept_by_default` is the cost of D23, the search
+    // for collected values in the text that no rule names.
+    group.bench_function("accept_without_known_values", |b| {
+        b.iter_batched(
+            || small.clone(),
+            |mut message| {
+                black_box(
+                    without_sweep
                         .redact(black_box(&mut message))
                         .expect("redacts"),
                 )

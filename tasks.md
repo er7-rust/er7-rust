@@ -131,10 +131,10 @@ when", in the crate's own spec.
 - [ ] **Maintainer: configure Trusted Publishing for `er7-core` and
       `er7-fake`** before their next release
       ([`spec/trusted-publishing` §7.5](spec/trusted-publishing/index.md)).
-- [ ] **Release 2026-12-22.** `er7` became a facade over `er7-core`; versions
+- [x] **Release 2026-12-22.** `er7` became a facade over `er7-core`; versions
       `er7` 0.6.0, `er7-core`/`er7-fake`/`er7-cli` 0.1.0, `er7-redact` 0.8.0,
-      `serde-er7` 0.7.0. Still to do after publishing: Trusted Publishing for
-      the three new crates, SBOMs for them, and release tags.
+      `serde-er7` 0.7.0. The tags and SBOMs exist; Trusted Publishing for the
+      last two crates is the task above.
 ### Maintenance, dependency, and release pass, 2026-12-20
 
 - [x] **Fold `serde-er7` integration tests into one binary.** Moved
@@ -942,10 +942,9 @@ residual in the benchmarks before changing it. Leave the H-7 default
 unlimited until a breaking release, and say in the docs to set it for
 untrusted streams.
 
-- [ ] **Re-run the benchmarks on a quiet machine and update
-      `BENCHMARKS.md`** (M-16). The figures predate
-      `overflow-checks = true`; the 2026-12-03 machine was too loaded
-      (load average about 80) to measure.
+- [x] **Re-run the benchmarks on a quiet machine and update
+      `BENCHMARKS.md`** (M-16). Done 2026-12-25. Overflow checks cost nothing
+      measurable; the known-value search is what made redaction slower.
 - [x] **`Policy::append` still overwrites `unrecognised`** (H-5). The
       maintainer decided on 2026-12-24 to keep it (`er7-redact` spec §16.15).
 - [x] **Reduce comparisons for values sharing a first word** (H-4).
