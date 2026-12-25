@@ -246,8 +246,10 @@ uses the selected segment terminator on files and pipes on every platform.
 | 1 | any error: bad arguments, an unreadable policy or input, a message that failed to parse, or an unwritable output |
 
 An error goes to standard error, prefixed `er7-redact: error: `, one
-line. A control character in a file name, or one that reorders text (U+202A to
-U+202E and U+2066 to U+2069), is written as its escape, such as `\n`. A message that failed to parse is identified by its 1-based position
+line. File names and unknown options escape control characters, Unicode
+line and paragraph separators (U+2028 and U+2029), and characters that
+reorder text (U+202A to U+202E and U+2066 to U+2069). For example, a line
+feed is written as `\n`. A message that failed to parse is identified by its 1-based position
 in the input:
 
 ```

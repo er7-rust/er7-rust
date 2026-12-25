@@ -200,24 +200,23 @@ for change in &report.changes {
 // PID[1]-7[1].1.1 first 4
 ```
 
-Every path is fully qualified, so a row can be pasted straight into
-`er7 --query` to see what is there now. And a report holds **no values** —
-neither the old text nor the new. One part of a path is sender text,
-though: the segment ID. A standard ID (`PID`, `ZP1`) is safe to share, but
-a message can carry any ID, such as `ZSMITHJOHN`. The `er7-redact` CLI's
-`--report` writes such an ID as `<segment-label-N>`
-([spec §10.3](../../spec/10-command-line-interface/index.md), D26). Do the
-same before pasting `change.path` from your own code into a ticket:
-`er7_redact::shareable_path(&change.path, &message)` does it for you, and
-`redactor.redact_with_shareable_report(&mut message)` returns a report that is
-safe to paste as it is.
+Each row records one edit. Two edits to the same position can cancel
+each other out. In a batch, check the expected paths under **each**
+`# message N` heading. A message with no edits still has a heading.
+Review comments about unrecognised payloads separately. The
+[FAQ](../faq/index.md) shows a batch where only the second message changed.
 
-An empty report means nothing was found to redact. That is either good news
-or a wrong policy, and the crate does not presume to say which; read it
-before sharing the message. The command does warn on standard error when a
-rule of yours names a segment that is nowhere in the input, since `PDI-5` may
-be a mistyped `PID-5`, and when the whole policy redacts nothing, as an empty
-file does.
+You can pass a path with a standard segment ID to `er7 --query` to
+inspect the result. The CLI replaces non-standard IDs with numbered
+labels such as `<segment-label-1>` because the sender can put arbitrary
+text there. These labels cannot be queried
+([spec §10.3](../../spec/10-command-line-interface/index.md), D26).
+In Rust, `redactor.redact_with_shareable_report(&mut message)` applies
+the same labels. The ordinary `redact` report retains the original IDs.
+
+The command warns about a suspect segment name such as `PDI` when it
+occurs nowhere in the batch. A missing field in a present segment gives
+no warning. Check the report even when standard error is empty.
 
 ## 8. What this does not do
 

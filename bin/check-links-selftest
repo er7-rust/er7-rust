@@ -39,5 +39,20 @@ mkdir "$dir/drafts"
 printf '# Draft\n' | tee "$dir/draft.md" >"$dir/drafts/README.md"
 expect 1 '[a](draft.md)'
 expect 1 '[a](drafts/)'
+# A tracked destination cannot rescue an untracked alias, or vice versa.
+printf 'local\nnotes/README.md\n' >>"$dir/.gitignore"
+ln -s docs "$dir/local"
+ln -s local "$dir/indirect"
+ln -s draft.md "$dir/tracked.md"
+ln -s docs "$dir/guide"
+mkdir "$dir/notes"
+printf '# Entry\n' >"$dir/notes/entry.md"
+printf '# Draft\n' >"$dir/notes/README.md"
+expect 0 '[a](guide/README.md#guide) [b](guide/#guide) [c](notes/)'
+expect 1 '[a](local/README.md)'
+expect 1 '[a](indirect/README.md)'
+expect 1 '[a](tracked.md)'
+expect 1 '[a](notes/#draft)'
+expect 1 '[a](notes/#missing)'
 [ "$fail" = 0 ] && echo "check-links selftest: ok"
 exit "$fail"

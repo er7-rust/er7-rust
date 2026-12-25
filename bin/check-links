@@ -86,6 +86,27 @@ def tracked_paths():
     return paths
 
 
+def tracked_target(target, tracked):
+    """Check each hop, including symlinks to directories and their children."""
+    # exists() also rules out broken links and cycles before we follow them.
+    if not os.path.exists(target) or os.path.isabs(target):
+        return False
+    parts = collections.deque(target.split(os.sep))
+    parent = "."
+    while parts:
+        path = os.path.normpath(os.path.join(parent, parts.popleft()))
+        if path not in tracked:
+            return False
+        if os.path.islink(path):
+            destination = os.readlink(path)
+            if os.path.isabs(destination):
+                return False
+            parts.extendleft(reversed(destination.split(os.sep)))
+        else:
+            parent = path
+    return True
+
+
 def problem(page, link, tracked):
     """Why the link does not resolve, or None."""
     path, _, fragment = link.partition("#")
@@ -94,15 +115,13 @@ def problem(page, link, tracked):
     target = os.path.normpath(os.path.join(os.path.dirname(page), unquote(path)))
     if not path:
         target = page
-    if not os.path.exists(target):
-        return "no such file"
-    # A link can pass through a tracked symbolic link to a directory.
-    resolved = os.path.relpath(os.path.realpath(target), os.path.realpath("."))
-    if target not in tracked and resolved not in tracked:
-        return "not tracked by Git"
-    if os.path.isdir(target):
+    if not tracked_target(target, tracked):
+        return "not tracked by Git" if os.path.exists(target) else "no such file"
+    if fragment and os.path.isdir(target):
         target = os.path.join(target, "README.md")
-    if fragment and target.endswith(".md") and os.path.exists(target):
+        if not os.path.isfile(target) or not tracked_target(target, tracked):
+            return "no tracked README.md for heading"
+    if fragment and target.endswith(".md"):
         if unquote(fragment) not in anchors(read(target)):
             return "no such heading"
     return None

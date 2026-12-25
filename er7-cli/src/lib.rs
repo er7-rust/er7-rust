@@ -737,7 +737,8 @@ fn leaf(subcomponent: &Subcomponent, message: &Message, raw: bool) -> String {
 /// carriage return and `\X1B\` is a terminal escape, so escape all control
 /// characters, and those that reorder text, before printing.
 fn for_display(value: &str) -> String {
-    let unsafe_to_print = |c: char| c.is_control() || reorders_text(c);
+    let unsafe_to_print =
+        |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') || reorders_text(c);
     if !value.chars().any(unsafe_to_print) {
         return value.to_string();
     }

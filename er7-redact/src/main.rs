@@ -153,13 +153,13 @@ fn parse_terminator(text: &str) -> Result<Terminator, Exit> {
     }
 }
 
-/// A file name for a diagnostic, which is one line whatever the name holds
+/// An argument for a diagnostic, which is one line whatever the argument holds
 /// (spec §10.4): a character that breaks a line, moves the cursor, or changes
 /// the direction of the text is written as its escape.
-fn shown(path: &OsStr) -> String {
+fn shown(argument: &OsStr) -> String {
     let mut out = String::new();
-    for c in path.to_string_lossy().chars() {
-        if c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') {
+    for c in argument.to_string_lossy().chars() {
+        if c.is_control() || matches!(c, '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}') {
             out.extend(c.escape_default());
         } else {
             out.push(c);
@@ -260,7 +260,7 @@ fn parse_args() -> Result<Parsed, Exit> {
             // "-" would silently replace the first input with stdin.
             "-" => set_input(&mut input, arg)?,
             _ if arg.as_encoded_bytes().starts_with(b"-") => {
-                return fail(format!("unknown option: {}", arg.to_string_lossy()));
+                return fail(format!("unknown option: {}", shown(&arg)));
             }
             _ => set_input(&mut input, arg)?,
         }

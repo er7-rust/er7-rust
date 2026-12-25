@@ -37,7 +37,11 @@ Checks always run cheap-first and fail-fast unless `--keep-going` is supplied:
 
 1. **`--smoke` (default):**
    - `bin/check-trademarks` (when docs, site, Rust, scripts, or CI scope applies)
-   - `bin/check-links`: every relative link in a tracked Markdown file names a file that exists, and its `#fragment` a heading (same scopes)
+   - `bin/check-links` checks relative links in tracked Markdown files (same scopes).
+     Both the target and every symbolic link on the way to it must exist in
+     a clean checkout. A directory counts if it contains a tracked file.
+     A Markdown fragment must name a heading or anchor, using the tracked
+     `README.md` for a directory.
    - `bin/check-cryptography` (when Rust, CI, or site scope applies)
    - `bin/test-ci-local` (when scripts or CI scope applies, guarded against recursion)
    - `cargo fmt --all -- --check` (only when `rust=true`)
@@ -46,6 +50,9 @@ Checks always run cheap-first and fail-fast unless `--keep-going` is supplied:
 2. **`--changed [BASE]`:** Evaluates `bin/ci-changes` (with optional `BASE`) and runs the selected tier scoped to the affected crates and domains. Exits 0 immediately with zero Cargo invocations when no files changed or `rust=false`.
 3. **`--fast`:** Runs everything in `--smoke`, plus `cargo nextest run --locked --profile ci <crate-args>` (all unit and integration test binaries), `cargo test --locked --doc <crate-args>`, `cargo rustdoc --locked -p <pkg> --lib -- -D warnings -D missing-docs` for each selected published crate (`er7`, `serde-er7`, `er7-redact`), and `pnpm check` in `er7-rust.github.io/` when `site=true`.
 4. **`--full`:** Runs everything in `--fast`, plus `cargo clippy --locked <crate-args> --all-targets --all-features -- -D warnings`, `python3 bin/check-packaged-consumer-selftest`, `cargo package --locked -p er7 -p er7-redact -p serde-er7`, `bin/check-packaged-consumer`, `bin/check-site-examples`, `bin/test-coverage` (when `cargo-llvm-cov` is installed), and `pnpm build` in `er7-rust.github.io/` when `site=true`.
+
+Coverage reports that mix source roots fail without printing percentages
+because those totals can count the same source lines twice.
 
 ### Clean-room wrapper sanitization
 

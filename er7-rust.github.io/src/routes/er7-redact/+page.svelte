@@ -185,11 +185,15 @@ PID[1]-5[1].3.1  replace REDACTED
 PID[1]-7[1].1.1  first 4`}</code></pre>
   <div class="prose">
     <p>
-      One row per position that actually changed, each a fully qualified path you can paste into
-      <code>er7 --query</code> to see what is there now. A report carries <strong>no values</strong>
-      — not the old text, not the new — and the CLI replaces a non-standard segment ID with a
-      placeholder, so it is safe to paste into a ticket. An empty report means
-      nothing was found to redact, which is either good news or a wrong policy.
+      Each row records one edit. Two edits to the same position can cancel each other out.
+      In a batch, check the expected paths under <strong>each</strong>
+      <code># message N</code> heading. Even a message with no edits gets a heading.
+      Review comments about unrecognised payloads separately.
+    </p>
+    <p>
+      Use <code>er7 --query</code> with a path such as <code>PID[1]-5[1].1.1</code>
+      to check the result. The CLI replaces non-standard segment IDs with numbered
+      labels because they can contain sender text. Those labels cannot be queried.
     </p>
   </div>
 

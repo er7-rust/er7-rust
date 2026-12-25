@@ -126,7 +126,8 @@ Rules:
 - Carriage returns, line feeds, and tabs inside a decoded value are shown
   as `\r`, `\n`, and `\t`, and any other C0/C1 control characters (such as
   ANSI `ESC`) are escaped as `\xNN` / `\u{...}` so one value stays on one
-  line without injecting terminal escapes. The Unicode characters that
+  line without injecting terminal escapes. The Unicode line and paragraph
+  separators U+2028 and U+2029 are escaped too. The Unicode characters that
   reorder text, U+202A to U+202E and U+2066 to U+2069, are escaped the same
   way, so a value cannot be shown in a false order; the marks U+200E and
   U+200F are not, because ordinary right-to-left text uses them. Under `--query --raw`, literal

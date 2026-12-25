@@ -141,12 +141,16 @@ that was redacted will never notice.
 
 **Fuzzing.** The `redact` target in
 [`er7-core/fuzz/`](../../../er7-core/fuzz/), the workspace's one fuzz crate,
-builds a policy and a message from each input and checks that `redact`:
-- leaves the message as it was when it returns an error (§9.2);
+builds a policy and a message from each input. It checks that redaction
+
+- succeeds or fails consistently with a full report, a shareable report
+  and no report, leaving the message untouched on failure (§9.2)
+- produces the same message in all three modes on success (§8.6)
 - keeps the number of segments, both in the tree and after writing and reading
-  the message again (D1);
-- writes text that parses, and that renders the same again;
-- reports a change exactly when the message changed.
+  the message again (D1)
+- writes text that parses and renders the same again
+- records at least one edit whenever the message changes. Two edits can
+  cancel out, so an unchanged message can still have rows (§8.4).
 
 A local run on 2026-12-23 made 355,429 executions in 241 seconds with no
 failure. With the placeholder step of §4.4 removed on purpose, the target

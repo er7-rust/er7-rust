@@ -52,6 +52,15 @@ fn cli_shows_nulls_and_control_characters_legibly() {
     // (spec §12.4).
     assert_eq!(cli(&["-q", "PID-5"], EDGES).1, "\n");
     assert_eq!(cli(&["--raw", "-q", "PID-5"], EDGES).1, "\"\"\n");
+
+    let separators = "MSH|^~\\&|SRC\rNTE|1||a\u{2028}b\u{2029}c";
+    let displayed = "a\\u{2028}b\\u{2029}c\n";
+    assert!(cli(&[], separators).1.ends_with(displayed));
+    assert_eq!(cli(&["-q", "NTE-3"], separators).1, displayed);
+    assert_eq!(
+        cli(&["--raw", "-q", "NTE-3"], separators).1,
+        "a\u{2028}b\u{2029}c\n"
+    );
 }
 
 #[test]
@@ -313,11 +322,11 @@ fn cli_reports_input_and_output_file_errors() {
     assert!(stderr.contains("reading"), "{stderr}");
 
     // One line, whatever the name holds (C3).
-    let (ok, _, stderr) = cli(&["nonexistent\nSECOND\u{202e}"], "");
+    let (ok, _, stderr) = cli(&["nonexistent\nSECOND\u{2028}\u{2029}\u{202e}"], "");
     assert!(!ok);
     assert_eq!(stderr.lines().count(), 1, "{stderr}");
     assert!(
-        stderr.contains("reading nonexistent\\nSECOND\\u{202e}: "),
+        stderr.contains("reading nonexistent\\nSECOND\\u{2028}\\u{2029}\\u{202e}: "),
         "{stderr}"
     );
     let output = "nonexistent/a\nb";

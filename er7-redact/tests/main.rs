@@ -1310,11 +1310,13 @@ fn cli_a_batch_report_with_no_changes_is_not_empty() {
 /// Spec §10.4: a diagnostic is one line, whatever a file name holds.
 #[test]
 fn cli_escapes_a_file_name_in_a_diagnostic() {
-    let missing = "nonexistent\nSECOND\u{202e}LINE\u{1b}[0m";
-    let shown = "nonexistent\\nSECOND\\u{202e}LINE\\u{1b}[0m";
+    let missing = "nonexistent\nSECOND\u{2028}\u{2029}\u{202e}LINE\u{1b}[0m";
+    let shown = "nonexistent\\nSECOND\\u{2028}\\u{2029}\\u{202e}LINE\\u{1b}[0m";
     let output = format!("nonexistent/{missing}");
+    let option = format!("--{missing}");
     for args in [
         vec![missing],
+        vec![&option],
         vec!["-p", missing],
         vec!["--key-file", missing],
         vec!["-o", &output],

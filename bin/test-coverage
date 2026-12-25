@@ -76,8 +76,9 @@ function crate_of(path) {
 }
 
 END {
+    if (mixed) exit 1
     n = split("er7-core er7-redact serde-er7 er7-cli er7-fake", crates, " ")
-    bad = mixed + 0
+    bad = 0
     for (i = 1; i <= n; i++) {
         c = crates[i]
         if (total[c] == 0) {

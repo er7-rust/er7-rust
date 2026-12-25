@@ -16,7 +16,7 @@ rec() { printf 'SF:/w/%s/src/lib.rs\nDA:1,%s\nend_of_record\n' "$1" "$2"; }
 
 fail=0
 expect() { # expected-status file
-    if "$root/bin/test-coverage" --check "$2" >/dev/null 2>&1; then got=0; else got=1; fi
+    if "$root/bin/test-coverage" --check "$2" >"$dir/out" 2>"$dir/err"; then got=0; else got=1; fi
     if [ "$got" != "$1" ]; then
         echo "FAIL: $2 expected status $1, got $got" >&2
         fail=1
@@ -25,6 +25,11 @@ expect() { # expected-status file
 expect 1 "$dir/missing.lcov"
 expect 1 "$dir/uncovered.lcov"
 expect 1 "$dir/mixed.lcov"
+grep -q 'mixes source roots' "$dir/err"
+if [ -s "$dir/out" ]; then
+    echo "FAIL: printed totals for a mixed-root report" >&2
+    fail=1
+fi
 expect 0 "$dir/ok.lcov"
 [ "$fail" = 0 ] && echo "test-coverage selftest: ok"
 exit "$fail"

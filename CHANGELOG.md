@@ -21,8 +21,9 @@ and never lands in a patch
   `Redactor::shareable_uncovered` give paths that are safe to share. The command
   uses them, so `--report` and `--uncovered` no longer need memory that grows
   with the square of a long segment name.
-- `er7-cli`: a line break or other control character in a file name is escaped in
-  an error message, which stays on one line.
+- `er7-cli` and `er7-redact` escape line breaks in file names and unknown
+  options, including Unicode line and paragraph separators. The `er7`
+  outline and decoded queries also escape those separators.
 - `er7-core`: `Message::validate` no longer writes out every segment to look
   for blank ones. Its documentation now says that it rejects one kind of
   parsed message, a line with no segment name.
