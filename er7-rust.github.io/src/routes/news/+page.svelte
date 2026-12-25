@@ -50,7 +50,7 @@ Henderson. https://er7-rust.github.io`;
 </section>
 
 <section class="section">
-  <h2 class="section-heading-eyebrow">2026-12-25 · er7-redact 0.10.0</h2>
+  <h2 class="section-heading-eyebrow">2026-12-25 · er7 0.8.0 · er7-redact 0.10.0</h2>
   <div class="prose">
     <p>
       A policy file with lone carriage returns, the line ending of old Mac files and of ER7 itself,
@@ -58,6 +58,11 @@ Henderson. https://er7-rust.github.io`;
       warning. Such a file is now an error. Upgrade from any earlier version, save policy files with
       LF or CRLF line endings, and check the output of any policy that is refused, since an earlier
       version may have skipped some of its rules.
+    </p>
+    <p>
+      The <code>redact</code> feature of <code>er7</code> now uses <code>er7-redact</code> 0.10. If you
+      use the <code>redact</code> or <code>full</code> feature, change the version to 0.8. With no
+      features, nothing changes.
     </p>
   </div>
 </section>

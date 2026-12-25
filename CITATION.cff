@@ -53,5 +53,5 @@ license:
 # The workspace has no single version number — three crates version
 # independently on crates.io (see CHANGELOG.md). The version below names
 # all three as of the release date.
-version: 'er7 0.7.0, er7-core 0.1.0, serde-er7 0.7.0, er7-redact 0.10.0, er7-fake 0.1.0, er7-cli 0.2.1'
+version: 'er7 0.8.0, er7-core 0.1.0, serde-er7 0.7.0, er7-redact 0.10.0, er7-fake 0.1.0, er7-cli 0.2.1'
 date-released: '2026-12-22'

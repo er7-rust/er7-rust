@@ -122,10 +122,10 @@ cargo add er7 --features serde  # also er7::serde
 cargo add er7 --features full   # redact, serde, fake, and cli`}</code></pre>
   <div class="callout callout-warning">
     <p>
-      <strong>For redaction, use <code>er7</code> 0.7 or later.</strong> The
-      <code>redact</code> and <code>full</code> features of 0.6 use an older
-      <code>er7-redact</code>, which accepts a mistyped policy line such as
-      <code>pid-5 clear</code>, gives no error, and redacts nothing for it.
+      <strong>For redaction, use <code>er7</code> 0.8 or later.</strong> The
+      <code>redact</code> and <code>full</code> features of earlier versions use an older
+      <code>er7-redact</code>, which can skip rules without an error: those after a lone carriage
+      return in a policy file and, before 0.7, a mistyped line such as <code>pid-5 clear</code>.
     </p>
   </div>
   <div class="prose">

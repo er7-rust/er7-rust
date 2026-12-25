@@ -38,6 +38,13 @@ and never lands in a patch
 - CI compares `rust-version` across every workspace member and makes an SBOM
   for each of the six published crates.
 
+## 2026-12-25, `er7` 0.8.0
+
+- **Breaking:** the `redact` feature requires `er7-redact` 0.10, which refuses a
+  policy file with a lone carriage return. Version 0.7 used 0.9, which could skip
+  the rules after one.
+- With no features, nothing changes.
+
 ## 2026-12-25, `er7-redact` 0.10.0
 
 - **Breaking:** the command and `Policy::parse` refuse a policy file with any

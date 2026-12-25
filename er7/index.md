@@ -4,8 +4,8 @@ Parse, query, edit, and write HL7® v2 messages in the ER7 pipe-hat encoding.
 
 ```toml
 [dependencies]
-er7 = "0.7"                                   # parsing only, no third-party code
-er7 = { version = "0.7", features = ["full"] } # everything
+er7 = "0.8"                                   # parsing only, no third-party code
+er7 = { version = "0.8", features = ["full"] } # everything
 ```
 
 ```rust
