@@ -41,7 +41,7 @@ numbers are its findings.
 - [x] **Correct the advice to test a report for empty output [2].**
 - [x] **Redact without building a report nobody reads [3].** The audit's 12,014
       byte example needs 4.6 MB rather than 22 MB.
-- [ ] **`er7-redact` T15: the same for `--report` and `--uncovered` [3].**
+- [x] **`er7-redact` T15: the same for `--report` and `--uncovered` [3].**
 - [x] **Choose segment name placeholders that a second pass keeps [4].** A
       temporary fuzz assertion found no other case in 187,634 runs.
 - [x] **Correct the fuzz target's claim about empty reports [5].**

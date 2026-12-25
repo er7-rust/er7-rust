@@ -2049,6 +2049,63 @@ fn each_action_gets_its_own_placeholder_segment_name() {
     assert_eq!(message, first);
 }
 
+/// Spec §8.6: the shareable forms are the ordinary ones with D26 applied, and
+/// no path holds a copy of a sender's long segment name.
+#[test]
+fn shareable_reports_match_and_never_copy_a_long_segment_name() {
+    let long = "z".repeat(5000);
+    let long = format!(
+        "MSH|^~\\&|A\rPID|1||9||SMITHSON\r{long}{}\r{long}|x",
+        "|x".repeat(300)
+    );
+    let odd = "MSH|^~\\&|A\rPID|1||9||SMITHSON\rabc|test\rSMITHSON x|note\rabc|SMITHSON";
+    let blank = "MSH ^~\\& LAB\r A\rPID 1";
+    for text in [ADT, ORU, odd, blank, &long] {
+        for policy in [
+            Policy::patient_identifiers(),
+            Policy::reject_all(),
+            Policy::parse("reject mask X").unwrap(),
+            Policy::parse("reject clear").unwrap(),
+            Policy::parse("PID-5 null").unwrap(),
+        ] {
+            let redactor = Redactor::new(policy);
+            let original = parse(text);
+            let mut one = original.clone();
+            let mut two = original.clone();
+            let as_sent = redactor.redact(&mut one).unwrap();
+            let shareable = redactor.redact_with_shareable_report(&mut two).unwrap();
+            assert_eq!(one, two);
+
+            let paths = |changes: &[er7_redact::Change]| -> Vec<er7::Path> {
+                changes.iter().map(|c| c.path.clone()).collect()
+            };
+            let gaps = redactor.uncovered(&original);
+            let shareable_gaps = redactor.shareable_uncovered(&original);
+            for (as_sent, shareable) in [
+                (paths(&as_sent.changes), paths(&shareable.changes)),
+                (gaps, shareable_gaps),
+            ] {
+                let expected: Vec<String> =
+                    er7_redact::shareable_paths(&as_sent, &original).collect();
+                let actual: Vec<String> = shareable.iter().map(ToString::to_string).collect();
+                assert_eq!(actual, expected);
+                assert!(shareable.iter().all(|path| path.segment.len() < 30));
+            }
+            let actions = |changes: &[er7_redact::Change]| -> Vec<Action> {
+                changes.iter().map(|c| c.action.clone()).collect()
+            };
+            assert_eq!(actions(&as_sent.changes), actions(&shareable.changes));
+        }
+    }
+
+    // It fails closed the same way.
+    let custom = Policy::accept_all().with("PID-5", Action::custom(|_, _| None));
+    let mut message = parse(ADT);
+    let redactor = Redactor::new(custom.unwrap());
+    assert!(redactor.redact_with_shareable_report(&mut message).is_err());
+    assert_eq!(message, parse(ADT));
+}
+
 /// Spec §8.6: leaving out the report changes nothing else.
 #[test]
 fn redacting_without_a_report_writes_the_same_message() {

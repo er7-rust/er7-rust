@@ -28,7 +28,9 @@ The only thing that edits a message.
 | `with_key` | `fn with_key(self, key: u64) -> Redactor` | builder |
 | `redact` | `fn redact(&self, message: &mut er7::Message) -> Result<Report, Error>` | edits in place; `Err(NoOutput)` if an action writes nothing for a leaf with text, and then leaves `message` untouched and unredacted |
 | `redact_without_report` | `fn redact_without_report(&self, message: &mut er7::Message) -> Result<(), Error>` | the same edits and errors, without the memory a report needs |
+| `redact_with_shareable_report` | `fn redact_with_shareable_report(&self, message: &mut er7::Message) -> Result<Report, Error>` | the same edits, errors, and rows, with each path as `shareable_path` writes it |
 | `uncovered` | `fn uncovered(&self, message: &er7::Message) -> Vec<er7::Path>` | inspect the original leaf positions using rule paths alone, without invoking action callbacks |
+| `shareable_uncovered` | `fn shareable_uncovered(&self, message: &er7::Message) -> Vec<er7::Path>` | the same positions, with each path as `shareable_path` writes it |
 | `unrecognised` | `fn unrecognised(&self, payload: &str) -> Result<Option<String>, Error>` | what to write for a payload that is not ER7; `Ok(None)` means the policy refuses it; `Err(NoReplacement)` if its action writes nothing |
 | `policy` | `fn policy(&self) -> &Policy` | |
 | `key` | `fn key(&self) -> u64` | |
@@ -140,7 +142,9 @@ new ([spec §8.2](../../spec/08-report/index.md)).
 
 Use `shareable_path(&path, &message)` to format one path for a log or
 ticket. For a whole report, `shareable_paths(report.changes.iter().map(|c| &c.path), &message)`
-yields one string per path in report order. Both functions number
+yields one string per path in report order. If you want only the shareable
+paths, `redact_with_shareable_report` gives a report that has them already, and
+needs less memory when a segment ID is long. All of these number
 nonstandard segment IDs by their first appearance in the message.
 
 ## `pseudonym`

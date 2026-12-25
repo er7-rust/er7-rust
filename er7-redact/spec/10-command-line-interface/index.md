@@ -191,8 +191,9 @@ sender text that `er7` keeps as data (its R6). A crafted or broken message
 can therefore carry patient detail in that position. Both `--report` and
 `--uncovered` write such an ID as `<segment-label-N>`, where `N` numbers the
 distinct non-standard IDs of that message in order of first appearance in
-the message. Both CLI reports use `er7_redact::shareable_paths` to format
-all rows of a message with the same labels. Error paths use the single-path
+the message. Both CLI reports take their paths from the library in this form
+([§8.6](../08-report/index.md)), so all rows of a message share the same
+labels. Error paths use the single-path
 form `shareable_path` ([§9.2](../09-error-handling/index.md)):
 
 ```
@@ -204,7 +205,8 @@ The row is then no longer a valid `er7 --query` argument for that one
 segment. That is the privacy-first trade ([§1.5](../01-purpose-and-scope/index.md)).
 The library's `Change::path` and `Redactor::uncovered` still carry the ID as
 sent, because a caller in-process already holds the message. A caller who
-shares those paths should pass them through `shareable_path` first.
+shares those paths should pass them through `shareable_path` first, or ask for
+`redact_with_shareable_report` and `shareable_uncovered` instead.
 
 Like `--report`, **`--uncovered` does not write the redacted message**, is
 independent of the policy's posture, and reports on the input as given —

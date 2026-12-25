@@ -24,7 +24,7 @@ use std::path::{Path as OsPath, PathBuf};
 use std::process::ExitCode;
 
 use er7::{Message, Path, RenderOptions, Terminator};
-use er7_redact::{Action, Policy, Posture, Redactor, Report, Rule, Unrecognised, shareable_paths};
+use er7_redact::{Action, Policy, Posture, Redactor, Report, Rule, Unrecognised};
 
 const USAGE: &str = "\
 Redact patient detail from HL7® v2 messages in the ER7 pipe-hat encoding.
@@ -443,16 +443,13 @@ fn redact_payloads<'a>(
                 // --uncovered inspects the input tree without mutating it or
                 // running actions (D22, spec §2.9).
                 OutputMode::Uncovered => {
-                    let uncovered = redactor.uncovered(&message);
+                    let uncovered = redactor.shareable_uncovered(&message);
                     Payload::Message(Box::new(message), Report::default(), uncovered)
                 }
-                // --report keeps the original message so shareable_paths
-                // numbers non-standard segment IDs as they arrived, even when
-                // a rejecting posture rewrites segment.name (D26).
                 OutputMode::Report | OutputMode::Redact => {
-                    let original = matches!(mode, OutputMode::Report).then(|| message.clone());
-                    let redacted = if original.is_some() {
-                        redactor.redact(&mut message)
+                    let redacted = if matches!(mode, OutputMode::Report) {
+                        // Its paths are written as they are (D26).
+                        redactor.redact_with_shareable_report(&mut message)
                     } else {
                         // Nobody reads it, and it can be far larger than the
                         // message (spec §8.6).
@@ -466,7 +463,7 @@ fn redact_payloads<'a>(
                         Ok(report) => report,
                         Err(e) => return fail(format!("message {number}: {e}")),
                     };
-                    Payload::Message(Box::new(original.unwrap_or(message)), report, Vec::new())
+                    Payload::Message(Box::new(message), report, Vec::new())
                 }
             },
             // D21: what a payload that is not ER7 gets is the policy's to
@@ -757,8 +754,8 @@ fn report(payloads: &[(usize, Payload)], policy: &Policy) -> String {
         if payloads.len() > 1 {
             let _ = writeln!(out, "# message {number}");
         }
-        let (message, report) = match payload {
-            Payload::Message(message, report, _) => (message, report),
+        let report = match payload {
+            Payload::Message(_, report, _) => report,
             // A payload with no positions in it has no rows to write. It
             // gets a comment instead, which no reader can mistake for a
             // change (spec §10.3).
@@ -775,8 +772,7 @@ fn report(payloads: &[(usize, Payload)], policy: &Policy) -> String {
                 continue;
             }
         };
-        let paths: Vec<_> =
-            shareable_paths(report.changes.iter().map(|c| &c.path), message).collect();
+        let paths: Vec<String> = report.changes.iter().map(|c| c.path.to_string()).collect();
         let width = paths
             .iter()
             .map(String::len)
@@ -800,8 +796,8 @@ fn uncovered_report(payloads: &[(usize, Payload)], policy: &Policy) -> String {
         if payloads.len() > 1 {
             let _ = writeln!(out, "# message {number}");
         }
-        let (message, gaps) = match payload {
-            Payload::Message(message, _, gaps) => (message, gaps),
+        let gaps = match payload {
+            Payload::Message(_, _, gaps) => gaps,
             // Same reasoning as `report`: nothing parsed, so there are no
             // positions to name, and a comment says so instead.
             Payload::Unrecognised(_) => {
@@ -814,7 +810,7 @@ fn uncovered_report(payloads: &[(usize, Payload)], policy: &Policy) -> String {
                 continue;
             }
         };
-        for path in shareable_paths(gaps, message) {
+        for path in gaps {
             let _ = writeln!(out, "{path}");
         }
     }

@@ -17,6 +17,10 @@ and never lands in a patch
 
 ## Unreleased
 
+- `er7-redact`: `Redactor::redact_with_shareable_report` and
+  `Redactor::shareable_uncovered` give paths that are safe to share. The command
+  uses them, so `--report` and `--uncovered` no longer need memory that grows
+  with the square of a long segment name.
 - `er7-cli`: a line break or other control character in a file name is escaped in
   an error message, which stays on one line.
 - `er7-core`: `Message::validate` no longer writes out every segment to look

@@ -8,6 +8,7 @@
 //! Specified by spec §2 (the model), §4 (what is preserved), and §8 (the
 //! report).
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
@@ -107,6 +108,29 @@ fn nonstandard_ids(message: &Message) -> HashMap<&str, usize> {
     ids
 }
 
+/// The name a path gives each segment of `message`: the segment's own, or,
+/// if `shareable`, the label [`shareable_path`] would put in its place.
+fn segment_labels(message: &Message, shareable: bool) -> Vec<Cow<'_, str>> {
+    let ids = if shareable {
+        nonstandard_ids(message)
+    } else {
+        HashMap::new()
+    };
+    message
+        .segments
+        .iter()
+        .map(|segment| match ids.get(segment.name.as_str()) {
+            Some(number) => Cow::Owned(numbered_label(*number)),
+            None => Cow::Borrowed(segment.name.as_str()),
+        })
+        .collect()
+}
+
+/// What stands for the `number`th distinct non-standard ID of a message.
+fn numbered_label(number: usize) -> String {
+    format!("<segment-label-{number}>")
+}
+
 fn path_formatter(message: &Message) -> impl FnMut(&Path) -> String {
     let mut ids = None;
     move |path| {
@@ -115,7 +139,7 @@ fn path_formatter(message: &Message) -> impl FnMut(&Path) -> String {
         }
         let ids = ids.get_or_insert_with(|| nonstandard_ids(message));
         let segment = match ids.get(path.segment.as_str()) {
-            Some(number) => format!("<segment-label-{number}>"),
+            Some(number) => numbered_label(*number),
             None => "<segment-label>".to_string(),
         };
         Path { segment, ..*path }.to_string()
@@ -204,8 +228,8 @@ impl fmt::Display for Report {
     ///
     /// Note that `Change::path` preserves segment IDs as sent, including
     /// non-standard ones. Before pasting a report into a ticket or log, use
-    /// [`shareable_paths`] so non-standard segment IDs are replaced with
-    /// numbered placeholders (D26).
+    /// [`shareable_paths`] or [`Redactor::redact_with_shareable_report`] so
+    /// non-standard segment IDs are replaced with numbered placeholders (D26).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for change in &self.changes {
             writeln!(f, "{change}")?;
@@ -377,7 +401,50 @@ impl Redactor {
         // Work on a copy, so that a failure part-way through never leaves
         // a half-redacted message that looks finished.
         let mut work = message.clone();
-        let changes = self.redact_in_place(message, &mut work, Some(Vec::new()))?;
+        let labels = segment_labels(message, false);
+        let changes = self.redact_in_place(message, &mut work, &labels, Some(Vec::new()))?;
+        *message = work;
+        Ok(Report {
+            changes: changes.unwrap_or_default(),
+        })
+    }
+
+    /// Redact `message` in place, as [`Redactor::redact`] does, with a report
+    /// that is safe to share as it stands (spec §8.6).
+    ///
+    /// Each path has what [`shareable_path`] would write: a segment ID that is
+    /// not standard is replaced with a numbered label (D26). No row holds a
+    /// copy of the sender's ID, so a long one cannot make the report far larger
+    /// than the message.
+    ///
+    /// Such a path names no segment of the message. To look a position up, use
+    /// [`Redactor::redact`].
+    ///
+    /// Example:
+    ///
+    /// ```
+    /// # fn main() -> Result<(), er7_redact::Error> {
+    /// use er7_redact::{Policy, Redactor};
+    ///
+    /// let redactor = Redactor::new(Policy::parse("reject clear")?);
+    /// let mut message = er7::parse("MSH|^~\\&\rZSMITHJOHN|x")?;
+    /// let report = redactor.redact_with_shareable_report(&mut message)?;
+    /// assert_eq!(
+    ///     report.to_string(),
+    ///     "<segment-label-1>[1] clear\n<segment-label-1>[1]-1[1].1.1 clear\n",
+    /// );
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As [`Redactor::redact`]. On error `message` is left exactly as it
+    /// was passed in: unredacted, so the caller must not write it out.
+    pub fn redact_with_shareable_report(&self, message: &mut Message) -> Result<Report, Error> {
+        let mut work = message.clone();
+        let labels = segment_labels(message, true);
+        let changes = self.redact_in_place(message, &mut work, &labels, Some(Vec::new()))?;
         *message = work;
         Ok(Report {
             changes: changes.unwrap_or_default(),
@@ -414,25 +481,31 @@ impl Redactor {
     /// was passed in: unredacted, so the caller must not write it out.
     pub fn redact_without_report(&self, message: &mut Message) -> Result<(), Error> {
         let mut work = message.clone();
-        self.redact_in_place(message, &mut work, None)?;
+        let labels = segment_labels(message, false);
+        self.redact_in_place(message, &mut work, &labels, None)?;
         *message = work;
         Ok(())
     }
 
     /// The pass behind [`Redactor::redact`], which may leave `message`
     /// part-redacted when it fails. It adds a row to `changes` for each
-    /// change, if the caller wants them.
+    /// change, if the caller wants them, with the segment's name from `labels`.
     fn redact_in_place(
         &self,
         original: &Message,
         message: &mut Message,
+        labels: &[Cow<'_, str>],
         changes: Option<Vec<Change>>,
     ) -> Result<Option<Vec<Change>>, Error> {
-        // The segment name and occurrence of every segment, taken before
-        // anything is borrowed mutably, so that a change can be labelled
-        // with the path that names it.
-        let counts = segment_occurrences(message);
-        let names: Vec<String> = message.segments.iter().map(|s| s.name.clone()).collect();
+        // Each segment's name and occurrence as it arrived, so that a change
+        // can be labelled with the path that names it.
+        let counts = segment_occurrences(original);
+        let at = |index: usize| At {
+            name: &original.segments[index].name,
+            label: &labels[index],
+            index,
+            occurrence: counts[index],
+        };
 
         // A policy built through its public fields can still spell the
         // accepting posture as Reject(Keep), which the builder normalises.
@@ -461,41 +534,27 @@ impl Redactor {
 
         for rule in &self.policy.rules {
             for index in 0..message.segments.len() {
-                if !matches_segment(&rule.path, &names[index], counts[index]) {
+                let at = at(index);
+                if !matches_segment(&rule.path, at.name, at.occurrence) {
                     continue;
                 }
                 pass.named_segments.insert(index);
-                let at = At {
-                    name: &names[index],
-                    index,
-                    occurrence: counts[index],
-                };
                 pass.segment(&mut message.segments[index], at, &rule.path, &rule.action)?;
             }
         }
 
         if let Some(action) = fallback {
             for index in 0..message.segments.len() {
-                let at = At {
-                    name: &names[index],
-                    index,
-                    occurrence: counts[index],
-                };
-                pass.reject_the_rest(&mut message.segments[index], at, action)?;
+                pass.reject_the_rest(&mut message.segments[index], at(index), action)?;
             }
         } else if pass.collect {
             // D23: only an accepting posture leaves unnamed text to sweep.
             for index in 0..message.segments.len() {
-                let at = At {
-                    name: &names[index],
-                    index,
-                    occurrence: counts[index],
-                };
-                pass.sweep_known_values(&mut message.segments[index], at)?;
+                pass.sweep_known_values(&mut message.segments[index], at(index))?;
             }
         }
 
-        pass.finish_segment_names(message, &counts, fallback);
+        pass.finish_segment_names(message, at, fallback);
         Ok(pass.changes)
     }
 
@@ -550,6 +609,33 @@ impl Redactor {
     /// ```
     #[must_use]
     pub fn uncovered(&self, message: &Message) -> Vec<Path> {
+        self.uncovered_as(message, &segment_labels(message, false))
+    }
+
+    /// The positions [`Redactor::uncovered`] gives, in paths that are safe to
+    /// share and hold no copy of a non-standard segment ID, as in
+    /// [`Redactor::redact_with_shareable_report`] (spec §8.6).
+    ///
+    /// Example:
+    ///
+    /// ```
+    /// # fn main() -> Result<(), er7_redact::Error> {
+    /// use er7_redact::{Policy, Redactor};
+    ///
+    /// let message = er7::parse("MSH|^~\\&\rZSMITHJOHN|x")?;
+    /// let gaps = Redactor::new(Policy::accept_all()).shareable_uncovered(&message);
+    /// assert_eq!(gaps[0].to_string(), "<segment-label-1>[1]");
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn shareable_uncovered(&self, message: &Message) -> Vec<Path> {
+        self.uncovered_as(message, &segment_labels(message, true))
+    }
+
+    /// The walk behind [`Redactor::uncovered`], with each segment's name from
+    /// `labels`.
+    fn uncovered_as(&self, message: &Message, labels: &[Cow<'_, str>]) -> Vec<Path> {
         let mut gaps = Vec::new();
         for (index, (segment, occurrence)) in message
             .segments
@@ -572,7 +658,7 @@ impl Redactor {
                 && !is_explicit_null(segment.name == NULL, &message.separators)
             {
                 gaps.push(Path {
-                    segment: segment.name.clone(),
+                    segment: labels[index].to_string(),
                     segment_occurrence: Some(occurrence),
                     field: None,
                     repetition: None,
@@ -601,7 +687,7 @@ impl Redactor {
                             });
                             if !covered {
                                 gaps.push(Path {
-                                    segment: segment.name.clone(),
+                                    segment: labels[index].to_string(),
                                     segment_occurrence: Some(occurrence),
                                     field: Some(field + 1),
                                     repetition: Some(rep + 1),
@@ -748,7 +834,10 @@ impl Default for Redactor {
 /// Which segment a walk is in: enough to label a change with its path.
 #[derive(Debug, Clone, Copy)]
 struct At<'a> {
+    /// The segment's name as it arrived.
     name: &'a str,
+    /// What a row of the report calls it.
+    label: &'a str,
     index: usize,
     occurrence: usize,
 }
@@ -799,10 +888,10 @@ struct Pass<'m> {
 impl Pass<'_> {
     /// Choose the placeholders after all actions have run. Even a sweep hit
     /// or a custom action may have left a later label untouched (§4.4).
-    fn finish_segment_names(
+    fn finish_segment_names<'a>(
         &mut self,
         message: &mut Message,
-        counts: &[usize],
+        at: impl Fn(usize) -> At<'a>,
         fallback: Option<&Action>,
     ) {
         if self.pending_names.is_empty() && !self.separators.field.is_whitespace() {
@@ -853,8 +942,8 @@ impl Pass<'_> {
                 if let Some(changes) = &mut self.changes {
                     changes.push(Change {
                         path: Path {
-                            segment: self.original.segments[index].name.clone(),
-                            segment_occurrence: Some(counts[index]),
+                            segment: at(index).label.to_string(),
+                            segment_occurrence: Some(at(index).occurrence),
                             field: None,
                             repetition: None,
                             component: None,
@@ -1070,7 +1159,10 @@ impl Pass<'_> {
         }
         if let Some(changes) = &mut self.changes {
             changes.push(Change {
-                path,
+                path: Path {
+                    segment: at.label.to_string(),
+                    ..path
+                },
                 action: action.clone(),
             });
         }
@@ -1332,7 +1424,7 @@ impl Pass<'_> {
         };
         changes.push(Change {
             path: Path {
-                segment: at.name.to_string(),
+                segment: at.label.to_string(),
                 segment_occurrence: Some(at.occurrence),
                 field: Some(field),
                 repetition: Some(repetition),

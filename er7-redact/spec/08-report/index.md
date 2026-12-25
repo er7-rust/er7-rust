@@ -96,12 +96,20 @@ It is not a guarantee that everything sensitive was found — only that
 these positions were changed. See
 [§5.5](../05-built-in-policies/index.md).
 
-## 8.6 Redacting without a report
+## 8.6 Reports and memory
 
-`Redactor::redact_without_report` writes the same message and fails in the
-same cases, and builds no report. Each row owns a copy of its segment's name,
-which a sender can make long, so a message whose one segment has an N-character
-name and N fields needs N² characters of names. The command uses this method
-unless `--report` is given, so its ordinary output needs memory in proportion
-to its input. `--report` and `--uncovered` still build every path
-([T15](../15-open-tasks/index.md)).
+Each row of a `Report`, and each path from `uncovered`, owns a copy of its
+segment's name. A sender can make that name long, so a message whose one
+segment has an N-character name and N fields needs N² characters of names.
+Three methods avoid that, and otherwise do the same as the method they stand
+in for, failures included:
+
+| Method | Stands in for | Difference |
+| ------ | ------------- | ---------- |
+| `redact_without_report` | `redact` | builds no report |
+| `redact_with_shareable_report` | `redact` | each path is as `shareable_path` writes it (D26) |
+| `shareable_uncovered` | `uncovered` | the same |
+
+The label that replaces a non-standard ID is short, whatever the ID holds. The
+command uses these three, so it needs memory in proportion to its input and
+output.

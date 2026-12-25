@@ -208,7 +208,9 @@ a message can carry any ID, such as `ZSMITHJOHN`. The `er7-redact` CLI's
 `--report` writes such an ID as `<segment-label-N>`
 ([spec §10.3](../../spec/10-command-line-interface/index.md), D26). Do the
 same before pasting `change.path` from your own code into a ticket:
-`er7_redact::shareable_path(&change.path, &message)` does it for you.
+`er7_redact::shareable_path(&change.path, &message)` does it for you, and
+`redactor.redact_with_shareable_report(&mut message)` returns a report that is
+safe to paste as it is.
 
 An empty report means nothing was found to redact. That is either good news
 or a wrong policy, and the crate does not presume to say which; read it
