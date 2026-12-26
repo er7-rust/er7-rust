@@ -19,12 +19,15 @@ reports `enabled: true`; `GET .../private-vulnerability-reporting`
 reports `enabled: true`.
 
 **`.github/dependabot.yml`** registers the manifests those security
-updates cover — the root workspace (`er7`, `er7-redact`, `serde-er7`,
-`er7-bench`, `er7-redact-bench` — the last added 2026-08-28, one
+updates cover — the root workspace (`er7`, `er7-core`, `er7-redact`,
+`serde-er7`, `er7-cli`, `er7-fake`, `er7-bench`, `er7-redact-bench` — one
 lockfile) and `er7-core/fuzz/`, deliberately its own workspace so
 `libfuzzer-sys` never touches `er7`'s tree — plus the
 `github-actions` ecosystem, each on a weekly schedule, plus a `docker`
-entry for `/` that proposes SHA-256 digest updates to `Containerfile`
+entry for `/` (declaring `registries: [fedora]` with anonymous
+`docker-registry` URL `https://registry.fedoraproject.org` so Dependabot's
+egress proxy allowlists Fedora's OCI registry) that proposes SHA-256 digest
+updates to `Containerfile`
 ([§21](../containerization-with-podman/images/index.md)). The two `cargo`
 entries carry `open-pull-requests-limit: 0`, deliberately: this checklist
 only asked for updates to be *enabled*, not for routine version-bump PRs

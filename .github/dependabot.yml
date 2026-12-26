@@ -3,8 +3,9 @@
 # enabled 2026-08-26; this file registers the manifests so those have
 # full coverage, while keeping routine version-update PRs off.
 #
-# Two cargo entries: the root workspace (er7, er7-redact, serde-er7,
-# er7-bench, er7-redact-bench — one lockfile), and er7-core/fuzz/, which is
+# Two cargo entries: the root workspace (er7, er7-core, er7-redact,
+# serde-er7, er7-cli, er7-fake, er7-bench, er7-redact-bench — one lockfile),
+# and er7-core/fuzz/, which is deliberately its own workspace so that
 # deliberately its own workspace so that libfuzzer-sys never appears in
 # er7-core's tree.
 #
@@ -17,6 +18,10 @@
 # security fixes are enabled repository-side. Raising a limit is one
 # line here when the posture changes.
 version: 2
+registries:
+  fedora:
+    type: docker-registry
+    url: https://registry.fedoraproject.org
 updates:
   - package-ecosystem: github-actions
     directory: /
@@ -48,6 +53,8 @@ updates:
       day: monday
   - package-ecosystem: docker
     directory: /
+    registries:
+      - fedora
     schedule:
       interval: weekly
       day: monday
