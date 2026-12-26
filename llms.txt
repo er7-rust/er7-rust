@@ -1,6 +1,6 @@
 # er7-rust
 
-> A Cargo workspace of independently-versioned Rust crates for HL7® v2 integration in the ER7 pipe-hat encoding — er7-core (the encoding itself, zero dependencies), er7-redact (removes patient detail without changing shape), and serde-er7 (Serde support for the value tree).
+> A Cargo workspace of six independently-versioned Rust crates for HL7® v2 integration in the ER7 pipe-hat encoding — er7-core (the encoding itself, zero dependencies), er7 (a thin wrapper over er7-core with the rest behind feature flags), er7-redact (removes patient detail without changing shape), serde-er7 (Serde support for the value tree), er7-cli (the er7 command), and er7-fake (synthetic messages).
 
 This file curates the workspace's own files, with repo-relative links —
 `AGENTS.md`, `spec/index.md`, and the like — that resolve only inside a
@@ -32,15 +32,24 @@ endorsement by HL7.
 
 - [Homebrew](spec/homebrew/index.md): On macOS or Linux, `brew install er7-rust/tap/er7`. Installs a prebuilt binary; no Rust needed.
 - [winget](spec/winget/index.md): On Windows, `winget install er7`. Not available yet: it is awaiting Microsoft's review, so use cargo until it is published.
+- [apt](spec/apt/index.md): On Debian or Ubuntu, no apt repository is published yet; build the .deb package from a checkout in a rootless Podman Debian container.
+- [Podman](spec/containerization-with-podman/images/index.md): No public container registry image is published yet; build and test rootless FROM scratch static OCI images for er7 and er7-redact from a checkout with bin/container-build and bin/container-test.
 - [cargo](INSTALL.md): On any platform with Rust, `cargo install er7-cli`. The separate er7-redact command installs with `cargo install er7-redact`.
 
 ## Crates
 
 - [er7/index.md](er7/index.md): Parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding: a thin wrapper over er7-core.
-- [er7-core/AGENTS.md](er7-core/AGENTS.md): Agent entry point for er7 — the rules that bind every change, and the documentation map.
-- [er7-core/spec/index.md](er7-core/spec/index.md): er7's own specification: the rule index (R1-R27), roadmap, and open tasks.
+- [er7/AGENTS.md](er7/AGENTS.md): Agent entry point for the er7 wrapper crate.
+- [er7/spec/index.md](er7/spec/index.md): er7's wrapper specification and feature flags.
+- [er7-core/index.md](er7-core/index.md): The zero-dependency core encoding crate underneath the family.
+- [er7-core/AGENTS.md](er7-core/AGENTS.md): Agent entry point for er7-core — the rules that bind every change, and the documentation map.
+- [er7-core/spec/index.md](er7-core/spec/index.md): er7-core's own specification: the rule index (R1-R27), roadmap, and open tasks.
 - [er7-cli/index.md](er7-cli/index.md): The er7 command, including er7 fake.
+- [er7-cli/AGENTS.md](er7-cli/AGENTS.md): Agent entry point for er7-cli.
+- [er7-cli/spec/index.md](er7-cli/spec/index.md): er7-cli's own specification: command contract and rules (C1-C5).
 - [er7-fake/index.md](er7-fake/index.md): Synthetic HL7 v2 messages for tests and demonstrations.
+- [er7-fake/AGENTS.md](er7-fake/AGENTS.md): Agent entry point for er7-fake.
+- [er7-fake/spec/index.md](er7-fake/spec/index.md): er7-fake's own specification: synthetic message generation and rules (F1-F4).
 - [er7-redact/index.md](er7-redact/index.md): Redact patient detail from an ER7 message without changing its shape.
 - [er7-redact/AGENTS.md](er7-redact/AGENTS.md): Agent entry point for er7-redact.
 - [er7-redact/spec/index.md](er7-redact/spec/index.md): er7-redact's own specification: policies, actions, pseudonyms, the rule index (D1-D28).
@@ -74,7 +83,7 @@ endorsement by HL7.
 - [TRADEMARKS.md](TRADEMARKS.md): The mark-by-mark trademark notice and fair-use posture.
 - [COMPARISONS.md](COMPARISONS.md): How this compares to interface engines, HAPI, and other Rust HL7 crates.
 - [BENCHMARKS.md](BENCHMARKS.md): Measured figures for parsing, writing, escaping, and querying.
-- [INSTALL.md](INSTALL.md): Installing the crates and both binaries with Homebrew, winget, or cargo, and building from source.
+- [INSTALL.md](INSTALL.md): Installing the crates and both binaries with Homebrew, winget, apt, Podman, or cargo, and building from source.
 - [CHANGELOG.md](CHANGELOG.md): What changed, dated and versioned, across the crates.
 - [NEWS.md](NEWS.md): Announcements, project status, press contacts.
 - [LICENSE.md](LICENSE.md): The seven licenses this workspace is offered under.

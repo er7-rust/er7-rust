@@ -102,7 +102,7 @@ er7-redact -r "NTE-3 clear" m.er7      # or one rule, inline`}</code></pre>
 </section>
 
 <section class="section">
-  <h2 class="section-heading">apt (Debian and Ubuntu)</h2>
+  <h2 class="section-heading" id="apt">apt (Debian and Ubuntu)</h2>
   <div class="prose">
     <p>
       No apt repository is published yet. The package can be built from a checkout; see
@@ -112,7 +112,7 @@ er7-redact -r "NTE-3 clear" m.er7      # or one rule, inline`}</code></pre>
 </section>
 
 <section class="section">
-  <h2 class="section-heading">Podman (OCI containers)</h2>
+  <h2 class="section-heading" id="podman">Podman (OCI containers)</h2>
   <div class="prose">
     <p>
       No public container registry image is published yet. Rootless Podman

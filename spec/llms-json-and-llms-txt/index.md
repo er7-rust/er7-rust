@@ -75,9 +75,9 @@ under `## Optional`.
 | Section | What | Source |
 | ------- | ---- | ------ |
 | Docs | The 13 pages in the site's own main navigation, in nav order | `src/lib/site.ts`'s `navLinks` |
-| Install the er7 command | The command for each package manager, linked to its place on the install page | [Homebrew](../homebrew/index.md), [winget](../winget/index.md), and `INSTALL.md` |
+| Install the er7 command | The command for each package manager, linked to its place on the install page | [Homebrew](../homebrew/index.md), [winget](../winget/index.md), [apt](../apt/index.md), [Podman](../containerization-with-podman/images/index.md), and `INSTALL.md` |
 | Project | The footer-only pages: agent skills, security, governance, maintainers, RFC, AI statement, trademarks, news | `+layout.svelte`'s footer link list |
-| Source | The GitHub repository, and each of the three crates on crates.io (with its docs.rs reference folded into the description rather than given a second row) | — |
+| Source | The GitHub repository, and each of the six crates on crates.io (with its docs.rs reference folded into the description rather than given a second row) | — |
 | Optional | The two sibling HL7® v2.5 dictionary crates, `hl7-2-from-er7-into-xml`/`-json` — real and relevant, but a different repository's crates, marked `## Optional` per the llms.txt convention for content a shorter context budget can skip | `src/lib/site.ts`'s `crates` |
 
 Every site-file link description outside the install section is copied from that page's own `<meta

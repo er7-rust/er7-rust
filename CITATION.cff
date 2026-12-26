@@ -50,8 +50,8 @@ license:
   - GPL-3.0-only
   - OGL-UK-3.0
   - CC-BY-SA-4.0
-# The workspace has no single version number — three crates version
+# The workspace has no single version number — six crates version
 # independently on crates.io (see CHANGELOG.md). The version below names
-# all three as of the release date.
+# all six as of the release date.
 version: 'er7 0.8.0, er7-core 0.1.0, serde-er7 0.7.0, er7-redact 0.10.1, er7-fake 0.1.0, er7-cli 0.2.2'
 date-released: '2026-12-25'

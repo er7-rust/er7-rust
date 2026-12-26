@@ -43,6 +43,8 @@ endorsement by HL7.
 
 - [Homebrew](https://er7-rust.github.io/install/#homebrew): On macOS or Linux, `brew install er7-rust/tap/er7`. Installs a prebuilt binary; no Rust needed.
 - [winget](https://er7-rust.github.io/install/#winget): On Windows, `winget install er7`. Not available yet: it is awaiting Microsoft's review, so use cargo until it is published.
+- [apt](https://er7-rust.github.io/install/#apt): On Debian or Ubuntu, no apt repository is published yet; the package can be built from a checkout.
+- [Podman](https://er7-rust.github.io/install/#podman): No public container registry image is published yet; build and test rootless FROM scratch static OCI images for er7 and er7-redact from a checkout with bin/container-build and bin/container-test.
 - [cargo](https://er7-rust.github.io/install/#cargo): On any platform with Rust, `cargo install er7-cli`. The separate er7-redact command installs with `cargo install er7-redact`.
 
 ## Project
@@ -60,8 +62,11 @@ endorsement by HL7.
 
 - [GitHub repository](https://github.com/er7-rust/er7-rust): Source for all the crates: specifications (one file per section, the single source of truth for behaviour), examples, and tests.
 - [er7 on crates.io](https://crates.io/crates/er7): The published crate; API reference at <https://docs.rs/er7/>.
+- [er7-core on crates.io](https://crates.io/crates/er7-core): The published zero-dependency core crate; API reference at <https://docs.rs/er7-core/>.
 - [er7-redact on crates.io](https://crates.io/crates/er7-redact): The published crate; API reference at <https://docs.rs/er7-redact/>.
 - [serde-er7 on crates.io](https://crates.io/crates/serde-er7): The published crate; API reference at <https://docs.rs/serde-er7/>.
+- [er7-cli on crates.io](https://crates.io/crates/er7-cli): The published `er7` command crate; API reference at <https://docs.rs/er7-cli/>.
+- [er7-fake on crates.io](https://crates.io/crates/er7-fake): The published synthetic-message crate; API reference at <https://docs.rs/er7-fake/>.
 
 ## Optional
 

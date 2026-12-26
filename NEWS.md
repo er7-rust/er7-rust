@@ -356,7 +356,7 @@ genuinely common to all three.
 
 | Channel | What arrives there |
 |---|---|
-| <https://er7-rust.github.io> | Documentation for all three crates, and the ecosystem map |
+| <https://er7-rust.github.io> | Documentation for all six crates, and the ecosystem map |
 | [crates.io](https://crates.io/crates/er7) | Every release, per crate; the authoritative version list |
 | [GitHub](https://github.com/er7-rust/er7-rust) | Commits, issues, and releases. *Watch → Releases only* is the low-volume subscription. |
 | [`CHANGELOG.md`](CHANGELOG.md) | Change-by-change detail |
@@ -382,19 +382,23 @@ design decision in the project, all of which is written down in the specs.
 
 ### Boilerplate, ready to quote
 
-> ER7 Rust is an open-source Cargo workspace of three Rust crates for HL7
-> v2 messages in the ER7 pipe-hat encoding: `er7` parses, queries, edits,
-> and writes them with zero runtime dependencies; `er7-redact` removes
-> patient detail without changing the shape of the message; and `serde-er7`
-> carries a message tree through JSON, YAML, or any other Serde data
-> format. It is multi-licensed under MIT, Apache-2.0, BSD-3-Clause,
-> GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or CC-BY-SA-4.0, at the user's option, and is maintained by
-> Joel Parker Henderson. <https://er7-rust.github.io>
+> ER7 Rust is an open-source Cargo workspace of six Rust crates for HL7
+> v2 messages in the ER7 pipe-hat encoding: `er7-core` parses, queries,
+> edits, and writes them with zero runtime dependencies; `er7` wraps
+> `er7-core` and exposes the rest behind feature flags; `er7-redact`
+> removes patient detail without changing the shape of the message;
+> `serde-er7` carries a message tree through JSON, YAML, or any other
+> Serde data format; `er7-cli` provides the `er7` command; and `er7-fake`
+> generates synthetic messages. It is multi-licensed under MIT,
+> Apache-2.0, BSD-3-Clause, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or
+> CC-BY-SA-4.0, at the user's option, and is maintained by Joel Parker
+> Henderson. <https://er7-rust.github.io>
 
 ### Facts a story might need, all checkable
 
-- **Three crates**, published on crates.io from 2026-08-15.
-- **Zero runtime dependencies in `er7`**, enforced by a test that fails if
+- **Six crates**, published on crates.io (the first three from 2026-08-15;
+  `er7-core`, `er7-cli`, and `er7-fake` split out on 2026-12-22).
+- **Zero runtime dependencies in `er7-core`**, enforced by a test that fails if
   one is added. Criterion lives in a separate unpublished workspace member
   so that even the development dependencies stay empty.
 - **A byte-for-byte round trip** is a tested guarantee: a message parsed and

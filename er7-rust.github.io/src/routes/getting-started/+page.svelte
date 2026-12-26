@@ -297,13 +297,13 @@ er7-redact --report message.er7`}</code></pre>
         <tr>
           <td><a href="/er7-redact/"><code>er7-redact</code></a></td>
           <td><code>cargo add er7 er7-redact</code></td>
-          <td><code>er7</code></td>
+          <td><code>er7-core</code></td>
           <td><code>Policy</code>, <code>Redactor</code>, <code>Report</code>, pseudonyms, and the <code>er7-redact</code> CLI</td>
         </tr>
         <tr>
           <td><a href="/serde-er7/"><code>serde-er7</code></a></td>
           <td><code>cargo add er7 serde-er7</code></td>
-          <td><code>er7</code>, <code>serde</code></td>
+          <td><code>er7-core</code>, <code>serde</code></td>
           <td><code>Serialize</code> and <code>Deserialize</code> wrappers for every <code>er7</code> type, plus <code>Strict&lt;T&gt;</code></td>
         </tr>
       </tbody>

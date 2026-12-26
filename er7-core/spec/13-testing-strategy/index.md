@@ -88,7 +88,8 @@ an `#[allow]` **with a `reason`**, not a hole in the group.
 tutorials from rotting.
 
 The workspace also requires **100% executable-line coverage** across the
-three published crates' `src/` trees:
+five published crates with executable source (`er7-core`, `er7-redact`,
+`serde-er7`, `er7-cli`, and `er7-fake`; `er7` is pure re-exports):
 
 ```sh
 bin/test-coverage

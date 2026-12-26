@@ -1,6 +1,6 @@
 # er7-rust
 
-A Cargo workspace holding three Rust crates for working with HL7® v2
+A Cargo workspace holding six Rust crates for working with HL7® v2
 messages in the **ER7** pipe-hat encoding — each independently versioned
 and published, sharing this repository and one workspace `Cargo.toml`.
 
@@ -14,14 +14,16 @@ endorsement by HL7. See [`TRADEMARKS.md`](TRADEMARKS.md).
 | [`er7-core`](er7-core/) | The logic: parse, query, edit, and write ER7 messages, with zero dependencies |
 | [`er7-redact`](er7-redact/) | Redact patient detail from an ER7 message without changing its shape |
 | [`serde-er7`](serde-er7/) | Serialize and deserialize ER7 message trees with Serde |
+| [`er7-cli`](er7-cli/) | The `er7` command, including `er7 fake` |
+| [`er7-fake`](er7-fake/) | Synthetic HL7 v2 messages for tests and demonstrations |
 
-`er7-redact` and `serde-er7` depend on `er7` via a path dependency, so a
-change to `er7` in this workspace is picked up by its siblings immediately,
+Every other crate depends on `er7-core` via a path dependency, so a
+change to `er7-core` in this workspace is picked up by its siblings immediately,
 without publishing.
 
 Each crate has its own README, specification, examples, and tests — start
 in that crate's own directory for anything crate-specific. This root only
-holds what the three genuinely share: see
+holds what the six genuinely share: see
 [`spec/01-family-policy/index.md`](spec/01-family-policy/index.md) for the
 shared dependency, testing, and safety policy, and [`AGENTS.md`](AGENTS.md)
 for agent guidance on the workspace as a whole.
@@ -88,7 +90,7 @@ The questions an evaluation asks, answered in one place each:
 | [`PHI.md`](PHI.md) | What HIPAA identifiers does `er7-redact`'s default policy cover or leave untouched? |
 | [`GOVERNANCE.md`](GOVERNANCE.md) | Who decides what happens to this project, and how? |
 | [`NEWS.md`](NEWS.md) | What is new, where do updates appear, and who do I contact about press? |
-| [`CHANGELOG.md`](CHANGELOG.md) | What changed, change by change, across three independently versioned crates? |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed, change by change, across six independently versioned crates? |
 | [`COMPARISONS.md`](COMPARISONS.md) | How does this compare to interface engines, HAPI, the other Rust crates — and when should I choose one of those instead? |
 | [`BENCHMARKS.md`](BENCHMARKS.md) | How fast is it, measured how, on what? |
 | [`MAINTAINERS.md`](MAINTAINERS.md) | Who is behind this, and what happens if they are unavailable? |

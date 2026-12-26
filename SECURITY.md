@@ -37,7 +37,7 @@ policy behind that posture is
 
 A useful report contains:
 
-1. **Which crate and version** — `er7`, `er7-redact`, or `serde-er7`.
+1. **Which crate and version** — `er7`, `er7-core`, `er7-redact`, `serde-er7`, `er7-cli`, or `er7-fake`.
 2. **A synthetic input that reproduces it.** Synthetic, never real — not
    even redacted. See [below](#never-send-a-real-message).
 3. **What happens, and what should happen instead.**
@@ -144,10 +144,10 @@ taken on trust:
 
 | Property | How to confirm it |
 |---|---|
-| **No `unsafe` anywhere, and the compiler enforces it.** Every crate root carries `#![forbid(unsafe_code)]` — libraries, both binaries, every example, the benchmarks, and the fuzz targets. `forbid` cannot be locally overridden by an `allow`, so this is a build failure rather than a convention | `grep -rn 'unsafe' er7-core/src er7-redact/src serde-er7/src` returns only the `forbid` attributes themselves |
-| **No runtime dependencies in `er7-core`**, one in `er7` (`er7-core`, unless a feature is on) and in `er7-redact` (`er7-core`), two in `serde-er7` (`serde`, `er7-core`) and in `er7-fake` (`fastrand`, `er7-core`) | Each `Cargo.toml`; `er7-core`'s empty table is enforced by the test `the_crate_has_no_runtime_dependencies` |
+| **No `unsafe` anywhere, and the compiler enforces it.** Every crate root carries `#![forbid(unsafe_code)]` — libraries, both binaries, every example, the benchmarks, and the fuzz targets. `forbid` cannot be locally overridden by an `allow`, so this is a build failure rather than a convention | `grep -rnw 'unsafe\|unsafe_code' er7/src er7-core/src er7-redact/src serde-er7/src er7-cli/src er7-fake/src` returns only the `forbid` attributes themselves |
+| **No runtime dependencies in `er7-core`**, one in `er7` (`er7-core`, unless a feature is on) and in `er7-redact` (`er7-core`), two in `serde-er7` (`serde`, `er7-core`) and in `er7-fake` (`fastrand`, `er7-core`), and three in `er7-cli` (`clap`, `er7-core`, `er7-fake`) | Each `Cargo.toml`; `er7-core`'s empty table is enforced by the test `the_crate_has_no_runtime_dependencies` |
 | **No build scripts.** Nothing runs at compile time | There is no `build.rs` in any crate |
-| **Library code performs no I/O at all** — no filesystem, no network, no process spawning, no environment reads, no logging, no telemetry. The exception is `er7-cli`, whose library is the command line itself | `grep -rn "std::fs\|std::net\|std::env\|std::process" er7-core/src er7-redact/src serde-er7/src` matches only `main.rs` |
+| **Library code performs no I/O at all** — no filesystem, no network, no process spawning, no environment reads, no logging, no telemetry. The exception is `er7-cli`, whose library is the command line itself | `grep -rn "std::fs\|std::net\|std::env\|std::process" er7/src er7-core/src er7-redact/src serde-er7/src er7-fake/src` matches only `main.rs` |
 | **The command-line tools read only what you name** — a file argument or standard input — and write only to standard output or `-o` | `er7-cli/src/lib.rs`, `er7-redact/src/main.rs`. No configuration file is searched for and no environment variable is consulted. |
 | **Fuzzed on the untrusted-input surface** | `er7-core/fuzz/`: `parse_roundtrip`, `parse_with_total`, `escape_roundtrip`, `query_paths`, `malformed_header`, `escape_custom_delimiters`, `repeating_fields`, `batch_readers`, `redact` — nine targets |
 | **Every dependency's license and every advisory against it is checked**, on push and again every Monday whether or not anything pushed | `deny.toml`; run `cargo deny check` from the root and from `er7-core/fuzz/`, or read the `deny` job in `.github/workflows/ci.yml` and `.github/workflows/audit.yml` |
@@ -267,14 +267,17 @@ question:
   own. Commits and tags are signed and GitHub-verified as of 2026-08-27;
   see [`MAINTAINERS.md`](MAINTAINERS.md) for the key and the verification
   evidence.
-- **No long-lived crates.io publishing token.** All three crates require
+- **No long-lived crates.io publishing token.** Four crates (`er7`,
+  `er7-redact`, `serde-er7`, and `er7-cli`) are configured for crates.io
   Trusted Publishing. The protected, manually dispatched GitHub workflow
   receives a short-lived OIDC credential only after its checks and release-
-  environment approval; all three public crate records report
-  `trustpub_only: true`, and the legacy local token was removed on
-  2026-11-20. See
+  environment approval; the initial three public crate records report
+  `trustpub_only: true`, `er7-cli` was configured on 2026-12-24, `er7-core`
+  and `er7-fake` await their initial Trusted Publisher configuration before
+  their next release (see
   [`spec/trusted-publishing/index.md`](spec/trusted-publishing/index.md)
-  and [`MAINTAINERS.md`](MAINTAINERS.md) for the evidence and residual
+  §7.5), and the legacy local token was removed on 2026-11-20. See
+  [`MAINTAINERS.md`](MAINTAINERS.md) for the evidence and residual
   single-owner risk.
 - **No bug bounty, and no security budget.**
 - **No second responder.** One email address, one person.

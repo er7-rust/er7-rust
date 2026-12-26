@@ -96,7 +96,9 @@ cargo rustdoc --lib -- -D warnings -D missing-docs # every public item documente
 tutorials from rotting.
 
 At workspace level, `bin/test-coverage` additionally requires **100%
-executable-line coverage** for every `src/` file in all three published crates.
+executable-line coverage** for every `src/` file in all five published crates
+with executable source (`er7-core`, `er7-redact`, `serde-er7`, `er7-cli`, and
+`er7-fake`; `er7` is pure re-exports).
 It runs all targets and checks merged LCOV line records, so a line executed in
 one test target is covered even though LLVM may also compile a zero-count copy
 of its function into an example or integration binary. That avoids mistaking

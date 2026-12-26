@@ -4,12 +4,14 @@
 
   let { data }: { data: PageData } = $props();
 
-  const boilerplate = `ER7 Rust is an open-source Cargo workspace of three Rust crates for
-HL7® v2 messages in the ER7 pipe-hat encoding: er7 parses, queries, edits,
-and writes them with zero runtime dependencies; er7-redact removes patient
-detail without changing the shape of the message; and serde-er7 carries a
-message tree through JSON, YAML, or any other Serde data format. It is
-multi-licensed under MIT, Apache-2.0, BSD-3-Clause, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or
+  const boilerplate = `ER7 Rust is an open-source Cargo workspace of six Rust crates for
+HL7® v2 messages in the ER7 pipe-hat encoding: er7-core parses, queries, edits,
+and writes them with zero runtime dependencies; er7 wraps er7-core and exposes
+the rest behind feature flags; er7-redact removes patient detail without
+changing the shape of the message; serde-er7 carries a message tree through
+JSON, YAML, or any other Serde data format; er7-cli provides the er7 command;
+and er7-fake generates synthetic messages. It is multi-licensed under MIT,
+Apache-2.0, BSD-3-Clause, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or
 CC-BY-SA-4.0, at the user's option, and is maintained by Joel Parker
 Henderson. https://er7-rust.github.io`;
 </script>
@@ -416,10 +418,14 @@ Henderson. https://er7-rust.github.io`;
   <div class="prose">
     <h3>Facts a story might need, all checkable</h3>
     <ul>
-      <li><strong>Three crates</strong>, published on crates.io from 2026-08-15.</li>
       <li>
-        <strong>Zero runtime dependencies in <code>er7</code></strong>, enforced by a test that fails
-        if one is added.
+        <strong>Six crates</strong>, published on crates.io (the first three from 2026-08-15;
+        <code>er7-core</code>, <code>er7-cli</code>, and <code>er7-fake</code> split out on
+        2026-12-22).
+      </li>
+      <li>
+        <strong>Zero runtime dependencies in <code>er7-core</code></strong>, enforced by a test
+        that fails if one is added.
       </li>
       <li>
         <strong>A byte-for-byte round trip</strong> is a tested guarantee: a message parsed and not

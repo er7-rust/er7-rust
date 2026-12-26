@@ -40,7 +40,7 @@ down is an inventory nobody can hand over.
 | Identity | What it publishes | Held by | Recovery if the holder is unavailable |
 |---|---|---|---|
 | The GitHub organisation `er7-rust` and its owner account | The repository, its issues, its settings | The maintainer's GitHub account, as sole owner | None. GitHub's account-recovery process is the only route, and it is between GitHub and the account holder. |
-| The crates.io Trusted Publisher identity `er7-rust/er7-rust`, workflow `publish.yml`, environment `release` | `er7`, `er7-redact`, `serde-er7` | GitHub Actions receives a short-lived crates.io credential only after the protected environment is approved | The crates.io owner list and GitHub organisation are the recovery surfaces; both terminate at the maintainer's accounts. |
+| The crates.io Trusted Publisher identity `er7-rust/er7-rust`, workflow `publish.yml`, environment `release` | `er7`, `er7-redact`, `serde-er7`, `er7-cli` (`er7-core` and `er7-fake` are configured before their next release; see `spec/trusted-publishing/index.md` §7.5) | GitHub Actions receives a short-lived crates.io credential only after the protected environment is approved | The crates.io owner list and GitHub organisation are the recovery surfaces; both terminate at the maintainer's accounts. |
 | An SSH key | Pushes to GitHub, and to the GitLab and Codefloe mirrors, which `origin` fans out to on one `git push` | The maintainer, on his own hardware | None; the key is not escrowed. A successor would use their own. |
 | The same SSH key, via `make github-pages` (`make publish`) | <https://er7-rust.github.io> — pushed by `git subtree push` into the `er7-rust.github.io` repository (the `github-pages` remote), whose own workflow builds and deploys it | The maintainer | As above. Deliberately *not* a CI credential: a workflow doing this would need a token able to write another repository's workflow file, and GitHub refuses that. |
 | A separate, dedicated code-signing SSH key (`SHA256:Ah1MPQNTLGuOy0JwLcU7LbnhSa7cRVqMaDggXwllRXc`) | Signs every commit and tag made from 2026-08-27 onward | The maintainer, passphrase-protected — deliberately not the same key as push authentication above, so a compromise of one does not silently compromise the other | None; not escrowed. A successor generates their own and this table, `git config user.signingkey`, and the [`allowed_signers`](allowed_signers) file all change together. |
@@ -56,9 +56,12 @@ behind it.
 **Trusted Publishing replaced the crates.io API token on 2026-11-20** —
 OIDC-based, short-lived credentials are issued per approved CI run instead
 of one long-lived token sitting on the maintainer's machine indefinitely.
-All three trusted-publisher configurations and OIDC exchanges are verified,
-all three public crate records report `trustpub_only: true`, and
-`cargo logout` removed the legacy local token. GitLab and Codefloe remain
+The initial three trusted-publisher configurations (`er7`, `er7-redact`, and
+`serde-er7`) and OIDC exchanges were verified and their public crate records
+report `trustpub_only: true`; `er7-cli` joined on 2026-12-24; `er7-core` and
+`er7-fake` await their initial configuration before their next release
+([§7.5](spec/trusted-publishing/index.md)); and `cargo logout` removed the
+legacy local token. GitLab and Codefloe remain
 source mirrors, not separate package publishers; they need no registry
 credential. [`spec/trusted-publishing/index.md`](spec/trusted-publishing/index.md)
 records the support matrix, governance decision, and verification evidence.
@@ -198,7 +201,7 @@ an archaeology project.
 - Decides specification questions, which are the questions that decide
   behaviour. Each crate's `spec/` is canonical when it and the code
   disagree — see [§1.3](spec/01-family-policy/index.md).
-- Cuts releases, one crate at a time. The three crates version
+- Cuts releases, one crate at a time. The six crates version
   independently; see [`CHANGELOG.md`](CHANGELOG.md).
 - Is accountable for every line in the repository regardless of what tool
   helped write it. See [`AI_STATEMENT.md`](AI_STATEMENT.md).

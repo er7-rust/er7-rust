@@ -9,7 +9,7 @@ computer, and no cryptographer or security officer has reviewed it.
 
 ## §16.1 What the code does itself
 
-The three published crates open no connection, and they encrypt, sign, and
+The six published crates open no connection, and they encrypt, sign, and
 verify nothing. There is no key exchange, no TLS stack, no database (so no
 PostgreSQL), and no pinned curve list to remove.
 

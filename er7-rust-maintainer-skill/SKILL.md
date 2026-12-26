@@ -1,13 +1,14 @@
 ---
 name: er7-rust-maintainer-skill
-description: Technical implementation skill for working ON the er7-rust repository itself (the er7, er7-redact, and serde-er7 crates, and the er7-rust.github.io site) — not for using the crates as a dependency. Use when implementing a task from a crate's spec, fixing a bug in this repository, changing behavior in er7-core/src, er7-redact/src, or serde-er7/src, editing a spec/ file, preparing a release, or reviewing a pull request against this repository's own conventions.
+description: Technical implementation skill for working ON the er7-rust repository itself (the er7, er7-core, er7-redact, serde-er7, er7-cli, and er7-fake crates, and the er7-rust.github.io site) — not for using the crates as a dependency. Use when implementing a task from a crate's spec, fixing a bug in this repository, changing behavior in er7-core/src, er7-redact/src, serde-er7/src, er7-cli/src, or er7-fake/src, editing a spec/ file, preparing a release, or reviewing a pull request against this repository's own conventions.
 ---
 
 # er7-rust-maintainer-skill — change this repository correctly
 
 This skill is for **changing** the `er7-rust` workspace itself. If the task
-is instead using `er7`, `er7-redact`, or `serde-er7` as a dependency in
-some other project, that is `er7-skill`, not this one.
+is instead using `er7`, `er7-core`, `er7-redact`, `serde-er7`, `er7-cli`,
+or `er7-fake` as a dependency in some other project, that is `er7-skill`, not
+this one.
 
 **This file is a Skill-shaped index, not a duplicate of the repository's
 own guidance.** The workspace already documents itself exhaustively in
@@ -22,8 +23,9 @@ straight to the code.
    layout, the non-crate directories (the website, this skill folder, and
    `er7-skill`), and where workspace-level policy lives
    ([`spec/01-family-policy/index.md`](../spec/01-family-policy/index.md)).
-2. **The crate you are actually touching** — `er7-core/AGENTS.md`,
-   `er7-redact/AGENTS.md`, or `serde-er7/AGENTS.md`. Each is a self-
+2. **The crate you are actually touching** — `er7/AGENTS.md`,
+   `er7-core/AGENTS.md`, `er7-redact/AGENTS.md`, `serde-er7/AGENTS.md`,
+   `er7-cli/AGENTS.md`, or `er7-fake/AGENTS.md`. Each is a self-
    contained entry point: project snapshot, documentation map, the rules
    that bind every change in that crate, and links to its own topical
    guides (`AGENTS/architecture.md`, `AGENTS/safety.md`,
@@ -33,8 +35,8 @@ straight to the code.
 
 ## Repo layout (verified)
 
-- Cargo workspace (`Cargo.toml`, resolver 2): `er7`, `er7-redact`, `serde-er7`, plus `er7-bench` and `er7-redact-bench` (criterion). Toolchain pinned in `rust-toolchain.toml` (1.100.1 with clippy, llvm-tools, rustfmt); crates declare `rust-version` (er7: 1.98, N-2 policy: `spec/rust-msrv-n-minus-2`).
-- Each crate has `AGENTS.md`, `AGENTS/*.md` topic guides (architecture, conventions, release, safety, spec-driven-development, testing, workflows), `spec/NN-*/`, `docs/`, `examples/`, `fuzz/` (er7), `tests/`.
+- Cargo workspace (`Cargo.toml`, resolver 2): `er7`, `er7-core`, `er7-redact`, `serde-er7`, `er7-cli`, and `er7-fake`, plus `er7-bench` and `er7-redact-bench` (criterion). Toolchain pinned in `rust-toolchain.toml` (1.100.1 with clippy, llvm-tools, rustfmt); crates declare `rust-version` (1.98, N-2 policy: `spec/rust-msrv-n-minus-2`).
+- Each crate has `AGENTS.md`, `AGENTS/*.md` topic guides (architecture, conventions, release, safety, spec-driven-development, testing, workflows), `spec/`, `docs/`, `examples/`, `fuzz/` (`er7-core/fuzz/`), `tests/`.
 - Workspace-level specs: `spec/` (family-policy, agent-skills, rust-checked-arithmetic, trusted-publishing, hl7-trademarks-fair-use, software-bills-of-materials, tests/optimizations, ...). Plan/tasks: `plan.md`, `tasks.md`; per-crate backlog in `er7-core/spec/17-open-tasks`, `er7-redact/spec/15-open-tasks`, and `serde-er7/spec/09-roadmap-and-open-questions`.
 - Site: `er7-rust.github.io/` (pnpm; `make site-dev`, `make site-check`; deployed by `er7-rust.github.io/.github/workflows/deploy.yml`).
 - Scripts in `bin/`: `ci-changes`, `ci-local`, `test-ci-local`, `install-hooks`, `check-trademarks`, `check-links`, `check-links-selftest`, `check-cryptography`, `check-containers`, `check-containers-selftest`, `container-build`, `container-cache`, `container-test`, `container-scan`, `container-sign`, `container-verify`, `container-publish`, `container-update-digests`, `container-test-independence`, `check-sboms`, `generate-sboms`, `check-packaged-consumer`, `check-packaged-consumer-selftest`, `check-site-examples`, `test-coverage`, `test-coverage-selftest`, `test-benchmarks`, `make-ci-minimum-supported-rust-version`, `make-github-pages`.

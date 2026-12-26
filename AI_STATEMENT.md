@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 1.11.0 |
-| Effective date | 2026-12-23 |
+| Version | 1.12.0 |
+| Effective date | 2026-12-26 |
 | Status | Active |
 | Author and owner | Joel Parker Henderson, maintainer |
 | Canonical location | `AI_STATEMENT.md` at the workspace root |
@@ -26,7 +26,7 @@ Directives Part 2 defines them: requirement, recommendation, permission.
 ## 1. Scope
 
 This document covers the use of AI tools in developing everything in this
-workspace: the code of all three published crates, the benchmarks, the fuzz
+workspace: the code of all six published crates, the benchmarks, the fuzz
 targets, the tests, the website under `er7-rust.github.io/`, the
 specifications under each crate's `spec/` and under the workspace
 [`spec/`](spec/), and this document itself.
@@ -175,7 +175,7 @@ cargo +1.98 check --workspace --all-targets       # the MSRV floor
   an assumption.
 - **The empty dependency table, enforced by a test.**
   `the_crate_has_no_runtime_dependencies` fails if anything is added to
-  `er7`'s `[dependencies]`. A supply-chain rule that only lives in prose is
+  `er7-core`'s `[dependencies]`. A supply-chain rule that only lives in prose is
   a rule a future session can talk itself out of.
 - **Fuzz targets** — nine of them, listed in
   [`er7-core/spec/13-testing-strategy`](er7-core/spec/13-testing-strategy/index.md)
@@ -277,8 +277,8 @@ not two documents that have to be reconciled by a reader.
 
 Two more, specific to this domain:
 
-- AI **shall not** be used to add a dependency to any of the three crates.
-  The counts are zero, one, and two, each justified by name in
+- AI **shall not** be used to add a dependency to any of the six published
+  crates. The counts are zero, one, two, and three, each justified by name in
   [§1.1](spec/01-family-policy/index.md); changing one is a decision, not
   a convenience.
 - AI **shall not** generate a sample, fixture, or example by paraphrasing a
@@ -376,6 +376,7 @@ FerroEHR project, whose AI statement is the structural model for this one.
 | 1.9.0 | 2026-11-20 | §13's tooling trigger: the tool inventory now names Codex by OpenAI as well as Claude Code by Anthropic. Publishing moved from a long-lived local crates.io token to a protected, manually dispatched GitHub OIDC workflow; the crates require Trusted Publishing, and an agent may dispatch the workflow but cannot approve its `release` environment. §§5, 6, and 11 and Annex B now describe that actual authority boundary. |
 | 1.10.0 | 2026-12-15 | §7 updated per §13's factual-claim trigger: `er7-core/fuzz/` grew from seven fuzz targets to eight with `batch_readers` covering `split_messages` and `read_messages`. |
 | 1.11.0 | 2026-12-23 | §7 updated per §13's factual-claim trigger: `er7-core/fuzz/` grew from eight fuzz targets to nine with `redact` covering `er7-redact`. |
+| 1.12.0 | 2026-12-26 | §§1, 7, and 11 updated per §13's factual-claim trigger: the workspace publishes six crates rather than three after the `er7-core`, `er7-cli`, and `er7-fake` split; the zero-dependency test guards `er7-core` rather than `er7`; and §1.1's fixed dependency counts are zero, one, two, and three. |
 
 ## Annex B. Machine-readable summary
 
@@ -384,8 +385,8 @@ is authoritative where the two could ever disagree.
 
 ```yaml
 ai-statement:
-  version: 1.11.0
-  last-updated: 2026-12-15
+  version: 1.12.0
+  last-updated: 2026-12-26
   vocabulary: w3c-ai-content-disclosure
   disclosure-default: ai-generated
   tools:

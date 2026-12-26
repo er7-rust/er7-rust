@@ -60,8 +60,8 @@ excludes the two benchmark-only crates, and evaluates merged LCOV source-line
 records. The merge matters because LLVM otherwise counts copies of the same
 generic and linked function in every test and example binary, including
 zero-test example harnesses. A passing result means every executable source
-line in `er7-core/src`, `er7-redact/src`, and `serde-er7/src` ran in at least one
-target; no source module is excluded.
+line in `er7-core/src`, `er7-redact/src`, `serde-er7/src`, `er7-cli/src`, and `er7-fake/src` ran in at least one
+target (`er7/src` is re-exports only, with no executable lines); no source module is excluded.
 
 Clippy's pedantic lints are on (`[lints.clippy] pedantic = "warn"`) and the
 checks run with `-D warnings`, so a pedantic finding fails the build like
@@ -71,7 +71,7 @@ or across the whole workspace with `--workspace`.
 ### No unsafe code, anywhere
 
 **Every crate root in this workspace carries `#![forbid(unsafe_code)]`** —
-the three libraries, both binaries, every example, each benchmark crate
+all six published libraries, both binaries, every example, each benchmark crate
 and its bench target, and each fuzz target.
 
 `forbid` rather than `deny` is the point. A `deny` can be turned off by an

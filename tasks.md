@@ -32,6 +32,29 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Documentation and spec harmonization, 2026-12-26
+
+- [x] **Harmonize six-crate, coverage, Trusted Publishing, `apt`, and Podman
+      claims across root documents, specs, the maintainer skill, the site, and
+      both `llms.{txt,json}` maps.** Updated `index.md`, `CITATION.cff`,
+      `AI_STATEMENT.md` (1.12.0), `SECURITY.md` (including both six-crate grep
+      commands and `er7-cli`'s three dependencies), `MAINTAINERS.md`,
+      `GOVERNANCE.md` (six-crate `rustdoc` loop), `NEWS.md` (boilerplate and
+      facts only; dated entries untouched), `docs/which-crate/index.md`,
+      `spec/01-family-policy/index.md`,
+      `er7-core/spec/13-testing-strategy/index.md`,
+      `er7-redact/spec/11-testing-strategy/index.md`,
+      `spec/post-quantum-cryptography/inventory/index.md`,
+      `spec/trusted-publishing/index.md`,
+      `er7-rust-maintainer-skill/SKILL.md`,
+      `er7-rust.github.io/src/routes/{news,getting-started,install}/+page.svelte`,
+      `llms.{txt,json}`, `er7-rust.github.io/static/llms.{txt,json}`, and
+      `spec/llms-json-and-llms-txt/index.md`. Verified with JSON validation,
+      `bin/check-trademarks`, `bin/check-links-selftest`, `bin/check-links`,
+      `bin/check-cryptography`, `bin/check-containers-selftest`,
+      `bin/check-containers`, the updated `SECURITY.md` grep commands,
+      `bin/test-ci-local`, `bin/ci-local --fast`, and `pnpm check && pnpm build`.
+
 ### Podman containerization, 2026-12-25
 
 - [x] **Implement `spec/containerization-with-podman/index.md` (§21, P1–P10).**

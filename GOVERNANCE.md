@@ -93,9 +93,9 @@ The same path for everyone, maintainer included:
    cargo test --workspace
    cargo clippy --workspace --all-targets -- -D warnings
    cargo fmt --check
-   cargo rustdoc -p er7 --lib -- -D warnings -D missing-docs
-   cargo rustdoc -p er7-redact --lib -- -D warnings -D missing-docs
-   cargo rustdoc -p serde-er7 --lib -- -D warnings -D missing-docs
+   for c in er7 er7-core er7-redact serde-er7 er7-cli er7-fake; do
+       cargo rustdoc -p "$c" --lib -- -D warnings -D missing-docs
+   done
    cargo +1.98 check --workspace --all-targets
    bin/check-trademarks
    ```

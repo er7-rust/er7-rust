@@ -31,6 +31,8 @@
       "links": [
         { "title": "Homebrew", "url": "https://er7-rust.github.io/install/#homebrew", "description": "On macOS or Linux, `brew install er7-rust/tap/er7`. Installs a prebuilt binary; no Rust needed." },
         { "title": "winget", "url": "https://er7-rust.github.io/install/#winget", "description": "On Windows, `winget install er7`. Not available yet: it is awaiting Microsoft's review, so use cargo until it is published." },
+        { "title": "apt", "url": "https://er7-rust.github.io/install/#apt", "description": "On Debian or Ubuntu, no apt repository is published yet; the package can be built from a checkout." },
+        { "title": "Podman", "url": "https://er7-rust.github.io/install/#podman", "description": "No public container registry image is published yet; build and test rootless FROM scratch static OCI images for er7 and er7-redact from a checkout with bin/container-build and bin/container-test." },
         { "title": "cargo", "url": "https://er7-rust.github.io/install/#cargo", "description": "On any platform with Rust, `cargo install er7-cli`. The separate er7-redact command installs with `cargo install er7-redact`." }
       ]
     },
@@ -52,8 +54,11 @@
       "links": [
         { "title": "GitHub repository", "url": "https://github.com/er7-rust/er7-rust", "description": "Source for all the crates: specifications (one file per section, the single source of truth for behaviour), examples, and tests." },
         { "title": "er7 on crates.io", "url": "https://crates.io/crates/er7", "description": "The published crate; API reference at https://docs.rs/er7/." },
+        { "title": "er7-core on crates.io", "url": "https://crates.io/crates/er7-core", "description": "The published zero-dependency core crate; API reference at https://docs.rs/er7-core/." },
         { "title": "er7-redact on crates.io", "url": "https://crates.io/crates/er7-redact", "description": "The published crate; API reference at https://docs.rs/er7-redact/." },
-        { "title": "serde-er7 on crates.io", "url": "https://crates.io/crates/serde-er7", "description": "The published crate; API reference at https://docs.rs/serde-er7/." }
+        { "title": "serde-er7 on crates.io", "url": "https://crates.io/crates/serde-er7", "description": "The published crate; API reference at https://docs.rs/serde-er7/." },
+        { "title": "er7-cli on crates.io", "url": "https://crates.io/crates/er7-cli", "description": "The published er7 command crate; API reference at https://docs.rs/er7-cli/." },
+        { "title": "er7-fake on crates.io", "url": "https://crates.io/crates/er7-fake", "description": "The published synthetic-message crate; API reference at https://docs.rs/er7-fake/." }
       ]
     },
     {
