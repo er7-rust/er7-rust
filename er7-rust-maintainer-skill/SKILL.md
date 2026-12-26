@@ -37,12 +37,12 @@ straight to the code.
 - Each crate has `AGENTS.md`, `AGENTS/*.md` topic guides (architecture, conventions, release, safety, spec-driven-development, testing, workflows), `spec/NN-*/`, `docs/`, `examples/`, `fuzz/` (er7), `tests/`.
 - Workspace-level specs: `spec/` (family-policy, agent-skills, rust-checked-arithmetic, trusted-publishing, hl7-trademarks-fair-use, software-bills-of-materials, tests/optimizations, ...). Plan/tasks: `plan.md`, `tasks.md`; per-crate backlog in `er7-core/spec/17-open-tasks`, `er7-redact/spec/15-open-tasks`, and `serde-er7/spec/09-roadmap-and-open-questions`.
 - Site: `er7-rust.github.io/` (pnpm; `make site-dev`, `make site-check`; deployed by `er7-rust.github.io/.github/workflows/deploy.yml`).
-- Scripts in `bin/`: `ci-changes`, `ci-local`, `test-ci-local`, `install-hooks`, `check-trademarks`, `check-links`, `check-links-selftest`, `check-cryptography`, `check-sboms`, `generate-sboms`, `check-packaged-consumer`, `check-packaged-consumer-selftest`, `check-site-examples`, `test-coverage`, `test-coverage-selftest`, `test-benchmarks`, `make-ci-minimum-supported-rust-version`, `make-github-pages`.
+- Scripts in `bin/`: `ci-changes`, `ci-local`, `test-ci-local`, `install-hooks`, `check-trademarks`, `check-links`, `check-links-selftest`, `check-cryptography`, `check-containers`, `check-containers-selftest`, `container-build`, `container-cache`, `container-test`, `container-scan`, `container-sign`, `container-verify`, `container-publish`, `container-update-digests`, `container-test-independence`, `check-sboms`, `generate-sboms`, `check-packaged-consumer`, `check-packaged-consumer-selftest`, `check-site-examples`, `test-coverage`, `test-coverage-selftest`, `test-benchmarks`, `make-ci-minimum-supported-rust-version`, `make-github-pages`.
 - CI: `.github/workflows/{ci,audit,publish}.yml` (and `er7-rust.github.io/.github/workflows/deploy.yml`).
 
 ## Make targets
 
-`make help` lists them: `smoke`, `test-changed`, `ci-fast`, `test-ci-local`, `install-hooks`, `check-trademarks`, `check-links`, `check-cryptography`, `check-site-examples`, `test-coverage` (100% published-source line coverage via cargo-llvm-cov), `ci-minimum-supported-rust-version` (N-2 and N-1), `github-pages` / `publish` (push monorepo, then split the site subdir to the `github-pages` remote), `site-dev`, `site-check`, `test-benchmarks`.
+`make help` lists them: `smoke`, `test-changed`, `ci-fast`, `test-ci-local`, `install-hooks`, `check-trademarks`, `check-links`, `check-cryptography`, `check-containers`, `check-site-examples`, `test-coverage` (100% published-source line coverage via cargo-llvm-cov), `ci-minimum-supported-rust-version` (N-2 and N-1), `github-pages` / `publish` (push monorepo, then split the site subdir to the `github-pages` remote), `site-dev`, `site-check`, `test-benchmarks`.
 
 ## The one discipline that binds every change
 

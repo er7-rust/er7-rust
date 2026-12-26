@@ -1,0 +1,336 @@
+#!/bin/sh
+# Build rootless Podman FROM scratch OCI images for er7 and er7-redact,
+# export portable OCI archives, and generate CycloneDX 1.7 SBOMs, SLSA v1.0
+# provenance statements, and SHA256SUMS.
+#
+# Usage: bin/container-build [--platform linux/amd64|linux/arm64] [--offline] [--outdir DIR]
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+
+detect_platform() {
+    case "$(uname -m)" in
+        x86_64|amd64)  echo "linux/amd64" ;;
+        arm64|aarch64) echo "linux/arm64" ;;
+        *) echo "container-build: unsupported host architecture: $(uname -m)" >&2; exit 2 ;;
+    esac
+}
+
+platform=$(detect_platform)
+offline=0
+outdir="$root/target/containers"
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --platform)
+            [ "$#" -ge 2 ] || { echo "container-build: --platform requires a value" >&2; exit 2; }
+            platform=$2
+            shift 2
+            ;;
+        --offline)
+            offline=1
+            shift
+            ;;
+        --outdir)
+            [ "$#" -ge 2 ] || { echo "container-build: --outdir requires a value" >&2; exit 2; }
+            outdir=$2
+            shift 2
+            ;;
+        -h|--help)
+            sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "container-build: unknown argument: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+case "$platform" in
+    linux/amd64) arch=amd64; triple=x86_64-unknown-linux-musl ;;
+    linux/arm64) arch=arm64; triple=aarch64-unknown-linux-musl ;;
+    *) echo "container-build: unsupported platform: $platform" >&2; exit 2 ;;
+esac
+
+mkdir -p "$outdir"
+outdir=$(CDPATH='' cd -- "$outdir" && pwd)
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/er7-container-build.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
+
+if [ "$offline" -eq 1 ]; then
+    # Block every registry in offline mode so nothing can reach the network.
+    cat > "$tmpdir/registries.conf" <<'EOF'
+unqualified-search-registries = []
+
+[[registry]]
+location = "*"
+blocked = true
+EOF
+    base_image=$(sed -n 's/^FROM \([^ ]*\) AS builder$/\1/p' "$root/Containerfile" | head -n 1)
+    if [ -n "$base_image" ] && ! podman image exists "$base_image" 2>/dev/null; then
+        if [ -f "$root/.container-cache/base-image-$arch.oci.tar" ]; then
+            podman load -i "$root/.container-cache/base-image-$arch.oci.tar" >/dev/null
+        fi
+    fi
+    build_extra_flags="--no-cache --pull=never --network=none"
+else
+    cat > "$tmpdir/registries.conf" <<'EOF'
+unqualified-search-registries = []
+
+[[registry]]
+location = "docker.io"
+blocked = true
+
+[[registry]]
+location = "registry-1.docker.io"
+blocked = true
+
+[[registry]]
+location = "gcr.io"
+blocked = true
+
+[[registry]]
+location = "mirror.gcr.io"
+blocked = true
+
+[[registry]]
+location = "pkg.dev"
+blocked = true
+
+[[registry]]
+location = "cgr.dev"
+blocked = true
+EOF
+    build_extra_flags=""
+fi
+
+export CONTAINERS_REGISTRIES_CONF="$tmpdir/registries.conf"
+
+er7_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/er7-cli/Cargo.toml" | head -n 1)
+redact_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/er7-redact/Cargo.toml" | head -n 1)
+
+if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
+    SOURCE_DATE_EPOCH=$(GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git log -1 --format=%ct 2>/dev/null || echo 0)
+    export SOURCE_DATE_EPOCH
+fi
+git_commit=$(GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git rev-parse HEAD 2>/dev/null || echo "unknown")
+
+build_one() {
+    name=$1
+    target_stage=$2
+    version=$3
+    crate=$4
+    tag="localhost/${name}:${version}"
+    archive="${outdir}/${name}-${version}-linux-${arch}.oci.tar"
+    sbom="${outdir}/${name}-${version}-linux-${arch}.cdx.json"
+    prov="${outdir}/${name}-${version}-linux-${arch}.provenance.intoto.json"
+
+    echo "==> Building ${tag} (${platform}, offline=${offline})"
+    # shellcheck disable=SC2086
+    podman build --format oci --layers=false --force-rm --platform "$platform" \
+        --target "$target_stage" \
+        --tag "$tag" \
+        --build-arg "TARGETARCH=${arch}" \
+        $build_extra_flags \
+        -f "$root/Containerfile" "$root"
+
+    rm -f "$archive"
+    podman save --format oci-archive -o "$archive" "$tag"
+    echo "==> Saved OCI archive: ${archive}"
+
+    # Extract verified OCI manifest digest and emit CycloneDX 1.7 SBOM + SLSA v1.0 provenance.
+    python3 - "$root" "$archive" "$sbom" "$prov" "$name" "$version" "$crate" "$arch" "$triple" "$git_commit" "$SOURCE_DATE_EPOCH" "$offline" <<'PY'
+import datetime, hashlib, json, os, re, subprocess, sys, tarfile
+
+(root, archive, sbom_path, prov_path, name, version, crate, arch, triple,
+ git_commit, epoch_str, offline_flag) = sys.argv[1:]
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+# 1. Verify OCI archive layout and extract manifest digest.
+with tarfile.open(archive, "r:*") as tf:
+    names = set(tf.getnames())
+    if "oci-layout" not in names or "index.json" not in names:
+        sys.exit(f"container-build: invalid OCI archive (missing oci-layout/index.json): {archive}")
+    index = json.loads(tf.extractfile("index.json").read().decode("utf-8"))
+    manifests = index.get("manifests") or []
+    if not manifests:
+        sys.exit(f"container-build: OCI archive index.json has no manifests: {archive}")
+    manifest_digest = manifests[0]["digest"]
+    if not manifest_digest.startswith("sha256:"):
+        sys.exit(f"container-build: unsupported manifest digest format: {manifest_digest}")
+    manifest_hex = manifest_digest.split(":", 1)[1]
+    blob_path = f"blobs/sha256/{manifest_hex}"
+    manifest_bytes = tf.extractfile(blob_path).read()
+    actual_hex = hashlib.sha256(manifest_bytes).hexdigest()
+    if actual_hex != manifest_hex:
+        sys.exit(f"container-build: manifest blob hash mismatch: {actual_hex} != {manifest_hex}")
+    manifest = json.loads(manifest_bytes.decode("utf-8"))
+    for entry in [manifest["config"]] + manifest.get("layers", []):
+        d = entry["digest"].split(":", 1)[1]
+        data = tf.extractfile(f"blobs/sha256/{d}").read()
+        if hashlib.sha256(data).hexdigest() != d:
+            sys.exit(f"container-build: inner blob hash mismatch for {d}")
+
+archive_sha = sha256_file(archive)
+lock_sha = sha256_file(os.path.join(root, "Cargo.lock"))
+cf_text = open(os.path.join(root, "Containerfile"), encoding="utf-8").read()
+base_image = re.search(r"^FROM (\S+) AS builder$", cf_text, re.M).group(1)
+base_name, base_digest = base_image.split("@", 1)
+env_pins = dict(re.findall(r"\b([A-Z0-9_]+(?:VERSION|SHA256[A-Z0-9_]*))=([^\s\\]+)", cf_text))
+
+# 2. Walk Cargo metadata for exact normal + build dependencies on the target triple.
+meta = json.loads(
+    subprocess.check_output(
+        ["cargo", "metadata", "--locked", "--filter-platform", triple, "--format-version", "1"],
+        cwd=root,
+    )
+)
+pkgs = {p["id"]: p for p in meta["packages"]}
+nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
+root_ids = [i for i, p in pkgs.items() if p["name"] == crate and p["source"] is None]
+seen = set()
+pending = list(root_ids)
+while pending:
+    cur = pending.pop()
+    if cur in seen:
+        continue
+    seen.add(cur)
+    for dep in nodes[cur]["deps"]:
+        if any(k["kind"] in (None, "build") for k in dep["dep_kinds"]):
+            pending.append(dep["pkg"])
+
+components = []
+for pid in sorted(seen, key=lambda i: (pkgs[i]["name"], pkgs[i]["version"])):
+    p = pkgs[pid]
+    comp = {
+        "type": "library",
+        "name": p["name"],
+        "version": p["version"],
+        "purl": f"pkg:cargo/{p['name']}@{p['version']}",
+    }
+    if p.get("license"):
+        comp["licenses"] = [{"expression": p["license"]}]
+    components.append(comp)
+components.append({
+    "type": "library",
+    "name": "musl",
+    "version": "static-via-rustc",
+    "licenses": [{"expression": "MIT"}],
+})
+
+ts = datetime.datetime.fromtimestamp(int(epoch_str), tz=datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+sbom = {
+    "bomFormat": "CycloneDX",
+    "specVersion": "1.7",
+    "version": 1,
+    "metadata": {
+        "timestamp": ts,
+        "tools": {
+            "components": [
+                {"type": "application", "name": "er7-container-build", "version": "1"}
+            ]
+        },
+        "component": {
+            "type": "container",
+            "name": name,
+            "version": version,
+            "purl": f"pkg:oci/{name}@sha256:{manifest_hex}?arch={arch}&os=linux",
+            "hashes": [
+                {"alg": "SHA-256", "content": manifest_hex}
+            ],
+            "properties": [
+                {"name": "er7:oci:manifest_digest", "value": manifest_digest},
+                {"name": "er7:oci:archive_sha256", "value": archive_sha},
+                {"name": "er7:rust:target", "value": triple},
+                {"name": "er7:rust:version", "value": env_pins.get("RUST_VERSION", "")},
+                {"name": "er7:cargo_auditable:version", "value": env_pins.get("CARGO_AUDITABLE_VERSION", "")},
+            ],
+        },
+    },
+    "components": components,
+}
+with open(sbom_path, "w", encoding="utf-8") as fh:
+    json.dump(sbom, fh, indent=2, sort_keys=False)
+    fh.write("\n")
+
+# 3. Emit SLSA v1.0 / in-toto Statement v1 provenance bound to the OCI manifest digest.
+prov = {
+    "_type": "https://in-toto.io/Statement/v1",
+    "subject": [
+        {
+            "name": f"{name}:{version}-linux-{arch}",
+            "digest": {
+                "sha256": manifest_hex,
+                "ociArchiveSha256": archive_sha,
+            },
+        }
+    ],
+    "predicateType": "https://slsa.dev/provenance/v1",
+    "predicate": {
+        "buildDefinition": {
+            "buildType": "https://er7-rust.github.io/spec/containerization-with-podman/v1",
+            "externalParameters": {
+                "containerfile": "Containerfile",
+                "targetStage": name,
+                "platform": f"linux/{arch}",
+                "rustTarget": triple,
+                "offline": offline_flag == "1",
+            },
+            "resolvedDependencies": [
+                {
+                    "uri": f"git+https://github.com/er7-rust/er7-rust@{git_commit}",
+                    "digest": {"gitCommit": git_commit},
+                },
+                {
+                    "uri": f"oci://{base_name}",
+                    "digest": {"sha256": base_digest.split(":", 1)[1]},
+                },
+                {
+                    "uri": "file://Cargo.lock",
+                    "digest": {"sha256": lock_sha},
+                },
+            ],
+        },
+        "runDetails": {
+            "builder": {
+                "id": "https://github.com/er7-rust/er7-rust/blob/main/bin/container-build",
+            },
+            "metadata": {
+                "finishedOn": ts,
+            },
+            "toolPins": env_pins,
+        },
+    },
+}
+with open(prov_path, "w", encoding="utf-8") as fh:
+    json.dump(prov, fh, indent=2, sort_keys=False)
+    fh.write("\n")
+print(f"    manifest={manifest_digest} components={len(components)}")
+PY
+}
+
+build_one er7 er7 "$er7_version" er7-cli
+build_one er7-redact er7-redact "$redact_version" er7-redact
+
+# Refresh SHA256SUMS for every artifact in outdir.
+(
+    cd "$outdir"
+    rm -f SHA256SUMS
+    files=""
+    for f in *.oci.tar *.cdx.json *.provenance.intoto.json; do
+        [ -f "$f" ] || continue
+        files="${files}${files:+ }$f"
+    done
+    # shellcheck disable=SC2086
+    shasum -a 256 $files > SHA256SUMS
+)
+echo "==> Wrote $outdir/SHA256SUMS"

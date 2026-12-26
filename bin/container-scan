@@ -1,0 +1,167 @@
+#!/bin/sh
+# Scan OCI image archives with Trivy using an explicit non-Google DB repository,
+# verify non-zero static Rust (.dep-v0) scanner coverage, block fixable
+# HIGH/CRITICAL findings and known exploited vulnerabilities, and enforce
+# documented, non-expired exceptions for any remaining HIGH/CRITICAL findings.
+#
+# Usage:
+#   bin/container-scan [--offline] [--exceptions FILE] OCI_ARCHIVE...
+#   bin/container-scan --evaluate-json REPORT.json [--exceptions FILE] [--min-rust-pkgs N]
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+offline=0
+exceptions="$root/container-vuln-exceptions.json"
+eval_json=""
+min_rust_pkgs=""
+archives=""
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --offline)
+            offline=1
+            shift
+            ;;
+        --exceptions)
+            [ "$#" -ge 2 ] || { echo "container-scan: --exceptions requires a value" >&2; exit 2; }
+            exceptions=$2
+            shift 2
+            ;;
+        --evaluate-json)
+            [ "$#" -ge 2 ] || { echo "container-scan: --evaluate-json requires a value" >&2; exit 2; }
+            eval_json=$2
+            shift 2
+            ;;
+        --min-rust-pkgs)
+            [ "$#" -ge 2 ] || { echo "container-scan: --min-rust-pkgs requires a value" >&2; exit 2; }
+            min_rust_pkgs=$2
+            shift 2
+            ;;
+        -h|--help)
+            sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        -*)
+            echo "container-scan: unknown option: $1" >&2
+            exit 2
+            ;;
+        *)
+            archives="${archives}${archives:+ }$1"
+            shift
+            ;;
+    esac
+done
+
+evaluate_report() {
+    report_file=$1
+    min_pkgs=$2
+    label=$3
+    python3 - "$report_file" "$exceptions" "$min_pkgs" "$label" <<'PY'
+import datetime, json, sys
+
+report_path, exc_path, min_pkgs_str, label = sys.argv[1:]
+min_pkgs = int(min_pkgs_str)
+report = json.load(open(report_path, encoding="utf-8"))
+exc_data = json.load(open(exc_path, encoding="utf-8")) if exc_path else {"exceptions": []}
+
+today = datetime.date.today()
+active_exceptions = {}
+for item in exc_data.get("exceptions", []):
+    for field in ("id", "reason", "owner", "mitigation", "expiry"):
+        if not isinstance(item.get(field), str) or not item[field].strip():
+            sys.exit(f"container-scan: invalid exception missing '{field}': {item}")
+    exp = datetime.date.fromisoformat(item["expiry"])
+    if exp < today:
+        sys.exit(f"container-scan: expired exception {item['id']} (expired {item['expiry']})")
+    active_exceptions[item["id"]] = item
+
+results = report.get("Results") or []
+rust_pkgs = 0
+for r in results:
+    if r.get("Type") == "rustbinary":
+        rust_pkgs += len(r.get("Packages") or [])
+
+if rust_pkgs < min_pkgs:
+    sys.exit(
+        f"container-scan: {label}: insufficient rustbinary coverage: "
+        f"found {rust_pkgs} package(s), expected >= {min_pkgs} "
+        f"(check cargo-auditable .dep-v0 metadata before trusting zero findings)"
+    )
+
+blockers = []
+for r in results:
+    for secret in r.get("Secrets") or []:
+        blockers.append(f"SECRET {secret.get('RuleID', 'unknown')} in {r.get('Target', '')}")
+    for mis in r.get("Misconfigurations") or []:
+        sev = (mis.get("Severity") or "").upper()
+        if sev in ("HIGH", "CRITICAL"):
+            blockers.append(f"MISCONFIG {sev} {mis.get('ID', '')}")
+    for v in r.get("Vulnerabilities") or []:
+        vid = v.get("VulnerabilityID") or "unknown"
+        sev = (v.get("Severity") or "").upper()
+        fixed = (v.get("FixedVersion") or "").strip()
+        kev = bool(v.get("ExploitAvailable") or v.get("KEV") or "CISA" in str(v.get("DataSource", "")))
+        pkg = v.get("PkgName") or ""
+        if kev:
+            blockers.append(f"KEV {vid} ({sev}) in {pkg} — known exploited vulnerabilities cannot be waived")
+        elif sev in ("HIGH", "CRITICAL"):
+            if fixed:
+                blockers.append(f"FIXABLE {sev} {vid} in {pkg} (fixed in {fixed})")
+            elif vid not in active_exceptions:
+                blockers.append(f"UNREVIEWED {sev} {vid} in {pkg} (no active exception in {exc_path})")
+
+if blockers:
+    print(f"container-scan: FAIL ({label}):", file=sys.stderr)
+    for b in blockers:
+        print(f"  {b}", file=sys.stderr)
+    sys.exit(1)
+
+print(f"container-scan: ok ({label}, rustbinary packages={rust_pkgs})")
+PY
+}
+
+if [ -n "$eval_json" ]; then
+    evaluate_report "$eval_json" "${min_rust_pkgs:-1}" "$eval_json"
+    exit 0
+fi
+
+[ -n "$archives" ] || { echo "usage: bin/container-scan [--offline] [--exceptions FILE] OCI_ARCHIVE..." >&2; exit 2; }
+command -v trivy >/dev/null 2>&1 || { echo "container-scan: trivy is not installed" >&2; exit 1; }
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/er7-container-scan.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
+
+for archive in $archives; do
+    [ -f "$archive" ] || { echo "container-scan: archive not found: $archive" >&2; exit 2; }
+    base=$(basename "$archive")
+    case "$base" in
+        er7-redact-*) floor=2 ;;
+        er7-*)        floor=5 ;;
+        *)            floor=1 ;;
+    esac
+    report="$tmpdir/${base}.trivy.json"
+    oci_dir="$tmpdir/oci-${base}"
+    mkdir -p "$oci_dir"
+    tar -xf "$archive" -C "$oci_dir"
+    echo "==> Scanning ${base} (expect >= ${floor} rustbinary packages)"
+    # Explicitly override Trivy's default mirror.gcr.io/aquasec/trivy-db:2.
+    # Extract the OCI archive to a directory because Trivy expects an OCI layout dir.
+    if [ "$offline" -eq 1 ]; then
+        trivy image --input "$oci_dir" \
+            --db-repository ghcr.io/aquasecurity/trivy-db:2 \
+            --skip-db-update --offline-scan \
+            --scanners vuln,secret,misconfig \
+            --pkg-types os,library \
+            --list-all-pkgs \
+            --format json --output "$report"
+    else
+        trivy image --input "$oci_dir" \
+            --db-repository ghcr.io/aquasecurity/trivy-db:2 \
+            --scanners vuln,secret,misconfig \
+            --pkg-types os,library \
+            --list-all-pkgs \
+            --format json --output "$report"
+    fi
+    rm -rf "$oci_dir"
+    evaluate_report "$report" "$floor" "$base"
+done

@@ -235,7 +235,12 @@ if [ "$rust" = "true" ] || [ "$ci" = "true" ] || [ "$site" = "true" ]; then
 	run_step "cryptography" "$root/bin/check-cryptography"
 fi
 
+if [ "$docs" = "true" ] || [ "$scripts" = "true" ] || [ "$ci" = "true" ]; then
+	run_step "containers" "$root/bin/check-containers"
+fi
+
 if [ "$scripts" = "true" ] || [ "$ci" = "true" ]; then
+	run_step "check-containers-selftest" "$root/bin/check-containers-selftest"
 	if [ "${CI_LOCAL_IN_TEST_CI_LOCAL:-0}" != "1" ]; then
 		run_step "test-ci-local" "$root/bin/test-ci-local"
 	fi

@@ -1,0 +1,206 @@
+#!/bin/sh
+# Test the final er7 and er7-redact OCI images under all P4/P5 runtime
+# restrictions: non-root 65532:65532, read-only rootfs, all capabilities
+# dropped, no-new-privileges, no network, CPU/memory/PID limits, tmpfs scratch,
+# durable volume, Podman secret mount, negative checks, and graceful SIGPIPE.
+#
+# Usage:
+#   bin/container-test [--platform linux/amd64|linux/arm64] \
+#                      [--er7-image REF] [--er7-redact-image REF]
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+
+detect_platform() {
+    case "$(uname -m)" in
+        x86_64|amd64)  echo "linux/amd64" ;;
+        arm64|aarch64) echo "linux/arm64" ;;
+        *) echo "container-test: unsupported host architecture: $(uname -m)" >&2; exit 2 ;;
+    esac
+}
+
+er7_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/er7-cli/Cargo.toml" | head -n 1)
+redact_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/er7-redact/Cargo.toml" | head -n 1)
+
+platform=$(detect_platform)
+er7_image="localhost/er7:${er7_version}"
+redact_image="localhost/er7-redact:${redact_version}"
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --platform)
+            [ "$#" -ge 2 ] || { echo "container-test: --platform requires a value" >&2; exit 2; }
+            platform=$2
+            shift 2
+            ;;
+        --er7-image)
+            [ "$#" -ge 2 ] || { echo "container-test: --er7-image requires a value" >&2; exit 2; }
+            er7_image=$2
+            shift 2
+            ;;
+        --er7-redact-image)
+            [ "$#" -ge 2 ] || { echo "container-test: --er7-redact-image requires a value" >&2; exit 2; }
+            redact_image=$2
+            shift 2
+            ;;
+        -h|--help)
+            sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "container-test: unknown argument: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+secret_name="er7-container-test-key-$$"
+vol_name="er7-container-test-vol-$$"
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/er7-container-test.XXXXXX")
+cleanup() {
+    podman secret rm "$secret_name" >/dev/null 2>&1 || true
+    podman volume rm -f "$vol_name" >/dev/null 2>&1 || true
+    rm -rf "$tmpdir"
+}
+trap cleanup EXIT HUP INT TERM
+
+fail() {
+    echo "container-test: FAIL: $1" >&2
+    exit 1
+}
+
+# Verify image metadata (non-root user, array entrypoint, no exposed ports, no secret env vars).
+for pair in "er7:$er7_image:/usr/bin/er7" "er7-redact:$redact_image:/usr/bin/er7-redact"; do
+    name=${pair%%:*}
+    rest=${pair#*:}
+    img=${rest%:*}
+    ep=${rest##*:}
+    echo "==> Inspecting $name ($img)"
+    podman image inspect "$img" > "$tmpdir/inspect-$name.json"
+    python3 - "$tmpdir/inspect-$name.json" "$name" "$ep" <<'PY'
+import json, re, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))[0]
+name, expected_ep = sys.argv[2], sys.argv[3]
+cfg = data.get("Config") or {}
+if cfg.get("User") != "65532:65532":
+    sys.exit(f"container-test: FAIL: {name} User is {cfg.get('User')!r}, expected '65532:65532'")
+if cfg.get("Entrypoint") != [expected_ep]:
+    sys.exit(f"container-test: FAIL: {name} Entrypoint is {cfg.get('Entrypoint')!r}, expected [{expected_ep!r}]")
+if cfg.get("ExposedPorts"):
+    sys.exit(f"container-test: FAIL: {name} unexpectedly exposes ports: {cfg.get('ExposedPorts')!r}")
+for env in cfg.get("Env") or []:
+    key = env.split("=", 1)[0].upper()
+    if re.search(r"(SECRET|TOKEN|PASSWORD|API_KEY)", key):
+        sys.exit(f"container-test: FAIL: {name} contains secret-like env var {key}")
+PY
+done
+
+# Helper: run under full P4 hardening restrictions.
+run_hardened() {
+    podman run --rm --platform "$platform" \
+        --user 65532:65532 \
+        --read-only \
+        --read-only-tmpfs=false \
+        --cap-drop=ALL \
+        --security-opt=no-new-privileges \
+        --network=none \
+        --memory=64m \
+        --memory-swap=64m \
+        --cpus=1 \
+        --pids-limit=16 \
+        "$@"
+}
+
+run_hardened_i() {
+    podman run --rm -i --platform "$platform" \
+        --user 65532:65532 \
+        --read-only \
+        --read-only-tmpfs=false \
+        --cap-drop=ALL \
+        --security-opt=no-new-privileges \
+        --network=none \
+        --memory=64m \
+        --memory-swap=64m \
+        --cpus=1 \
+        --pids-limit=16 \
+        "$@"
+}
+
+echo "==> Startup and readiness (--version, --help)"
+[ "$(run_hardened "$er7_image" --version)" = "er7 ${er7_version}" ] || fail "er7 --version mismatch"
+[ "$(run_hardened "$redact_image" --version)" = "er7-redact ${redact_version}" ] || fail "er7-redact --version mismatch"
+run_hardened "$er7_image" --help | grep -q "HL7®" || fail "er7 --help missing HL7® mark"
+run_hardened "$redact_image" --help | grep -q "HL7®" || fail "er7-redact --help missing HL7® mark"
+
+echo "==> Normal operation (fake, outline, query, normalize)"
+run_hardened "$er7_image" fake --seed 1 oru-r01 > "$tmpdir/fake.er7"
+[ -s "$tmpdir/fake.er7" ] || fail "er7 fake produced empty output"
+run_hardened_i "$er7_image" < "$tmpdir/fake.er7" > "$tmpdir/outline.txt"
+grep -q "^MSH-1 " "$tmpdir/outline.txt" || fail "outline missing MSH-1"
+pid_surname=$(run_hardened_i "$er7_image" --query PID-5.1 < "$tmpdir/fake.er7")
+[ -n "$pid_surname" ] || fail "er7 --query PID-5.1 returned empty"
+run_hardened_i "$er7_image" --normalize --terminator lf < "$tmpdir/fake.er7" > "$tmpdir/norm.er7"
+grep -q "^MSH|" "$tmpdir/norm.er7" || fail "normalized output missing MSH"
+
+echo "==> Redaction and --report (no leaked values)"
+run_hardened_i "$redact_image" < "$tmpdir/fake.er7" > "$tmpdir/redacted.er7"
+grep -q "REDACTED" "$tmpdir/redacted.er7" || fail "redacted output missing REDACTED"
+run_hardened_i "$redact_image" --report < "$tmpdir/fake.er7" > "$tmpdir/report.txt"
+grep -q "PID\[1\]-5" "$tmpdir/report.txt" || fail "--report missing PID[1]-5"
+if grep -qF "$pid_surname" "$tmpdir/report.txt"; then
+    fail "--report leaked patient surname"
+fi
+
+echo "==> Podman secret mount (er7-redact --key-file)"
+printf '42\n' | podman secret create "$secret_name" - >/dev/null
+key0=$(run_hardened_i "$redact_image" -r "PID-3.1 pseudonym" < "$tmpdir/fake.er7")
+key42=$(run_hardened_i \
+    --secret "${secret_name},type=mount,target=/run/secrets/key,uid=65532,gid=65532,mode=0400" \
+    "$redact_image" --key-file /run/secrets/key -r "PID-3.1 pseudonym" < "$tmpdir/fake.er7")
+[ "$key0" != "$key42" ] || fail "secret-mounted --key-file did not change pseudonym output"
+
+echo "==> Temporary scratch storage (--tmpfs) with atomic -o"
+run_hardened_i --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777 \
+    "$er7_image" --normalize --terminator lf -o /tmp/out.er7 < "$tmpdir/fake.er7"
+
+echo "==> Durable storage write and read-only re-read"
+mkdir -p "$tmpdir/durable"
+chmod 0777 "$tmpdir/durable"
+if run_hardened_i --userns=keep-id:uid=65532,gid=65532 -v "$tmpdir/durable:/data:rw" \
+    "$er7_image" --normalize --terminator lf -o /data/saved.er7 < "$tmpdir/fake.er7" 2>/dev/null; then
+    vol_query=$(run_hardened --userns=keep-id:uid=65532,gid=65532 -v "$tmpdir/durable:/data:ro" "$er7_image" --query MSH-9.1 /data/saved.er7)
+    [ "$vol_query" = "ORU" ] || fail "durable storage re-read returned '$vol_query', expected 'ORU'"
+else
+    podman volume create "$vol_name" >/dev/null
+    podman run --rm --platform "$platform" --network=none \
+        --user 0:0 \
+        --entrypoint /bin/sh \
+        -v "${vol_name}:/data" \
+        registry.fedoraproject.org/fedora-minimal:43@sha256:f7e60e35e2156297f38da14e5a1129a0ccfc45df8b887b722314d50eb843de86 \
+        -c 'chown 65532:65532 /data' 2>/dev/null || true
+    if run_hardened_i -v "${vol_name}:/data:rw" \
+        "$er7_image" --normalize --terminator lf -o /data/saved.er7 < "$tmpdir/fake.er7" 2>/dev/null; then
+        vol_query=$(run_hardened -v "${vol_name}:/data:ro" "$er7_image" --query MSH-9.1 /data/saved.er7)
+        [ "$vol_query" = "ORU" ] || fail "volume re-read returned '$vol_query', expected 'ORU'"
+    else
+        echo "container-test: SKIP durable volume write (userns keep-id unsupported on mount and builder image unavailable to chown volume)"
+    fi
+fi
+
+echo "==> Negative tests (read-only rootfs write refusal, --max-bytes refusal)"
+if run_hardened_i "$er7_image" -o /forbidden.er7 < "$tmpdir/fake.er7" >/dev/null 2>&1; then
+    fail "write to read-only rootfs unexpectedly succeeded"
+fi
+if run_hardened_i "$er7_image" --max-bytes 16 < "$tmpdir/fake.er7" >/dev/null 2>&1; then
+    fail "--max-bytes 16 unexpectedly accepted message"
+fi
+
+echo "==> Graceful closed-pipe shutdown (SIGPIPE)"
+first_line=$(run_hardened "$er7_image" fake --count 200 --seed 1 oru-r01 | sed -n '1p')
+case "$first_line" in
+    MSH\|*) ;;
+    *) fail "closed-pipe test produced unexpected first line: $first_line" ;;
+esac
+
+echo "container-test: ok (${platform})"

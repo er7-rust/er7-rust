@@ -18,6 +18,7 @@ help:
 	@echo 'check-trademarks  enforce the HL7 fair-use rules across the tree'
 	@echo 'check-links       require every relative Markdown link to resolve'
 	@echo 'check-cryptography  require the inventory to name cryptographic packages'
+	@echo 'check-containers  enforce Podman container policy invariants (spec §21)'
 	@echo 'check-site-examples compile and run site Rust examples against packaged crates'
 	@echo 'test-coverage    require 100% published-source line coverage'
 	@echo 'ci-minimum-supported-rust-version  check the two supported older Rust minors'
@@ -60,6 +61,11 @@ check-links:
 .PHONY: check-cryptography
 check-cryptography:
 	@bin/check-cryptography
+
+# spec/containerization-with-podman/images/index.md (rules P1-P10).
+.PHONY: check-containers
+check-containers:
+	@bin/check-containers
 
 # Compile and run every Rust snippet on the site against packaged crates.
 .PHONY: check-site-examples

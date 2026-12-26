@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""Static policy checker for Podman containers (spec §21, rules P1-P10).
+
+Enforces Containerfile pinning, Docker/Google independence, FROM scratch
+runtime stages, non-root numeric USER, executable-form ENTRYPOINT, SHA-256
+verification on downloads, Rust toolchain alignment, exception hygiene,
+explicit non-Google Trivy DB flags, and dependency-inventory coverage.
+
+Usage: bin/check-containers [--root DIR]
+"""
+
+import argparse
+import datetime
+import json
+import os
+import re
+import sys
+import urllib.parse
+
+FORBIDDEN_HOSTS = (
+    "docker.io",
+    "registry-1.docker.io",
+    "index.docker.io",
+    "auth.docker.io",
+    "hub.docker.com",
+    "download.docker.com",
+    "production.cloudflare.docker.com",
+    "gcr.io",
+    "mirror.gcr.io",
+    "pkg.dev",
+    "googleapis.com",
+    "storage.googleapis.com",
+    "dl.google.com",
+    "cgr.dev",
+)
+
+FULLY_QUALIFIED_IMAGE_RE = re.compile(
+    r"^[a-z0-9.-]+(?::[0-9]+)?/[a-z0-9._/-]+:[^@\s]+@sha256:[0-9a-f]{64}$"
+)
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+FROM_RE = re.compile(r"^\s*FROM\s+(?:--[^\s]+\s+)*(\S+)(?:\s+AS\s+(\S+))?", re.IGNORECASE)
+URL_RE = re.compile(r"https://([A-Za-z0-9.-]+)(/[^\s\"'\\;]*)?")
+DOCKER_CMD_RE = re.compile(r"(?:^|[;&|]\s*|\s)docker\s+(?:build|run|pull|push|save|load|image|manifest|compose|login|logout|exec|cp|create|rm|prune)\b")
+
+
+def is_forbidden_host(host: str) -> bool:
+    h = host.lower().strip(".")
+    return any(h == f or h.endswith("." + f) for f in FORBIDDEN_HOSTS)
+
+
+def read_text(path: str) -> str:
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def check_containerfile(root: str, errors: list[str]) -> None:
+    cf_path = os.path.join(root, "Containerfile")
+    if not os.path.isfile(cf_path):
+        errors.append("Containerfile: missing")
+        return
+
+    text = read_text(cf_path)
+    lines = text.splitlines()
+
+    # Read rust-toolchain.toml channel
+    tc_path = os.path.join(root, "rust-toolchain.toml")
+    expected_rust = None
+    if os.path.isfile(tc_path):
+        m = re.search(r'(?m)^channel\s*=\s*"([^"]+)"', read_text(tc_path))
+        if m:
+            expected_rust = m.group(1)
+
+    m_rust = re.search(r"\bRUST_VERSION=([0-9]+\.[0-9]+\.[0-9]+)\b", text)
+    if not m_rust:
+        errors.append("Containerfile: missing RUST_VERSION=<semver> pin")
+    elif expected_rust and m_rust.group(1) != expected_rust:
+        errors.append(
+            f"Containerfile: RUST_VERSION={m_rust.group(1)} does not match rust-toolchain.toml channel {expected_rust}"
+        )
+
+    # Ensure every https:// URL in Containerfile uses an allowed host and appears in inventory.
+    inv_path = os.path.join(root, "spec", "containerization-with-podman", "images", "index.md")
+    inv_text = read_text(inv_path) if os.path.isfile(inv_path) else ""
+    if not inv_text:
+        errors.append("spec/containerization-with-podman/images/index.md: missing")
+
+    # Parse stages
+    stages: list[dict] = []
+    cur: dict | None = None
+    for idx, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        m_from = FROM_RE.match(line)
+        if m_from:
+            image, alias = m_from.group(1), (m_from.group(2) or f"stage-{len(stages)}")
+            cur = {
+                "line": idx,
+                "image": image,
+                "alias": alias,
+                "user": None,
+                "entrypoint": None,
+                "expose": [],
+                "body": [],
+            }
+            stages.append(cur)
+            if image != "scratch":
+                if not FULLY_QUALIFIED_IMAGE_RE.match(image):
+                    errors.append(
+                        f"Containerfile:{idx}: external image '{image}' must be fully qualified with tag and @sha256:<64-hex> digest"
+                    )
+                else:
+                    host = image.split("/", 1)[0].split(":", 1)[0]
+                    if is_forbidden_host(host):
+                        errors.append(
+                            f"Containerfile:{idx}: external image host '{host}' is forbidden (Docker/Google independence)"
+                        )
+                    base_ref = image.split("@", 1)[0].rsplit(":", 1)[0]
+                    if inv_text and base_ref not in inv_text:
+                        errors.append(
+                            f"Containerfile:{idx}: external image '{base_ref}' is not listed in spec/containerization-with-podman/images/index.md"
+                        )
+                # Require human-readable version comment on preceding line(s)
+                prev_window = "\n".join(lines[max(0, idx - 4) : idx - 1])
+                if "version" not in prev_window.lower():
+                    errors.append(
+                        f"Containerfile:{idx}: record the human-readable version alongside the digest for '{image}'"
+                    )
+            continue
+
+        if cur is None:
+            continue
+        cur["body"].append((idx, stripped))
+        upper = stripped.upper()
+        if upper.startswith("USER "):
+            cur["user"] = stripped[5:].strip()
+        elif upper.startswith("ENTRYPOINT "):
+            cur["entrypoint"] = stripped[11:].strip()
+        elif upper.startswith("EXPOSE "):
+            cur["expose"].append(stripped[7:].strip())
+
+        if upper.startswith("ARG ") and re.search(r"(SECRET|TOKEN|PASSWORD|KEY)", upper):
+            errors.append(f"Containerfile:{idx}: avoid passing secrets via ARG: {stripped}")
+
+    if not stages:
+        errors.append("Containerfile: no FROM stages found")
+        return
+
+    # Verify runtime stages (all scratch stages except export-only 'binaries')
+    runtime_stages = [s for s in stages if s["alias"] != "binaries" and s["image"] == "scratch"]
+    if not runtime_stages:
+        errors.append("Containerfile: expected at least one FROM scratch runtime stage")
+    if stages[-1]["image"] != "scratch":
+        errors.append("Containerfile: final default stage must use FROM scratch")
+
+    for s in runtime_stages:
+        if not s["user"] or not re.match(r"^[1-9][0-9]*:[1-9][0-9]*$", s["user"]):
+            errors.append(
+                f"Containerfile (stage {s['alias']}): USER must be explicit non-root numeric UID:GID (got {s['user']!r})"
+            )
+        if not s["entrypoint"] or not (s["entrypoint"].startswith("[") and s["entrypoint"].endswith("]")):
+            errors.append(
+                f"Containerfile (stage {s['alias']}): ENTRYPOINT must use JSON executable array form (got {s['entrypoint']!r})"
+            )
+        if s["expose"]:
+            errors.append(
+                f"Containerfile (stage {s['alias']}): unexpected EXPOSE directive(s): {s['expose']}"
+            )
+
+    # Check URLs and SHA-256 verification (skip OCI metadata LABEL lines)
+    for idx, line in enumerate(lines, start=1):
+        stripped = line.lstrip()
+        if stripped.startswith("#") or stripped.upper().startswith("LABEL ") or "org.opencontainers.image." in stripped:
+            continue
+        for m_url in URL_RE.finditer(line):
+            host = m_url.group(1)
+            if is_forbidden_host(host):
+                errors.append(f"Containerfile:{idx}: download host '{host}' is forbidden (Docker/Google independence)")
+            if inv_text and host not in inv_text:
+                errors.append(
+                    f"Containerfile:{idx}: download host '{host}' is not listed in spec/containerization-with-podman/images/index.md"
+                )
+    if "sha256sum -c" not in text:
+        errors.append("Containerfile: downloaded tools must be verified with 'sha256sum -c'")
+
+    # Check that every *_SHA256_* env pin is a valid 64-char hex digest
+    for m_pin in re.finditer(r"([A-Z0-9_]*SHA256[A-Z0-9_]*)=([^\s\\]+)", text):
+        if not SHA256_RE.match(m_pin.group(2)):
+            errors.append(f"Containerfile: {m_pin.group(1)} is not a 64-character lowercase SHA-256 hex digest")
+
+
+def check_containerignore(root: str, errors: list[str]) -> None:
+    ci_path = os.path.join(root, ".containerignore")
+    if not os.path.isfile(ci_path):
+        errors.append(".containerignore: missing")
+        return
+    entries = {
+        line.strip()
+        for line in read_text(ci_path).splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    }
+    for required in (".git", "target", ".env", "*.key", "*.pem"):
+        if required not in entries:
+            errors.append(f".containerignore: missing required exclusion '{required}'")
+
+
+def check_exceptions(root: str, errors: list[str]) -> None:
+    exc_path = os.path.join(root, "container-vuln-exceptions.json")
+    if not os.path.isfile(exc_path):
+        errors.append("container-vuln-exceptions.json: missing")
+        return
+    try:
+        data = json.loads(read_text(exc_path))
+    except json.JSONDecodeError as exc:
+        errors.append(f"container-vuln-exceptions.json: invalid JSON: {exc}")
+        return
+    exceptions = data.get("exceptions")
+    if not isinstance(exceptions, list):
+        errors.append("container-vuln-exceptions.json: 'exceptions' must be a list")
+        return
+    today = datetime.date.today()
+    for i, item in enumerate(exceptions):
+        if not isinstance(item, dict):
+            errors.append(f"container-vuln-exceptions.json: entry {i} must be an object")
+            continue
+        for field in ("id", "reason", "owner", "mitigation", "expiry"):
+            val = item.get(field)
+            if not isinstance(val, str) or not val.strip():
+                errors.append(f"container-vuln-exceptions.json: entry {i} missing non-empty '{field}'")
+        expiry = item.get("expiry")
+        if isinstance(expiry, str):
+            try:
+                exp_date = datetime.date.fromisoformat(expiry)
+                if exp_date < today:
+                    errors.append(
+                        f"container-vuln-exceptions.json: exception {item.get('id', i)} expired on {expiry}"
+                    )
+            except ValueError:
+                errors.append(
+                    f"container-vuln-exceptions.json: entry {i} expiry '{expiry}' must be ISO YYYY-MM-DD"
+                )
+
+
+def check_scripts_and_workflows(root: str, errors: list[str]) -> None:
+    scan_dirs = [os.path.join(root, "bin"), os.path.join(root, ".github", "workflows")]
+    for directory in scan_dirs:
+        if not os.path.isdir(directory):
+            continue
+        for entry in sorted(os.listdir(directory)):
+            path = os.path.join(directory, entry)
+            if not os.path.isfile(path):
+                continue
+            rel = os.path.relpath(path, root)
+            if rel in ("bin/check-containers", "bin/check-containers-selftest"):
+                continue
+            text = read_text(path)
+            for idx, line in enumerate(text.splitlines(), start=1):
+                stripped = line.strip()
+                if stripped.startswith("#"):
+                    continue
+                if DOCKER_CMD_RE.search(stripped):
+                    errors.append(f"{rel}:{idx}: calls Docker CLI instead of Podman: {stripped}")
+                if "trivy" in stripped and ("image " in stripped or "sbom " in stripped or "fs " in stripped):
+                    # Verify non-Google --db-repository is present on invocation block (within next 6 lines)
+                    block = "\n".join(text.splitlines()[idx - 1 : idx + 7])
+                    m_db = re.search(r"--db-repository[= ]+([^\s\"'\\]+)", block)
+                    if not m_db:
+                        errors.append(
+                            f"{rel}:{idx}: trivy scan must pass an explicit non-Google --db-repository"
+                        )
+                    else:
+                        db_host = urllib.parse.urlsplit("oci://" + m_db.group(1)).hostname or ""
+                        if is_forbidden_host(db_host):
+                            errors.append(
+                                f"{rel}:{idx}: trivy --db-repository '{m_db.group(1)}' uses forbidden host '{db_host}'"
+                            )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    args = parser.parse_args()
+    root = os.path.abspath(args.root)
+
+    errors: list[str] = []
+    check_containerfile(root, errors)
+    check_containerignore(root, errors)
+    check_exceptions(root, errors)
+    check_scripts_and_workflows(root, errors)
+
+    if errors:
+        print("Container policy check failed. See spec/containerization-with-podman/images/index.md.\n", file=sys.stderr)
+        for err in errors:
+            print(f"  {err}", file=sys.stderr)
+        print(f"\n{len(errors)} problem(s).", file=sys.stderr)
+        return 1
+
+    print("Container policy check passed: P1-P10 static invariants hold.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -68,7 +68,7 @@ jobs:
             sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
               /opt/hostedtoolcache/CodeQL /usr/local/share/powershell \
               /usr/local/lib/node_modules 2>/dev/null || true
-            docker image prune -af >/dev/null 2>&1 || true
+            sudo rm -rf /var/lib/docker /var/lib/containerd 2>/dev/null || true
             df -h /
           else
             echo "skipping disk cleanup: ${avail_kb} KiB free (>= 20 GiB)"
@@ -100,6 +100,10 @@ jobs:
         run: bin/winget-manifest-selftest
       - name: self-test the Debian package and apt repository builders
         run: bin/apt-selftest
+      - name: self-test the Podman container checks, scanner policy, and signing
+        run: bin/check-containers-selftest
+      - name: check Podman container policy invariants
+        run: bin/check-containers
       - name: clean phase 1's target/ before building criterion
         run: cargo clean
       # Phase 2: both benchmark crates share the criterion build.
@@ -223,7 +227,7 @@ jobs:
             sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
               /opt/hostedtoolcache/CodeQL /usr/local/share/powershell \
               /usr/local/lib/node_modules 2>/dev/null || true
-            docker image prune -af >/dev/null 2>&1 || true
+            sudo rm -rf /var/lib/docker /var/lib/containerd 2>/dev/null || true
             df -h /
           else
             echo "skipping disk cleanup: ${avail_kb} KiB free (>= 20 GiB)"
@@ -275,7 +279,7 @@ jobs:
             sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
               /opt/hostedtoolcache/CodeQL /usr/local/share/powershell \
               /usr/local/lib/node_modules 2>/dev/null || true
-            docker image prune -af >/dev/null 2>&1 || true
+            sudo rm -rf /var/lib/docker /var/lib/containerd 2>/dev/null || true
             df -h /
           else
             echo "skipping disk cleanup: ${avail_kb} KiB free (>= 20 GiB)"
@@ -435,3 +439,121 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm build
+
+  # Rootless Podman container build, offline rebuild, Trivy scan (non-Google DB),
+  # signing, and independence verification on both supported architectures.
+  # See spec/containerization-with-podman/images/index.md.
+  containers:
+    name: Podman containers (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, arch: amd64, trivy_arch: 64bit, trivy_sha256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 }
+          - { os: ubuntu-24.04-arm, arch: arm64, trivy_arch: ARM64, trivy_sha256: fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595 }
+    steps:
+      - name: block Docker and Google services
+        run: |
+          sudo systemctl stop docker.socket docker.service containerd.service 2>/dev/null || true
+          sudo systemctl mask docker.socket docker.service 2>/dev/null || true
+          for host in docker.io registry-1.docker.io index.docker.io auth.docker.io \
+            production.cloudflare.docker.com hub.docker.com download.docker.com \
+            gcr.io mirror.gcr.io pkg.dev cgr.dev googleapis.com storage.googleapis.com dl.google.com; do
+            echo "127.0.0.1 $host" | sudo tee -a /etc/hosts >/dev/null
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - name: ensure Podman and pinned Trivy v0.77.0
+        env:
+          TRIVY_ARCH: ${{ matrix.trivy_arch }}
+          TRIVY_SHA256: ${{ matrix.trivy_sha256 }}
+        run: |
+          set -euo pipefail
+          if ! command -v podman >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends podman uidmap slirp4netns
+          fi
+          curl -fsSL --proto '=https' --tlsv1.3 -o /tmp/trivy.tar.gz \
+            "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-${TRIVY_ARCH}.tar.gz"
+          echo "${TRIVY_SHA256}  /tmp/trivy.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/trivy.tar.gz -C /usr/local/bin trivy
+          rm -f /tmp/trivy.tar.gz
+          podman --version
+          trivy --version
+      - name: run Podman independence tests (build, cache, offline rebuild, scan, sign, verify)
+        run: bin/container-test-independence --platform "linux/${{ matrix.arch }}" --report target/containers/independence-report.txt
+      - name: prepare transfer bundle with test public key
+        run: |
+          set -euo pipefail
+          mkdir -p transfer
+          cp target/containers/*.oci.tar target/containers/*.cdx.json \
+            target/containers/*.provenance.intoto.json \
+            target/containers/RELEASE-MANIFEST.json \
+            target/containers/RELEASE-MANIFEST.json.sig \
+            target/containers/independence-report.txt transfer/
+      - name: save ephemeral public key for transfer verification
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ephemeral-key"
+          ssh-keygen -q -t ed25519 -N "" -C "ci-transfer@example.invalid" -f "$RUNNER_TEMP/ephemeral-key/id_ed25519"
+          printf 'ci-transfer@example.invalid namespaces="er7-container" %s\n' \
+            "$(cat "$RUNNER_TEMP/ephemeral-key/id_ed25519.pub")" > transfer/allowed_signers
+          CONTAINER_SIGNING_KEY="$RUNNER_TEMP/ephemeral-key/id_ed25519" \
+            CONTAINER_SIGNER_IDENTITY="ci-transfer@example.invalid" \
+            bin/container-sign transfer
+          rm -rf "$RUNNER_TEMP/ephemeral-key"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: oci-containers-${{ matrix.arch }}
+          path: transfer/
+          if-no-files-found: error
+          retention-days: 30
+
+  containers-verify-transfer:
+    name: verify transferred OCI archives (${{ matrix.arch }})
+    needs: containers
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, arch: amd64 }
+          - { os: ubuntu-24.04-arm, arch: arm64 }
+    steps:
+      - name: block Docker, Google, and all container registries
+        run: |
+          sudo systemctl stop docker.socket docker.service containerd.service 2>/dev/null || true
+          sudo systemctl mask docker.socket docker.service 2>/dev/null || true
+          for host in docker.io registry-1.docker.io index.docker.io auth.docker.io \
+            production.cloudflare.docker.com hub.docker.com download.docker.com \
+            gcr.io mirror.gcr.io pkg.dev cgr.dev googleapis.com storage.googleapis.com dl.google.com; do
+            echo "127.0.0.1 $host" | sudo tee -a /etc/hosts >/dev/null
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: oci-containers-${{ matrix.arch }}
+          path: transfer
+      - name: ensure Podman
+        run: |
+          if ! command -v podman >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends podman uidmap slirp4netns
+          fi
+      - name: verify signature, blobs, SBOM, provenance, load, and smoke test offline
+        run: |
+          set -euo pipefail
+          printf 'unqualified-search-registries = []\n\n[[registry]]\nlocation = "*"\nblocked = true\n' > /tmp/block-all.conf
+          export CONTAINERS_REGISTRIES_CONF=/tmp/block-all.conf
+          bin/container-verify --allowed-signers transfer/allowed_signers --signer ci-transfer@example.invalid transfer
+          for tar_file in transfer/*.oci.tar; do
+            podman load -i "$tar_file"
+          done
+          bin/container-test --platform "linux/${{ matrix.arch }}"

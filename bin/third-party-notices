@@ -39,8 +39,8 @@ SOFTWARE.
 """
 
 
-def dependencies():
-    """Every third-party package reachable from er7-cli, dev-dependencies aside."""
+def dependencies(crate):
+    """Every third-party package reachable from `crate`, dev-dependencies aside."""
     metadata = json.loads(
         subprocess.check_output(
             ["cargo", "metadata", "--locked", "--format-version", "1"], cwd=ROOT
@@ -48,7 +48,9 @@ def dependencies():
     )
     packages = {package["id"]: package for package in metadata["packages"]}
     nodes = {node["id"]: node for node in metadata["resolve"]["nodes"]}
-    pending = [i for i, p in packages.items() if p["name"] == "er7-cli" and p["source"] is None]
+    pending = [i for i, p in packages.items() if p["name"] == crate and p["source"] is None]
+    if not pending:
+        sys.exit(f"third-party-notices: unknown workspace crate: {crate}")
     seen = set()
     while pending:
         current = pending.pop()
@@ -65,8 +67,15 @@ def dependencies():
 
 
 def main():
-    print("Third-party software built into the er7 binary.\n")
-    for package in dependencies():
+    allowed = {"er7-cli": "er7", "er7-redact": "er7-redact"}
+    if len(sys.argv) > 2:
+        sys.exit("usage: bin/third-party-notices [er7-cli|er7-redact]")
+    crate = sys.argv[1] if len(sys.argv) == 2 else "er7-cli"
+    if crate not in allowed:
+        sys.exit(f"usage: bin/third-party-notices [er7-cli|er7-redact] (got {crate})")
+    binary = allowed[crate]
+    print(f"Third-party software built into the {binary} binary.\n")
+    for package in dependencies(crate):
         directory = pathlib.Path(package["manifest_path"]).parent
         files = sorted(directory.glob("LICENSE*"))
         if not files:

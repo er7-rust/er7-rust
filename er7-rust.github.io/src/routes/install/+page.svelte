@@ -112,6 +112,22 @@ er7-redact -r "NTE-3 clear" m.er7      # or one rule, inline`}</code></pre>
 </section>
 
 <section class="section">
+  <h2 class="section-heading">Podman (OCI containers)</h2>
+  <div class="prose">
+    <p>
+      No public container registry image is published yet. Rootless Podman
+      <code>FROM scratch</code> static images for <code>er7</code> and <code>er7-redact</code>
+      (non-root <code>65532:65532</code>, read-only rootfs, no shell, no network) can be built and
+      tested from a checkout with <code>bin/container-build</code> and
+      <code>bin/container-test</code>; see
+      <a href="{links.repository}/blob/main/spec/containerization-with-podman/images/index.md"
+        >the Podman container specification</a
+      >.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading">As a library</h2>
   <div class="prose">
     <p>Take the layer you want, and skip what you do not.</p>

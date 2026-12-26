@@ -23,7 +23,9 @@ updates cover — the root workspace (`er7`, `er7-redact`, `serde-er7`,
 `er7-bench`, `er7-redact-bench` — the last added 2026-08-28, one
 lockfile) and `er7-core/fuzz/`, deliberately its own workspace so
 `libfuzzer-sys` never touches `er7`'s tree — plus the
-`github-actions` ecosystem, each on a weekly schedule. The two `cargo`
+`github-actions` ecosystem, each on a weekly schedule, plus a `docker`
+entry for `/` that proposes SHA-256 digest updates to `Containerfile`
+([§21](../containerization-with-podman/images/index.md)). The two `cargo`
 entries carry `open-pull-requests-limit: 0`, deliberately: this checklist
 only asked for updates to be *enabled*, not for routine version-bump PRs
 to become a treadmill. With the limit at 0, Dependabot still watches

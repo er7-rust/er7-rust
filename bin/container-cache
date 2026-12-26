@@ -1,0 +1,201 @@
+#!/bin/sh
+# Cache all pinned container build inputs locally so `bin/container-build --offline`
+# can rebuild with external network access disabled.
+#
+# Usage: bin/container-cache [--platform linux/amd64|linux/arm64] [--all-platforms]
+#
+# Populates .container-cache/:
+#   base-image-<arch>.oci.tar   pinned Fedora minimal base image
+#   rpms/<arch>/*.rpm           signed Fedora RPM packages for the builder stage
+#   tools/*.tar.xz              SHA-256-pinned Rust, rust-std, cargo-auditable archives
+#   vendor/                     vendored Cargo crates from locked Cargo.lock
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+
+detect_platform() {
+    case "$(uname -m)" in
+        x86_64|amd64)  echo "linux/amd64" ;;
+        arm64|aarch64) echo "linux/arm64" ;;
+        *) echo "container-cache: unsupported host architecture: $(uname -m)" >&2; exit 2 ;;
+    esac
+}
+
+platforms=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --platform)
+            [ "$#" -ge 2 ] || { echo "container-cache: --platform requires a value" >&2; exit 2; }
+            platforms="${platforms}${platforms:+ }$2"
+            shift 2
+            ;;
+        --all-platforms)
+            platforms="linux/amd64 linux/arm64"
+            shift
+            ;;
+        -h|--help)
+            sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "container-cache: unknown argument: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+[ -n "$platforms" ] || platforms=$(detect_platform)
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/er7-container-cache.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
+
+cat > "$tmpdir/registries.conf" <<'EOF'
+unqualified-search-registries = []
+
+[[registry]]
+location = "docker.io"
+blocked = true
+
+[[registry]]
+location = "registry-1.docker.io"
+blocked = true
+
+[[registry]]
+location = "gcr.io"
+blocked = true
+
+[[registry]]
+location = "mirror.gcr.io"
+blocked = true
+
+[[registry]]
+location = "pkg.dev"
+blocked = true
+
+[[registry]]
+location = "cgr.dev"
+blocked = true
+EOF
+
+export CONTAINERS_REGISTRIES_CONF="$tmpdir/registries.conf"
+
+base_image=$(sed -n 's/^FROM \([^ ]*\) AS builder$/\1/p' "$root/Containerfile" | head -n 1)
+[ -n "$base_image" ] || { echo "container-cache: could not parse builder FROM line" >&2; exit 1; }
+
+read_env() {
+    sed -n "s/.*$1=\\([^ \\\\]*\\).*/\\1/p" "$root/Containerfile" | head -n 1
+}
+
+rust_version=$(read_env RUST_VERSION)
+aud_version=$(read_env CARGO_AUDITABLE_VERSION)
+rust_sha_x86_64=$(read_env RUST_SHA256_X86_64)
+rust_sha_aarch64=$(read_env RUST_SHA256_AARCH64)
+std_sha_x86_64=$(read_env RUST_STD_MUSL_SHA256_X86_64)
+std_sha_aarch64=$(read_env RUST_STD_MUSL_SHA256_AARCH64)
+aud_sha_x86_64=$(read_env CARGO_AUDITABLE_SHA256_X86_64)
+aud_sha_aarch64=$(read_env CARGO_AUDITABLE_SHA256_AARCH64)
+
+cache_dir="$root/.container-cache"
+mkdir -p "$cache_dir/tools" "$cache_dir/rpms"
+
+download_and_verify() {
+    fname=$1
+    url=$2
+    expected=$3
+    dest="$cache_dir/tools/$fname"
+    if [ -f "$dest" ] && printf '%s  %s\n' "$expected" "$dest" | shasum -a 256 -c - >/dev/null 2>&1; then
+        echo "cached (verified): $fname"
+        return 0
+    fi
+    echo "downloading: $fname"
+    curl -fsSL --proto '=https' -o "$dest.part" "$url"
+    printf '%s  %s\n' "$expected" "$dest.part" | shasum -a 256 -c -
+    mv "$dest.part" "$dest"
+}
+
+for platform in $platforms; do
+    case "$platform" in
+        linux/amd64)
+            arch=amd64
+            rust_arch=x86_64
+            rust_sha=$rust_sha_x86_64
+            std_sha=$std_sha_x86_64
+            aud_sha=$aud_sha_x86_64
+            ;;
+        linux/arm64)
+            arch=arm64
+            rust_arch=aarch64
+            rust_sha=$rust_sha_aarch64
+            std_sha=$std_sha_aarch64
+            aud_sha=$aud_sha_aarch64
+            ;;
+        *)
+            echo "container-cache: unsupported platform: $platform" >&2
+            exit 2
+            ;;
+    esac
+
+    echo "==> Caching base image for $platform"
+    podman pull --platform "$platform" "$base_image"
+    podman save --format oci-archive -o "$cache_dir/base-image-$arch.oci.tar" "$base_image"
+
+    echo "==> Caching signed Fedora RPMs for $platform"
+    rm -rf "$cache_dir/rpms/$arch"
+    mkdir -p "$cache_dir/rpms/$arch"
+    # Extract downloaded RPMs via stdout tar so rootless Podman remote (macOS) works identically to Linux.
+    podman run --rm --platform "$platform" "$base_image" sh -c '
+        set -eu
+        mkdir -p /tmp/rpms
+        dnf5 install -y --downloadonly --setopt=install_weak_deps=False --setopt=tsflags=nodocs \
+            gcc binutils python3 tar xz gzip >&2
+        find /var/cache/libdnf5 -type f -name "*.rpm" -exec cp {} /tmp/rpms/ \;
+        rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-43-fedora
+        rpm --checksig /tmp/rpms/*.rpm >&2
+        # Use python3 or tar? Neither is installed yet, so emit length-prefixed files via rpm/base64 or dd.
+        for f in /tmp/rpms/*.rpm; do
+            name=$(basename "$f")
+            size=$(wc -c < "$f" | tr -d " ")
+            printf "FILE %s %s\n" "$name" "$size"
+            cat "$f"
+            printf "\n"
+        done
+    ' > "$tmpdir/rpms-$arch.stream"
+    python3 - "$tmpdir/rpms-$arch.stream" "$cache_dir/rpms/$arch" <<'PY'
+import os, sys
+stream_path, out_dir = sys.argv[1], sys.argv[2]
+count = 0
+with open(stream_path, "rb") as fh:
+    while True:
+        header = fh.readline()
+        if not header:
+            break
+        parts = header.decode("ascii").strip().split()
+        if len(parts) != 3 or parts[0] != "FILE":
+            sys.exit(f"container-cache: unexpected RPM stream header: {header!r}")
+        name, size = os.path.basename(parts[1]), int(parts[2])
+        data = fh.read(size)
+        if len(data) != size:
+            sys.exit(f"container-cache: truncated RPM payload for {name}")
+        _nl = fh.read(1)
+        with open(os.path.join(out_dir, name), "wb") as out:
+            out.write(data)
+        count += 1
+if count == 0:
+    sys.exit("container-cache: no RPMs downloaded")
+print(f"cached {count} verified RPMs into {out_dir}")
+PY
+
+    echo "==> Caching pinned build tools for $platform"
+    rust_pkg="rust-${rust_version}-${rust_arch}-unknown-linux-gnu.tar.xz"
+    std_pkg="rust-std-${rust_version}-${rust_arch}-unknown-linux-musl.tar.xz"
+    aud_pkg="cargo-auditable-${rust_arch}-unknown-linux-musl.tar.xz"
+    download_and_verify "$rust_pkg" "https://static.rust-lang.org/dist/${rust_pkg}" "$rust_sha"
+    download_and_verify "$std_pkg" "https://static.rust-lang.org/dist/${std_pkg}" "$std_sha"
+    download_and_verify "$aud_pkg" "https://github.com/rust-secure-code/cargo-auditable/releases/download/${aud_version}/${aud_pkg}" "$aud_sha"
+done
+
+echo "==> Caching vendored Cargo crates from locked Cargo.lock"
+rm -rf "$cache_dir/vendor"
+cargo vendor --locked --versioned-dirs "$cache_dir/vendor" >/dev/null
+echo "container-cache: complete ($cache_dir)"

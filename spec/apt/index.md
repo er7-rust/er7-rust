@@ -35,8 +35,10 @@ sudo apt install er7
 3. `APT_SIGNING_KEY=<key id> bin/build-apt-repository target/deb/apt target/deb/debs/*.deb`
 4. Copy `target/deb/apt` to the site so it is served at
    <https://er7-rust.github.io/apt/>.
-5. In a clean `debian:stable-slim` container, follow the steps above and run
-   `er7 fake`.
+5. In a clean rootless Podman Debian container (for example, built from a
+   signed Debian mirror with `mmdebstrap` and loaded with `podman import`, or
+   a fully qualified, digest-pinned non-Docker image), follow the steps above
+   and run `er7 fake`.
 
 The repository holds only the versions passed in step 3.
 

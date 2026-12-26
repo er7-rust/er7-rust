@@ -1,0 +1,109 @@
+#!/bin/sh
+# Check or update pinned base image and Rust SHA-256 digests in Containerfile.
+# Forge-independent complement to Dependabot's docker ecosystem.
+#
+# Usage: bin/container-update-digests [--check | --apply]
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+mode=check
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --check) mode=check; shift ;;
+        --apply) mode=apply; shift ;;
+        -h|--help)
+            sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *) echo "container-update-digests: unknown argument: $1" >&2; exit 2 ;;
+    esac
+done
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/er7-container-update.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
+
+cat > "$tmpdir/registries.conf" <<'EOF'
+unqualified-search-registries = []
+
+[[registry]]
+location = "docker.io"
+blocked = true
+
+[[registry]]
+location = "gcr.io"
+blocked = true
+
+[[registry]]
+location = "mirror.gcr.io"
+blocked = true
+
+[[registry]]
+location = "pkg.dev"
+blocked = true
+EOF
+export CONTAINERS_REGISTRIES_CONF="$tmpdir/registries.conf"
+
+python3 - "$root" "$mode" <<'PY'
+import hashlib, os, re, subprocess, sys, urllib.request
+
+root, mode = sys.argv[1], sys.argv[2]
+cf_path = os.path.join(root, "Containerfile")
+cf = open(cf_path, encoding="utf-8").read()
+
+# 1. Check base image manifest-list digest directly over OCI Distribution v2 API.
+m_from = re.search(r"^FROM ([^:@\s]+):([^@\s]+)@sha256:([0-9a-f]{64}) AS builder$", cf, re.M)
+if not m_from:
+    sys.exit("container-update-digests: could not parse pinned builder FROM line")
+repo, tag, cur_digest = m_from.groups()
+host, path = repo.split("/", 1)
+req = urllib.request.Request(
+    f"https://{host}/v2/{path}/manifests/{tag}",
+    headers={"Accept": "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json"},
+)
+with urllib.request.urlopen(req, timeout=30) as resp:
+    raw = resp.read()
+    new_digest = hashlib.sha256(raw).hexdigest()
+
+updates = []
+if new_digest != cur_digest:
+    updates.append((f"{repo}:{tag}", cur_digest, new_digest))
+    cf = cf.replace(f"{repo}:{tag}@sha256:{cur_digest}", f"{repo}:{tag}@sha256:{new_digest}")
+
+# 2. Check Rust toolchain channel against rust-toolchain.toml.
+tc_text = open(os.path.join(root, "rust-toolchain.toml"), encoding="utf-8").read()
+tc_ver = re.search(r'(?m)^channel\s*=\s*"([^"]+)"', tc_text).group(1)
+m_rust = re.search(r"\bRUST_VERSION=([0-9]+\.[0-9]+\.[0-9]+)\b", cf)
+cur_rust = m_rust.group(1)
+if cur_rust != tc_ver:
+    for env_name, fname in (
+        ("RUST_SHA256_X86_64", f"rust-{tc_ver}-x86_64-unknown-linux-gnu.tar.xz"),
+        ("RUST_SHA256_AARCH64", f"rust-{tc_ver}-aarch64-unknown-linux-gnu.tar.xz"),
+        ("RUST_STD_MUSL_SHA256_X86_64", f"rust-std-{tc_ver}-x86_64-unknown-linux-musl.tar.xz"),
+        ("RUST_STD_MUSL_SHA256_AARCH64", f"rust-std-{tc_ver}-aarch64-unknown-linux-musl.tar.xz"),
+    ):
+        url = f"https://static.rust-lang.org/dist/{fname}.sha256"
+        with urllib.request.urlopen(url, timeout=30) as resp:
+            sha = resp.read().decode("ascii").strip().split()[0]
+        m_old = re.search(rf"{env_name}=([0-9a-f]{{64}})", cf)
+        if m_old:
+            updates.append((env_name, m_old.group(1), sha))
+            cf = cf.replace(f"{env_name}={m_old.group(1)}", f"{env_name}={sha}")
+    updates.append(("RUST_VERSION", cur_rust, tc_ver))
+    cf = cf.replace(f"RUST_VERSION={cur_rust}", f"RUST_VERSION={tc_ver}")
+
+if not updates:
+    print(f"container-update-digests: up to date ({repo}:{tag}@sha256:{cur_digest[:12]}..., rust {cur_rust})")
+    sys.exit(0)
+
+for label, old, new in updates:
+    print(f"update available: {label}: {old} -> {new}")
+
+if mode == "apply":
+    with open(cf_path, "w", encoding="utf-8") as fh:
+        fh.write(cf)
+    print("container-update-digests: applied updates to Containerfile")
+else:
+    print("container-update-digests: run with --apply to update Containerfile", file=sys.stderr)
+    sys.exit(1)
+PY

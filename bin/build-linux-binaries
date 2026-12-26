@@ -1,21 +1,61 @@
 #!/bin/sh
-# Builds statically linked Linux er7 binaries in containers, for bin/build-deb.
-# See spec/apt/index.md. Needs docker.
+# Builds statically linked Linux er7 binaries with rootless Podman, for
+# bin/build-deb. See spec/apt/index.md and
+# spec/containerization-with-podman/images/index.md.
 #
 # Usage: bin/build-linux-binaries OUTDIR    writes OUTDIR/{amd64,arm64}/er7
 set -eu
 
 [ "$#" -eq 1 ] || { echo "usage: bin/build-linux-binaries OUTDIR" >&2; exit 2; }
-root=$(cd "$(dirname "$0")/.." && pwd)
-toolchain=$(sed -n 's/^channel = "\(.*\)"/\1/p' "$root/rust-toolchain.toml")
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 mkdir -p "$1"
-out=$(cd "$1" && pwd)
+out=$(CDPATH='' cd -- "$1" && pwd)
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/er7-build-linux-binaries.XXXXXX")
+cleanup() {
+    rm -rf "$tmpdir"
+}
+trap cleanup EXIT HUP INT TERM
+
+# Block Docker and Google container registries explicitly.
+cat > "$tmpdir/registries.conf" <<'EOF'
+unqualified-search-registries = []
+
+[[registry]]
+location = "docker.io"
+blocked = true
+
+[[registry]]
+location = "registry-1.docker.io"
+blocked = true
+
+[[registry]]
+location = "gcr.io"
+blocked = true
+
+[[registry]]
+location = "mirror.gcr.io"
+blocked = true
+
+[[registry]]
+location = "pkg.dev"
+blocked = true
+
+[[registry]]
+location = "cgr.dev"
+blocked = true
+EOF
+
+export CONTAINERS_REGISTRIES_CONF="$tmpdir/registries.conf"
 
 for arch in amd64 arm64; do
     mkdir -p "$out/$arch"
-    docker run --rm --platform "linux/$arch" \
-        -v "$root":/src:ro -v "$out/$arch":/out -w /src \
-        -e CARGO_TARGET_DIR=/tmp/target -e RUSTUP_TOOLCHAIN="$toolchain" \
-        "docker.io/library/rust:$toolchain-alpine" \
-        sh -c 'cargo build --release --locked -p er7-cli && cp /tmp/target/release/er7 /out/'
+    tag="localhost/er7-binaries:$arch"
+    podman build --format oci --layers=false --force-rm --platform "linux/$arch" \
+        --target binaries --tag "$tag" \
+        -f "$root/Containerfile" "$root"
+    cid=$(podman create --platform "linux/$arch" "$tag")
+    podman cp "$cid:/er7" "$out/$arch/er7"
+    podman rm -f "$cid" >/dev/null
+    chmod 0755 "$out/$arch/er7"
 done

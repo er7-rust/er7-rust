@@ -73,6 +73,22 @@ your `PATH`.
 No apt repository is published yet. A Debian package can be built from a
 checkout ([`spec/apt/`](spec/apt/index.md)).
 
+### Podman (OCI containers)
+
+No public container registry image is published yet. Rootless Podman
+`FROM scratch` static images for `er7` and `er7-redact` (non-root
+`65532:65532`, no shell, no network) can be built and verified from a
+checkout ([`spec/containerization-with-podman/images/`](spec/containerization-with-podman/images/index.md)):
+
+```sh
+bin/container-build
+bin/container-test
+podman run --rm --user 65532:65532 --read-only --read-only-tmpfs=false \
+  --cap-drop=ALL --security-opt=no-new-privileges --network=none \
+  --memory=64m --memory-swap=64m --cpus=1 --pids-limit=16 \
+  localhost/er7:0.2.2 fake --seed 1 oru-r01
+```
+
 ### Using the commands
 
 The CLI integration suites verify Unicode filenames, UTF-8 pipes, and

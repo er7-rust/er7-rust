@@ -1,0 +1,213 @@
+#!/bin/sh
+# Run the four independence tests from spec/containerization-with-podman/index.md:
+#   1. Block Docker and Google; build, test, and scan with Podman.
+#   2. Cache pinned inputs; rebuild offline (--no-cache --pull=never --network=none) and scan offline.
+#   3. Sign with a separate test key, copy only archive + verification material + public key
+#      to a clean staging dir, remove built images, block all registries, verify, load, and test.
+#   4. Record PASS / SKIP / FAIL status and remaining provider dependencies.
+#
+# Usage:
+#   bin/container-test-independence [--platform linux/amd64|linux/arm64] \
+#                                   [--skip-cache-download] [--report FILE]
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+
+detect_platform() {
+    case "$(uname -m)" in
+        x86_64|amd64)  echo "linux/amd64" ;;
+        arm64|aarch64) echo "linux/arm64" ;;
+        *) echo "container-test-independence: unsupported host architecture: $(uname -m)" >&2; exit 2 ;;
+    esac
+}
+
+platform=$(detect_platform)
+skip_cache_download=0
+report_file=""
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --platform)
+            [ "$#" -ge 2 ] || { echo "container-test-independence: --platform requires a value" >&2; exit 2; }
+            platform=$2
+            shift 2
+            ;;
+        --skip-cache-download)
+            skip_cache_download=1
+            shift
+            ;;
+        --report)
+            [ "$#" -ge 2 ] || { echo "container-test-independence: --report requires a value" >&2; exit 2; }
+            report_file=$2
+            shift 2
+            ;;
+        -h|--help)
+            sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "container-test-independence: unknown argument: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+case "$platform" in
+    linux/amd64) arch=amd64 ;;
+    linux/arm64) arch=arm64 ;;
+    *) echo "container-test-independence: unsupported platform: $platform" >&2; exit 2 ;;
+esac
+
+er7_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/er7-cli/Cargo.toml" | head -n 1)
+redact_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/er7-redact/Cargo.toml" | head -n 1)
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/er7-independence.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
+
+# Trap shim so any accidental docker invocation fails loudly.
+mkdir -p "$tmpdir/trap-bin"
+cat > "$tmpdir/trap-bin/docker" <<'EOF'
+#!/bin/sh
+echo "FORBIDDEN DOCKER INVOCATION: $*" >&2
+exit 99
+EOF
+chmod +x "$tmpdir/trap-bin/docker"
+export PATH="$tmpdir/trap-bin:$PATH"
+
+cat > "$tmpdir/block-docker-google.conf" <<'EOF'
+unqualified-search-registries = []
+
+[[registry]]
+location = "docker.io"
+blocked = true
+
+[[registry]]
+location = "registry-1.docker.io"
+blocked = true
+
+[[registry]]
+location = "gcr.io"
+blocked = true
+
+[[registry]]
+location = "mirror.gcr.io"
+blocked = true
+
+[[registry]]
+location = "pkg.dev"
+blocked = true
+
+[[registry]]
+location = "cgr.dev"
+blocked = true
+EOF
+
+cat > "$tmpdir/block-all.conf" <<'EOF'
+unqualified-search-registries = []
+
+[[registry]]
+location = "*"
+blocked = true
+EOF
+
+outdir="$root/target/containers"
+mkdir -p "$outdir"
+
+step1="FAIL"
+step2="FAIL"
+step3="FAIL"
+scan1_note=""
+scan2_note=""
+
+echo "=== Independence Step 1: Build, test, and scan with Docker and Google blocked ==="
+CONTAINERS_REGISTRIES_CONF="$tmpdir/block-docker-google.conf" \
+    "$root/bin/container-build" --platform "$platform" --outdir "$outdir"
+CONTAINERS_REGISTRIES_CONF="$tmpdir/block-docker-google.conf" \
+    "$root/bin/container-test" --platform "$platform"
+if command -v trivy >/dev/null 2>&1; then
+    CONTAINERS_REGISTRIES_CONF="$tmpdir/block-docker-google.conf" \
+        "$root/bin/container-scan" \
+        "$outdir/er7-${er7_version}-linux-${arch}.oci.tar" \
+        "$outdir/er7-redact-${redact_version}-linux-${arch}.oci.tar"
+    scan1_note="Trivy scanned via ghcr.io/aquasecurity/trivy-db:2"
+else
+    scan1_note="Trivy not installed (skipped)"
+fi
+step1="PASS"
+
+echo "=== Independence Step 2: Cache pinned inputs, rebuild offline (--network=none), and scan offline ==="
+if [ "$skip_cache_download" -eq 0 ]; then
+    CONTAINERS_REGISTRIES_CONF="$tmpdir/block-docker-google.conf" \
+        "$root/bin/container-cache" --platform "$platform"
+fi
+CONTAINERS_REGISTRIES_CONF="$tmpdir/block-all.conf" \
+    "$root/bin/container-build" --platform "$platform" --offline --outdir "$outdir"
+if command -v trivy >/dev/null 2>&1; then
+    CONTAINERS_REGISTRIES_CONF="$tmpdir/block-all.conf" \
+        "$root/bin/container-scan" --offline \
+        "$outdir/er7-${er7_version}-linux-${arch}.oci.tar" \
+        "$outdir/er7-redact-${redact_version}-linux-${arch}.oci.tar"
+    scan2_note="Trivy offline scan passed"
+else
+    scan2_note="Trivy not installed (skipped)"
+fi
+step2="PASS"
+
+echo "=== Independence Step 3: Sign, transfer to clean dir, remove images, verify offline, load, and test ==="
+mkdir -p "$tmpdir/key" "$tmpdir/stage" "$tmpdir/transfer"
+ssh-keygen -q -t ed25519 -N "" -C "er7-independence-test@example.invalid" -f "$tmpdir/key/id_ed25519"
+pub=$(cat "$tmpdir/key/id_ed25519.pub")
+printf 'er7-independence-test@example.invalid namespaces="er7-container" %s\n' "$pub" > "$tmpdir/transfer/allowed_signers"
+
+# Stage only this architecture's 6 artifacts so signing and transfer stay clean.
+cp "$outdir/er7-${er7_version}-linux-${arch}.oci.tar" \
+   "$outdir/er7-${er7_version}-linux-${arch}.cdx.json" \
+   "$outdir/er7-${er7_version}-linux-${arch}.provenance.intoto.json" \
+   "$outdir/er7-redact-${redact_version}-linux-${arch}.oci.tar" \
+   "$outdir/er7-redact-${redact_version}-linux-${arch}.cdx.json" \
+   "$outdir/er7-redact-${redact_version}-linux-${arch}.provenance.intoto.json" \
+   "$tmpdir/stage/"
+
+CONTAINER_SIGNING_KEY="$tmpdir/key/id_ed25519" \
+CONTAINER_SIGNER_IDENTITY="er7-independence-test@example.invalid" \
+    "$root/bin/container-sign" "$tmpdir/stage"
+
+# Copy only portable release artifacts (never the private key).
+cp "$tmpdir/stage/"* "$tmpdir/transfer/"
+
+# Remove built images so Step 3 proves it loads solely from the transferred OCI archives.
+podman rmi -f "localhost/er7:${er7_version}" "localhost/er7-redact:${redact_version}" >/dev/null 2>&1 || true
+
+CONTAINERS_REGISTRIES_CONF="$tmpdir/block-all.conf" \
+    "$root/bin/container-verify" \
+    --allowed-signers "$tmpdir/transfer/allowed_signers" \
+    --signer "er7-independence-test@example.invalid" \
+    "$tmpdir/transfer"
+
+CONTAINERS_REGISTRIES_CONF="$tmpdir/block-all.conf" \
+    podman load -i "$tmpdir/transfer/er7-${er7_version}-linux-${arch}.oci.tar"
+CONTAINERS_REGISTRIES_CONF="$tmpdir/block-all.conf" \
+    podman load -i "$tmpdir/transfer/er7-redact-${redact_version}-linux-${arch}.oci.tar"
+
+CONTAINERS_REGISTRIES_CONF="$tmpdir/block-all.conf" \
+    "$root/bin/container-test" --platform "$platform"
+step3="PASS"
+
+summary=$(cat <<EOF
+=== Independence Test Report (${platform}) ===
+Step 1 (Docker/Google blocked build, test, scan): ${step1} — ${scan1_note}
+Step 2 (Cached offline rebuild --network=none):    ${step2} — ${scan2_note}
+Step 3 (Transfer, offline verify, load, test):     ${step3}
+Step 4 (Remaining provider dependencies):
+  - Builder base image: registry.fedoraproject.org/fedora-minimal:43 (Fedora; replaceable with quay.io or mmdebstrap)
+  - Rust toolchain:     static.rust-lang.org (Rust Project; cacheable)
+  - cargo-auditable:    github.com/rust-secure-code/cargo-auditable (GitHub release; cacheable / buildable from source)
+  - Crate sources:      crates.io / static.crates.io (Rust Project; vendored offline in .container-cache/vendor/)
+  - Vuln DB (Trivy):    ghcr.io/aquasecurity/trivy-db:2 (GitHub/Aquasecurity; mirror.gcr.io default overridden)
+EOF
+)
+echo "$summary"
+if [ -n "$report_file" ]; then
+    printf '%s\n' "$summary" > "$report_file"
+fi

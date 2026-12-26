@@ -32,6 +32,40 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Podman containerization, 2026-12-25
+
+- [x] **Implement `spec/containerization-with-podman/index.md` (§21, P1–P10).**
+      Added `Containerfile` (Fedora Minimal 43 digest-pinned builder, SHA-256-pinned
+      Rust `1.100.1` and `cargo-auditable` `v0.7.8`, `FROM scratch` non-root
+      `65532:65532` static musl runtime stages for `er7` and `er7-redact`),
+      `.containerignore`, `container-vuln-exceptions.json`, `.container-cache/.gitkeep`,
+      [`spec/containerization-with-podman/images/index.md`](spec/containerization-with-podman/images/index.md),
+      `bin/check-containers`, `bin/check-containers-selftest`, `bin/container-build`,
+      `bin/container-cache`, `bin/container-test`, `bin/container-scan`,
+      `bin/container-sign`, `bin/container-verify`, `bin/container-publish`,
+      `bin/container-update-digests`, and `bin/container-test-independence`.
+      Migrated `bin/build-linux-binaries` from Docker/`docker.io` to rootless Podman,
+      extended `bin/third-party-notices` to support `er7-redact`, and wired static
+      checks, multi-arch independence jobs, transfer verification, weekly rescanning,
+      and Dependabot `docker` digest updates into `.github/workflows/ci.yml`,
+      `.github/workflows/audit.yml`, `.github/dependabot.yml`, `Makefile`,
+      `bin/ci-changes`, `bin/ci-local`, and `bin/test-ci-local`. Verified locally
+      (2026-12-25 / 2026-12-26): `linux/arm64` independence suite **PASS** across
+      all steps — Step 1 (`er7` 2.9 MB / 552 KB `.oci.tar`, `8` `rustbinary`
+      packages; `er7-redact` 927 kB / 398 KB `.oci.tar`, `2` `rustbinary` packages;
+      0 Trivy findings via `ghcr.io/aquasecurity/trivy-db:2`), Step 2 (full
+      `bin/container-cache` + `--no-cache --pull=never --network=none` offline
+      rebuild + offline Trivy scan), Step 3 (Ed25519 sign, transfer, delete local
+      images, block all registries, verify signature/inner blobs/SBOM/provenance,
+      `podman load`, and smoke test), and Step 4 (remaining providers recorded).
+      `linux/amd64` build, hardened runtime tests, and Trivy scan also **PASS**
+      (`er7` 565 KB `.oci.tar`, `8` `rustbinary` packages; `er7-redact` 405 KB
+      `.oci.tar`, `2` `rustbinary` packages; 0 findings).
+- [ ] **Maintainer: publish the `er7` and `er7-redact` OCI container images
+      (`spec/containerization-with-podman/images/`).** Needs a maintainer-chosen
+      replaceable OCI registry (such as self-hosted `zot`) and an independently
+      controlled `CONTAINER_SIGNING_KEY`.
+
 ### Audit, 2026-12-25 (commit `61a20ac`)
 
 From [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md); bracketed

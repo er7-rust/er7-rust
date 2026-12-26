@@ -1,0 +1,143 @@
+#!/bin/sh
+# Verify a signed container release bundle offline against a separately trusted
+# OpenSSH allowed_signers file:
+#   1. Verifies RELEASE-MANIFEST.json.sig (namespace: er7-container).
+#   2. Verifies SHA-256 of every .oci.tar, .cdx.json, and .provenance.intoto.json.
+#   3. Parses every .oci.tar and hashes its manifest, config, and layer blobs.
+#   4. Confirms both SBOM and provenance bind the exact OCI manifest digest.
+#
+# Usage: bin/container-verify --allowed-signers FILE --signer IDENTITY DIR
+set -eu
+
+allowed_signers=""
+signer=""
+dir=""
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --allowed-signers)
+            [ "$#" -ge 2 ] || { echo "container-verify: --allowed-signers requires a value" >&2; exit 2; }
+            allowed_signers=$2
+            shift 2
+            ;;
+        --signer)
+            [ "$#" -ge 2 ] || { echo "container-verify: --signer requires a value" >&2; exit 2; }
+            signer=$2
+            shift 2
+            ;;
+        -h|--help)
+            sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        -*)
+            echo "container-verify: unknown option: $1" >&2
+            exit 2
+            ;;
+        *)
+            [ -z "$dir" ] || { echo "container-verify: unexpected extra argument: $1" >&2; exit 2; }
+            dir=$1
+            shift
+            ;;
+    esac
+done
+
+[ -n "$allowed_signers" ] && [ -n "$signer" ] && [ -n "$dir" ] || {
+    echo "usage: bin/container-verify --allowed-signers FILE --signer IDENTITY DIR" >&2
+    exit 2
+}
+[ -f "$allowed_signers" ] || { echo "container-verify: allowed_signers not found: $allowed_signers" >&2; exit 2; }
+[ -d "$dir" ] || { echo "container-verify: bundle directory not found: $dir" >&2; exit 2; }
+[ -f "$dir/RELEASE-MANIFEST.json" ] || { echo "container-verify: missing RELEASE-MANIFEST.json" >&2; exit 1; }
+[ -f "$dir/RELEASE-MANIFEST.json.sig" ] || { echo "container-verify: missing RELEASE-MANIFEST.json.sig" >&2; exit 1; }
+
+# 1. Verify OpenSSH signature offline against the separately trusted allowed_signers file.
+ssh-keygen -Y verify \
+    -f "$allowed_signers" \
+    -I "$signer" \
+    -n er7-container \
+    -s "$dir/RELEASE-MANIFEST.json.sig" < "$dir/RELEASE-MANIFEST.json"
+
+# 2-4. Verify artifact hashes, every inner OCI blob, and SBOM/provenance subject bindings.
+python3 - "$dir" "$signer" <<'PY'
+import hashlib, json, os, sys, tarfile
+
+bundle_dir, expected_signer = sys.argv[1], sys.argv[2]
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+manifest_doc = json.loads(open(os.path.join(bundle_dir, "RELEASE-MANIFEST.json"), encoding="utf-8").read())
+if manifest_doc.get("schema") != "er7-container-release-manifest/v1":
+    sys.exit(f"container-verify: unexpected manifest schema: {manifest_doc.get('schema')!r}")
+if manifest_doc.get("namespace") != "er7-container":
+    sys.exit(f"container-verify: unexpected manifest namespace: {manifest_doc.get('namespace')!r}")
+if manifest_doc.get("signer") != expected_signer:
+    sys.exit(f"container-verify: manifest signer {manifest_doc.get('signer')!r} != expected {expected_signer!r}")
+
+images = manifest_doc.get("images") or []
+if not images:
+    sys.exit("container-verify: RELEASE-MANIFEST.json lists no images")
+
+for entry in images:
+    stem = entry["stem"]
+    archive_path = os.path.join(bundle_dir, entry["oci_archive"])
+    sbom_path = os.path.join(bundle_dir, entry["sbom"])
+    prov_path = os.path.join(bundle_dir, entry["provenance"])
+
+    for label, path, expected in (
+        ("oci_archive", archive_path, entry["oci_archive_sha256"]),
+        ("sbom", sbom_path, entry["sbom_sha256"]),
+        ("provenance", prov_path, entry["provenance_sha256"]),
+    ):
+        if not os.path.isfile(path):
+            sys.exit(f"container-verify: {stem}: missing {label}: {path}")
+        actual = sha256_file(path)
+        if actual != expected:
+            sys.exit(f"container-verify: {stem}: {label} SHA-256 mismatch ({actual} != {expected})")
+
+    expected_manifest_hex = entry["oci_manifest_sha256"]
+    with tarfile.open(archive_path, "r:*") as tf:
+        names = set(tf.getnames())
+        if "oci-layout" not in names or "index.json" not in names:
+            sys.exit(f"container-verify: {stem}: invalid OCI archive layout")
+        layout = json.loads(tf.extractfile("oci-layout").read().decode("utf-8"))
+        if layout.get("imageLayoutVersion") != "1.0.0":
+            sys.exit(f"container-verify: {stem}: unexpected oci-layout version: {layout!r}")
+        index = json.loads(tf.extractfile("index.json").read().decode("utf-8"))
+        manifests = index.get("manifests") or []
+        if len(manifests) != 1:
+            sys.exit(f"container-verify: {stem}: expected 1 manifest in index.json, found {len(manifests)}")
+        actual_manifest_digest = manifests[0]["digest"]
+        if actual_manifest_digest != f"sha256:{expected_manifest_hex}":
+            sys.exit(
+                f"container-verify: {stem}: index.json digest {actual_manifest_digest} != sha256:{expected_manifest_hex}"
+            )
+        manifest_bytes = tf.extractfile(f"blobs/sha256/{expected_manifest_hex}").read()
+        if hashlib.sha256(manifest_bytes).hexdigest() != expected_manifest_hex:
+            sys.exit(f"container-verify: {stem}: manifest blob tampered")
+        oci_manifest = json.loads(manifest_bytes.decode("utf-8"))
+        for blob in [oci_manifest["config"]] + oci_manifest.get("layers", []):
+            digest = blob["digest"]
+            if not digest.startswith("sha256:"):
+                sys.exit(f"container-verify: {stem}: unsupported blob digest {digest}")
+            dhex = digest.split(":", 1)[1]
+            data = tf.extractfile(f"blobs/sha256/{dhex}").read()
+            if hashlib.sha256(data).hexdigest() != dhex:
+                sys.exit(f"container-verify: {stem}: inner blob {dhex} tampered")
+
+    sbom = json.loads(open(sbom_path, encoding="utf-8").read())
+    sbom_hashes = [h.get("content") for h in (sbom["metadata"]["component"].get("hashes") or []) if h.get("alg") == "SHA-256"]
+    if expected_manifest_hex not in sbom_hashes:
+        sys.exit(f"container-verify: {stem}: SBOM does not bind OCI manifest digest {expected_manifest_hex}")
+
+    prov = json.loads(open(prov_path, encoding="utf-8").read())
+    subj_digests = [s.get("digest", {}).get("sha256") for s in (prov.get("subject") or [])]
+    if expected_manifest_hex not in subj_digests:
+        sys.exit(f"container-verify: {stem}: provenance does not bind OCI manifest digest {expected_manifest_hex}")
+
+print(f"container-verify: ok ({len(images)} image(s) verified against {expected_signer})")
+PY

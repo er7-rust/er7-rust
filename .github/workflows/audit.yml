@@ -30,3 +30,59 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
         with:
           manifest-path: er7-core/fuzz/Cargo.toml
+
+  # Weekly rescan of container images and base-image digest check, even when
+  # application code has not changed. See spec §21 (P6, P9).
+  containers:
+    name: container rescan and digest check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: block Docker and Google services
+        run: |
+          sudo systemctl stop docker.socket docker.service containerd.service 2>/dev/null || true
+          sudo systemctl mask docker.socket docker.service 2>/dev/null || true
+          for host in docker.io registry-1.docker.io index.docker.io auth.docker.io \
+            production.cloudflare.docker.com hub.docker.com download.docker.com \
+            gcr.io mirror.gcr.io pkg.dev cgr.dev googleapis.com storage.googleapis.com dl.google.com; do
+            echo "127.0.0.1 $host" | sudo tee -a /etc/hosts >/dev/null
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - name: ensure Podman and pinned Trivy v0.77.0
+        run: |
+          set -euo pipefail
+          if ! command -v podman >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends podman uidmap slirp4netns
+          fi
+          curl -fsSL --proto '=https' --tlsv1.3 -o /tmp/trivy.tar.gz \
+            "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz"
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  /tmp/trivy.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/trivy.tar.gz -C /usr/local/bin trivy
+          rm -f /tmp/trivy.tar.gz
+      - name: build and rescan current container images
+        run: |
+          set -euo pipefail
+          bin/check-containers
+          bin/container-build --platform linux/amd64
+          bin/container-scan target/containers/*.oci.tar
+      - name: rescan latest released OCI archives if present
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/released-oci
+          if gh release download --pattern '*.oci.tar' --dir /tmp/released-oci 2>/dev/null; then
+            if ls /tmp/released-oci/*.oci.tar >/dev/null 2>&1; then
+              bin/container-scan /tmp/released-oci/*.oci.tar
+            fi
+          else
+            echo "no released OCI archives attached to the latest GitHub Release"
+          fi
+      - name: check for upstream base-image and Rust digest updates
+        run: bin/container-update-digests --check

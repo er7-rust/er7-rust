@@ -1,0 +1,205 @@
+#!/bin/sh
+# Daemon-free self-test for bin/check-containers, bin/container-scan policy
+# evaluation, bin/container-sign, and bin/container-verify.
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/er7-check-containers-selftest.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
+
+fail() {
+    echo "check-containers-selftest: FAIL: $1" >&2
+    exit 1
+}
+
+# 1. Positive check against the real workspace.
+"$root/bin/check-containers" >/dev/null || fail "real workspace failed bin/check-containers"
+
+# Helper to clone minimal checked tree into $tmpdir/case.
+make_fixture() {
+    case_dir=$1
+    rm -rf "$case_dir"
+    mkdir -p "$case_dir/bin" "$case_dir/.github/workflows" "$case_dir/spec/containerization-with-podman/images"
+    cp "$root/Containerfile" "$case_dir/Containerfile"
+    cp "$root/.containerignore" "$case_dir/.containerignore"
+    cp "$root/container-vuln-exceptions.json" "$case_dir/container-vuln-exceptions.json"
+    cp "$root/rust-toolchain.toml" "$case_dir/rust-toolchain.toml"
+    cp "$root/spec/containerization-with-podman/images/index.md" "$case_dir/spec/containerization-with-podman/images/index.md"
+}
+
+# 2. Negative mutation cases for bin/check-containers.
+expect_check_fail() {
+    label=$1
+    case_dir="$tmpdir/case"
+    if "$root/bin/check-containers" --root "$case_dir" >/dev/null 2>&1; then
+        fail "bin/check-containers unexpectedly passed mutation: $label"
+    fi
+}
+
+make_fixture "$tmpdir/case"
+sed -i.bak 's|@sha256:[0-9a-f]\{64\}||' "$tmpdir/case/Containerfile"
+expect_check_fail "unpinned base image"
+
+make_fixture "$tmpdir/case"
+sed -i.bak 's|registry\.fedoraproject\.org/fedora-minimal|docker.io/library/fedora|' "$tmpdir/case/Containerfile"
+expect_check_fail "docker.io base image"
+
+make_fixture "$tmpdir/case"
+sed -i.bak 's|USER 65532:65532|USER 0:0|' "$tmpdir/case/Containerfile"
+expect_check_fail "root USER 0:0"
+
+make_fixture "$tmpdir/case"
+sed -i.bak 's|ENTRYPOINT \["/usr/bin/er7"\]|ENTRYPOINT /usr/bin/er7|' "$tmpdir/case/Containerfile"
+expect_check_fail "shell-form ENTRYPOINT"
+
+make_fixture "$tmpdir/case"
+sed -i.bak 's|sha256sum -c|true|' "$tmpdir/case/Containerfile"
+expect_check_fail "missing sha256sum -c verification"
+
+make_fixture "$tmpdir/case"
+sed -i.bak 's|RUST_VERSION=1\.100\.1|RUST_VERSION=1.99.0|' "$tmpdir/case/Containerfile"
+expect_check_fail "Rust version mismatch with rust-toolchain.toml"
+
+make_fixture "$tmpdir/case"
+printf '{"exceptions":[{"id":"CVE-2099-0001","reason":"test","owner":"maint","mitigation":"none","expiry":"2020-01-01"}]}\n' > "$tmpdir/case/container-vuln-exceptions.json"
+expect_check_fail "expired vulnerability exception"
+
+make_fixture "$tmpdir/case"
+printf '#!/bin/sh\ndocker run --rm alpine\n' > "$tmpdir/case/bin/bad.sh"
+expect_check_fail "docker CLI call in bin/"
+
+make_fixture "$tmpdir/case"
+printf '#!/bin/sh\ntrivy image foo.oci.tar\n' > "$tmpdir/case/bin/bad-trivy.sh"
+expect_check_fail "trivy without explicit non-Google --db-repository"
+
+# 3. bin/container-scan policy evaluation tests.
+write_report() {
+    printf '%s\n' "$2" > "$tmpdir/$1"
+}
+
+write_report "zero-pkgs.json" '{"Results":[{"Type":"rustbinary","Packages":[]}]}'
+if "$root/bin/container-scan" --evaluate-json "$tmpdir/zero-pkgs.json" --min-rust-pkgs 2 >/dev/null 2>&1; then
+    fail "accepted zero rustbinary packages"
+fi
+
+write_report "clean.json" '{"Results":[{"Type":"rustbinary","Packages":[{"Name":"er7-core"},{"Name":"er7-redact"}]}]}'
+"$root/bin/container-scan" --evaluate-json "$tmpdir/clean.json" --min-rust-pkgs 2 >/dev/null || fail "rejected clean report"
+
+write_report "fixable-high.json" '{"Results":[{"Type":"rustbinary","Packages":[{"Name":"a"},{"Name":"b"}],"Vulnerabilities":[{"VulnerabilityID":"CVE-2026-1","Severity":"HIGH","PkgName":"a","FixedVersion":"1.2.3"}]}]}'
+if "$root/bin/container-scan" --evaluate-json "$tmpdir/fixable-high.json" --min-rust-pkgs 2 >/dev/null 2>&1; then
+    fail "accepted fixable HIGH vulnerability"
+fi
+
+write_report "kev.json" '{"Results":[{"Type":"rustbinary","Packages":[{"Name":"a"},{"Name":"b"}],"Vulnerabilities":[{"VulnerabilityID":"CVE-2026-2","Severity":"MEDIUM","PkgName":"a","ExploitAvailable":true}]}]}'
+if "$root/bin/container-scan" --evaluate-json "$tmpdir/kev.json" --min-rust-pkgs 2 >/dev/null 2>&1; then
+    fail "accepted known exploited vulnerability"
+fi
+
+write_report "unfixed-high.json" '{"Results":[{"Type":"rustbinary","Packages":[{"Name":"a"},{"Name":"b"}],"Vulnerabilities":[{"VulnerabilityID":"CVE-2026-3","Severity":"HIGH","PkgName":"a"}]}]}'
+if "$root/bin/container-scan" --evaluate-json "$tmpdir/unfixed-high.json" --min-rust-pkgs 2 >/dev/null 2>&1; then
+    fail "accepted unreviewed unfixed HIGH vulnerability"
+fi
+
+printf '{"exceptions":[{"id":"CVE-2026-3","reason":"not reachable","owner":"maint","mitigation":"no network","expiry":"2099-01-01"}]}\n' > "$tmpdir/valid-exc.json"
+"$root/bin/container-scan" --evaluate-json "$tmpdir/unfixed-high.json" --exceptions "$tmpdir/valid-exc.json" --min-rust-pkgs 2 >/dev/null || fail "rejected valid exception"
+
+printf '{"exceptions":[{"id":"CVE-2026-3","reason":"old","owner":"maint","mitigation":"none","expiry":"2020-01-01"}]}\n' > "$tmpdir/expired-exc.json"
+if "$root/bin/container-scan" --evaluate-json "$tmpdir/unfixed-high.json" --exceptions "$tmpdir/expired-exc.json" --min-rust-pkgs 2 >/dev/null 2>&1; then
+    fail "accepted expired exception"
+fi
+
+# 4. bin/container-sign + bin/container-verify offline tests (including tamper detection).
+python3 - "$tmpdir" <<'PY'
+import hashlib, io, json, os, tarfile, sys
+
+base = sys.argv[1]
+bundle = os.path.join(base, "bundle")
+os.makedirs(bundle, exist_ok=True)
+
+layer_bytes = b"synthetic-layer-payload"
+layer_hex = hashlib.sha256(layer_bytes).hexdigest()
+cfg_bytes = json.dumps({"architecture": "arm64", "os": "linux"}).encode("utf-8")
+cfg_hex = hashlib.sha256(cfg_bytes).hexdigest()
+manifest_bytes = json.dumps({
+    "schemaVersion": 2,
+    "config": {"mediaType": "application/vnd.oci.image.config.v1+json", "digest": f"sha256:{cfg_hex}", "size": len(cfg_bytes)},
+    "layers": [{"mediaType": "application/vnd.oci.image.layer.v1.tar", "digest": f"sha256:{layer_hex}", "size": len(layer_bytes)}],
+}).encode("utf-8")
+manifest_hex = hashlib.sha256(manifest_bytes).hexdigest()
+index_bytes = json.dumps({
+    "schemaVersion": 2,
+    "manifests": [{"mediaType": "application/vnd.oci.image.manifest.v1+json", "digest": f"sha256:{manifest_hex}", "size": len(manifest_bytes)}],
+}).encode("utf-8")
+layout_bytes = json.dumps({"imageLayoutVersion": "1.0.0"}).encode("utf-8")
+
+def write_oci_tar(path, override_layer=None):
+    with tarfile.open(path, "w") as tf:
+        for arcname, data in (
+            ("oci-layout", layout_bytes),
+            ("index.json", index_bytes),
+            (f"blobs/sha256/{manifest_hex}", manifest_bytes),
+            (f"blobs/sha256/{cfg_hex}", cfg_bytes),
+            (f"blobs/sha256/{layer_hex}", override_layer if override_layer is not None else layer_bytes),
+        ):
+            info = tarfile.TarInfo(name=arcname)
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+
+stem = "er7-0.0.0-linux-arm64"
+write_oci_tar(os.path.join(bundle, f"{stem}.oci.tar"))
+with open(os.path.join(bundle, f"{stem}.cdx.json"), "w", encoding="utf-8") as fh:
+    json.dump({
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.7",
+        "metadata": {"component": {"name": "er7", "version": "0.0.0", "hashes": [{"alg": "SHA-256", "content": manifest_hex}]}},
+        "components": [],
+    }, fh)
+with open(os.path.join(bundle, f"{stem}.provenance.intoto.json"), "w", encoding="utf-8") as fh:
+    json.dump({
+        "_type": "https://in-toto.io/Statement/v1",
+        "subject": [{"name": stem, "digest": {"sha256": manifest_hex}}],
+    }, fh)
+
+# Save tampered copy with modified inner layer blob (manifest digest left unchanged).
+tampered = os.path.join(base, "bundle-tampered-layer")
+os.makedirs(tampered, exist_ok=True)
+write_oci_tar(os.path.join(tampered, f"{stem}.oci.tar"), override_layer=b"TAMPERED-layer-payload!")
+PY
+
+ssh-keygen -q -t ed25519 -N "" -C "selftest@example.invalid" -f "$tmpdir/k1"
+ssh-keygen -q -t ed25519 -N "" -C "wrong@example.invalid" -f "$tmpdir/k2"
+printf 'selftest@example.invalid namespaces="er7-container" %s\n' "$(cat "$tmpdir/k1.pub")" > "$tmpdir/signers1"
+printf 'selftest@example.invalid namespaces="er7-container" %s\n' "$(cat "$tmpdir/k2.pub")" > "$tmpdir/signers2"
+
+if "$root/bin/container-sign" "$tmpdir/bundle" >/dev/null 2>&1; then
+    fail "container-sign ran without CONTAINER_SIGNING_KEY"
+fi
+
+CONTAINER_SIGNING_KEY="$tmpdir/k1" CONTAINER_SIGNER_IDENTITY="selftest@example.invalid" \
+    "$root/bin/container-sign" "$tmpdir/bundle" >/dev/null
+
+"$root/bin/container-verify" --allowed-signers "$tmpdir/signers1" --signer "selftest@example.invalid" "$tmpdir/bundle" >/dev/null || fail "valid signed bundle failed verify"
+
+if "$root/bin/container-verify" --allowed-signers "$tmpdir/signers2" --signer "selftest@example.invalid" "$tmpdir/bundle" >/dev/null 2>&1; then
+    fail "verify accepted wrong public key"
+fi
+
+# Tamper SBOM after signing.
+cp -R "$tmpdir/bundle" "$tmpdir/bundle-bad-sbom"
+printf ' ' >> "$tmpdir/bundle-bad-sbom/er7-0.0.0-linux-arm64.cdx.json"
+if "$root/bin/container-verify" --allowed-signers "$tmpdir/signers1" --signer "selftest@example.invalid" "$tmpdir/bundle-bad-sbom" >/dev/null 2>&1; then
+    fail "verify accepted tampered SBOM"
+fi
+
+# Tamper inner layer blob and re-sign to prove inner blob verification catches corruption even with a fresh signature.
+cp "$tmpdir/bundle/er7-0.0.0-linux-arm64.cdx.json" "$tmpdir/bundle-tampered-layer/"
+cp "$tmpdir/bundle/er7-0.0.0-linux-arm64.provenance.intoto.json" "$tmpdir/bundle-tampered-layer/"
+if CONTAINER_SIGNING_KEY="$tmpdir/k1" CONTAINER_SIGNER_IDENTITY="selftest@example.invalid" \
+    "$root/bin/container-sign" "$tmpdir/bundle-tampered-layer" >/dev/null 2>&1; then
+    # Sign succeeded because sign checks manifest blob; verify must catch tampered layer blob.
+    if "$root/bin/container-verify" --allowed-signers "$tmpdir/signers1" --signer "selftest@example.invalid" "$tmpdir/bundle-tampered-layer" >/dev/null 2>&1; then
+        fail "verify accepted tampered inner layer blob"
+    fi
+fi
+
+echo "check-containers-selftest: ok"

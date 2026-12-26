@@ -125,6 +125,7 @@ done
 make ci-minimum-supported-rust-version         # the MSRV floor, read from the manifest
 bin/check-trademarks                           # or: make check-trademarks
 bin/check-links                                # or: make check-links
+bin/check-containers                           # or: make check-containers
 ```
 
 CI (`.github/workflows/ci.yml`) runs the four checks, the MSRV build, and

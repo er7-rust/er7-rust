@@ -1,0 +1,97 @@
+#!/bin/sh
+# Publish a verified container release bundle to any replaceable OCI Distribution
+# Spec registry (for example, a self-hosted zot registry).
+#
+# Maintainer-scoped release command only; never runs automatically in CI.
+# Verifies signatures, blob digests, SBOMs, and provenance before pushing.
+#
+# Usage:
+#   bin/container-publish --registry HOST/NAMESPACE \
+#       --allowed-signers FILE --signer IDENTITY DIR
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+registry=""
+allowed_signers=""
+signer=""
+dir=""
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --registry)
+            [ "$#" -ge 2 ] || { echo "container-publish: --registry requires a value" >&2; exit 2; }
+            registry=$2
+            shift 2
+            ;;
+        --allowed-signers)
+            [ "$#" -ge 2 ] || { echo "container-publish: --allowed-signers requires a value" >&2; exit 2; }
+            allowed_signers=$2
+            shift 2
+            ;;
+        --signer)
+            [ "$#" -ge 2 ] || { echo "container-publish: --signer requires a value" >&2; exit 2; }
+            signer=$2
+            shift 2
+            ;;
+        -h|--help)
+            sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        -*)
+            echo "container-publish: unknown option: $1" >&2
+            exit 2
+            ;;
+        *)
+            [ -z "$dir" ] || { echo "container-publish: unexpected extra argument: $1" >&2; exit 2; }
+            dir=$1
+            shift
+            ;;
+    esac
+done
+
+[ -n "$registry" ] && [ -n "$allowed_signers" ] && [ -n "$signer" ] && [ -n "$dir" ] || {
+    echo "usage: bin/container-publish --registry HOST/NAMESPACE --allowed-signers FILE --signer IDENTITY DIR" >&2
+    exit 2
+}
+
+# Refuse Docker and Google registries unless explicitly replaced.
+reg_host=${registry%%/*}
+case "$reg_host" in
+    docker.io|*.docker.io|gcr.io|*.gcr.io|*.pkg.dev)
+        echo "container-publish: refusing forbidden registry host '$reg_host' (use zot, Quay, Forgejo, etc.)" >&2
+        exit 1
+        ;;
+esac
+
+"$root/bin/container-verify" --allowed-signers "$allowed_signers" --signer "$signer" "$dir"
+
+# Load verified archives and push each image in OCI format.
+python3 - "$dir" "$registry" <<'PY'
+import json, os, subprocess, sys
+
+bundle_dir, registry = sys.argv[1], sys.argv[2].rstrip("/")
+manifest_doc = json.loads(open(os.path.join(bundle_dir, "RELEASE-MANIFEST.json"), encoding="utf-8").read())
+
+for entry in manifest_doc["images"]:
+    archive = os.path.join(bundle_dir, entry["oci_archive"])
+    name = entry["name"]
+    version = entry["version"]
+    stem = entry["stem"]
+    # Extract arch suffix (e.g. er7-0.2.2-linux-arm64 -> arm64)
+    arch = stem.rsplit("-linux-", 1)[-1]
+    print(f"==> Loading {entry['oci_archive']}")
+    load_out = subprocess.check_output(["podman", "load", "-i", archive], text=True)
+    print(load_out.strip())
+    loaded_ref = None
+    for line in load_out.splitlines():
+        if line.startswith("Loaded image: "):
+            loaded_ref = line.split("Loaded image: ", 1)[1].strip()
+            break
+    if not loaded_ref:
+        sys.exit(f"container-publish: could not parse loaded image reference from: {load_out!r}")
+    dest = f"{registry}/{name}:{version}-linux-{arch}"
+    print(f"==> Pushing {dest}")
+    subprocess.check_call(["podman", "push", "--format", "oci", loaded_ref, dest])
+
+print("container-publish: ok")
+PY

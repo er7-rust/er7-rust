@@ -94,6 +94,11 @@ After a lockfile change, run `bin/check-cryptography` (or
 `make check-cryptography`): it fails when a known cryptographic package is
 not named in the [inventory](spec/post-quantum-cryptography/inventory/index.md).
 
+After changing `Containerfile`, `.containerignore`, container scripts, or
+`container-vuln-exceptions.json`, run `bin/check-containers` (or
+`make check-containers`) and `bin/check-containers-selftest`; see
+[§21 Podman containers](spec/containerization-with-podman/images/index.md).
+
 ## Benchmarks and fuzzing
 
 All of it lives outside the crates it measures, so `er7-core` and

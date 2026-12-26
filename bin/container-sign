@@ -1,0 +1,88 @@
+#!/bin/sh
+# Build RELEASE-MANIFEST.json for a container release bundle directory and sign
+# it with an independently controlled OpenSSH key (namespace: er7-container).
+#
+# Refuses to run without CONTAINER_SIGNING_KEY.
+#
+# Usage:
+#   CONTAINER_SIGNING_KEY=/path/to/key \
+#   [CONTAINER_SIGNER_IDENTITY=joel@joelparkerhenderson.com] \
+#     bin/container-sign DIR
+set -eu
+
+[ "$#" -eq 1 ] || { echo "usage: CONTAINER_SIGNING_KEY=/path/to/key bin/container-sign DIR" >&2; exit 2; }
+dir=$1
+[ -d "$dir" ] || { echo "container-sign: directory not found: $dir" >&2; exit 2; }
+[ -n "${CONTAINER_SIGNING_KEY:-}" ] || { echo "container-sign: set CONTAINER_SIGNING_KEY to an OpenSSH private key path" >&2; exit 2; }
+[ -f "$CONTAINER_SIGNING_KEY" ] || { echo "container-sign: signing key not found: $CONTAINER_SIGNING_KEY" >&2; exit 2; }
+identity=${CONTAINER_SIGNER_IDENTITY:-joel@joelparkerhenderson.com}
+
+dir=$(CDPATH='' cd -- "$dir" && pwd)
+
+python3 - "$dir" "$identity" <<'PY'
+import hashlib, json, os, sys, tarfile
+
+bundle_dir, identity = sys.argv[1], sys.argv[2]
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+archives = sorted(f for f in os.listdir(bundle_dir) if f.endswith(".oci.tar"))
+if not archives:
+    sys.exit(f"container-sign: no .oci.tar archives found in {bundle_dir}")
+
+entries = []
+for archive_name in archives:
+    stem = archive_name[: -len(".oci.tar")]
+    archive_path = os.path.join(bundle_dir, archive_name)
+    sbom_name = f"{stem}.cdx.json"
+    prov_name = f"{stem}.provenance.intoto.json"
+    sbom_path = os.path.join(bundle_dir, sbom_name)
+    prov_path = os.path.join(bundle_dir, prov_name)
+    if not os.path.isfile(sbom_path):
+        sys.exit(f"container-sign: missing SBOM {sbom_name}")
+    if not os.path.isfile(prov_path):
+        sys.exit(f"container-sign: missing provenance {prov_name}")
+
+    with tarfile.open(archive_path, "r:*") as tf:
+        index = json.loads(tf.extractfile("index.json").read().decode("utf-8"))
+        manifest_digest = index["manifests"][0]["digest"]
+        manifest_hex = manifest_digest.split(":", 1)[1]
+        manifest_bytes = tf.extractfile(f"blobs/sha256/{manifest_hex}").read()
+        if hashlib.sha256(manifest_bytes).hexdigest() != manifest_hex:
+            sys.exit(f"container-sign: manifest blob digest mismatch in {archive_name}")
+
+    sbom = json.loads(open(sbom_path, encoding="utf-8").read())
+    comp = sbom["metadata"]["component"]
+    entries.append({
+        "stem": stem,
+        "name": comp["name"],
+        "version": comp["version"],
+        "oci_archive": archive_name,
+        "oci_archive_sha256": sha256_file(archive_path),
+        "oci_manifest_sha256": manifest_hex,
+        "sbom": sbom_name,
+        "sbom_sha256": sha256_file(sbom_path),
+        "provenance": prov_name,
+        "provenance_sha256": sha256_file(prov_path),
+    })
+
+manifest_doc = {
+    "schema": "er7-container-release-manifest/v1",
+    "namespace": "er7-container",
+    "signer": identity,
+    "images": entries,
+}
+out_path = os.path.join(bundle_dir, "RELEASE-MANIFEST.json")
+with open(out_path, "w", encoding="utf-8") as fh:
+    json.dump(manifest_doc, fh, indent=2)
+    fh.write("\n")
+PY
+
+rm -f "$dir/RELEASE-MANIFEST.json.sig"
+ssh-keygen -Y sign -f "$CONTAINER_SIGNING_KEY" -n er7-container "$dir/RELEASE-MANIFEST.json"
+echo "container-sign: signed $dir/RELEASE-MANIFEST.json (identity=$identity)"

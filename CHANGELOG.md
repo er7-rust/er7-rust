@@ -17,6 +17,13 @@ and never lands in a patch
 
 ## Unreleased
 
+- Rootless Podman `FROM scratch` OCI container recipes (`Containerfile`,
+  `bin/container-*`, and `bin/check-containers`) build, test, scan, sign, and
+  offline-verify static non-root (`65532:65532`) `er7` and `er7-redact` images
+  for `linux/amd64` and `linux/arm64`
+  ([`spec/containerization-with-podman/images/index.md`](spec/containerization-with-podman/images/index.md),
+  rules P1–P10); `bin/build-linux-binaries` now uses rootless Podman rather
+  than Docker.
 - `er7-core`: `Message::validate` no longer writes out every segment to look
   for blank ones. Its documentation now says that it rejects one kind of
   parsed message, a line with no segment name.

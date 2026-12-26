@@ -84,6 +84,12 @@ assert_eq "$scripts" "true" "scripts flag"
 assert_eq "$ci" "true" "ci flag"
 assert_eq "$rust" "false" "scripts+ci rust"
 
+out=$(printf '%s\n' "Containerfile" ".containerignore" "container-vuln-exceptions.json" | "$root/bin/ci-changes" --stdin --format=env)
+eval "$out"
+assert_eq "$scripts" "true" "container scripts flag"
+assert_eq "$ci" "true" "container ci flag"
+assert_eq "$rust" "false" "container-only rust"
+
 out=$(printf '%s\n' "er7-fake/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
 eval "$out"
 assert_eq "$crates" "-p er7 -p er7-cli -p er7-fake" "er7-fake crates"
@@ -153,6 +159,14 @@ cat >"$doc_repo/bin/check-cryptography" <<'EOF'
 #!/bin/sh
 exit 0
 EOF
+cat >"$doc_repo/bin/check-containers" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+cat >"$doc_repo/bin/check-containers-selftest" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
 cat >"$doc_repo/bin/test-ci-local" <<'EOF'
 #!/bin/sh
 exit 0
@@ -173,7 +187,7 @@ chmod +x "$tmpdir/fake-bin/cargo"
 	git config user.email "test@example.com"
 	git config user.name "Test User"
 	printf '# Baseline\n' >README.md
-	git add README.md bin/ci-changes bin/ci-local bin/check-trademarks bin/check-links bin/check-cryptography bin/test-ci-local
+	git add README.md bin/ci-changes bin/ci-local bin/check-trademarks bin/check-links bin/check-cryptography bin/check-containers bin/check-containers-selftest bin/test-ci-local
 	git commit -q -m "baseline"
 
 	printf '# Updated docs\n' >docs/notes.md
@@ -203,6 +217,8 @@ cp "$root/bin/ci-local" "$kache_repo/bin/ci-local"
 cp "$doc_repo/bin/check-trademarks" "$kache_repo/bin/check-trademarks"
 cp "$doc_repo/bin/check-links" "$kache_repo/bin/check-links"
 cp "$doc_repo/bin/check-cryptography" "$kache_repo/bin/check-cryptography"
+cp "$doc_repo/bin/check-containers" "$kache_repo/bin/check-containers"
+cp "$doc_repo/bin/check-containers-selftest" "$kache_repo/bin/check-containers-selftest"
 cp "$doc_repo/bin/test-ci-local" "$kache_repo/bin/test-ci-local"
 chmod +x "$kache_repo/bin/"*
 (

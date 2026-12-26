@@ -207,6 +207,10 @@ if [ -n "$raw_files" ]; then
 		.github/* | deny.toml)
 			ci=true
 			;;
+		Containerfile | .containerignore | container-vuln-exceptions.json | .container-cache/*)
+			ci=true
+			scripts=true
+			;;
 		Cargo.toml | Cargo.lock | clippy.toml | rust-toolchain.toml | .config/nextest.toml | .cargo/*)
 			rust=true
 			ci=true

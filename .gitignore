@@ -10,3 +10,8 @@ er7-core/fuzz/artifacts
 
 # Shared VS Code workspace config is tracked (a global ignore may hide it).
 !/.vscode/
+
+# Container build outputs and offline input cache (keep placeholder).
+/dist/
+.container-cache/*
+!.container-cache/.gitkeep
