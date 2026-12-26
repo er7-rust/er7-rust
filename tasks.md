@@ -34,33 +34,53 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
 
 ### Remaining release and packaging follow-ups, 2026-12-26
 
-- [ ] **Maintainer: finish the `er7-cli` `0.2.2` GitHub Release and Homebrew
-      tap formula (`spec/homebrew/`).** `er7-cli` `0.2.2` published to
-      crates.io on 2026-12-25 (`er7-cli-v0.2.2` on `f198694`), but
-      `release.yml` run `51831487690` had `build aarch64-apple-darwin`
-      cancelled by GitHub runner availability, leaving `publish the GitHub
-      release` skipped and `er7-rust/homebrew-tap` (`Formula/er7.rb`) on
-      `0.2.1`. Run `gh run rerun 51831487690 --failed -R er7-rust/er7-rust`,
-      then follow [`spec/homebrew/index.md`](spec/homebrew/index.md) steps 2–6
-      to publish the `er7-0.2.2` bottles and formula (and submit `0.2.2` to
-      `microsoft/winget-pkgs` after PR #515470 merges).
-- [ ] **Maintainer: scope and name the next `er7-core` patch release (after
-      configuring crates.io Trusted Publishing).** `er7-core` (`0.1.0`) has
-      one unreleased optimization and doc clarification on `main`
-      (`Message::validate` skips rendering non-blank segment names when
-      checking for blank lines, and documents that a nameless `|X` line parses
-      and round-trips while failing `validate`; see
-      [`CHANGELOG.md`](CHANGELOG.md) `## Unreleased`), while `er7` (`0.8.0`),
-      `er7-cli` (`0.2.2`), `er7-redact` (`0.10.1`), `serde-er7` (`0.7.0`), and
-      `er7-fake` (`0.1.0`) have no unreleased functional `src/` changes. Live
-      crates.io API checks on 2026-12-26 confirmed `trustpub_only: true` on
-      `er7`, `er7-redact`, `serde-er7`, and `er7-cli`, and
-      `trustpub_only: false` on `er7-core` and `er7-fake`
-      ([`spec/trusted-publishing/`](spec/trusted-publishing/index.md) §7.5).
-      Once Trusted Publishing is configured on crates.io for `er7-core`
-      (`er7-rust/er7-rust`, `publish.yml`, environment `release`) and the
-      maintainer names the version, tag the signed release commit and dispatch
-      `.github/workflows/publish.yml`.
+- [x] **Finish the `er7-cli` `0.2.2` GitHub Release and Homebrew tap formula
+      (`spec/homebrew/`).** Reran `release.yml` run `51831487690` (all 6
+      targets + `publish the GitHub release` succeeded), generated all four
+      bottles with `bin/homebrew-formula`, uploaded release `er7-0.2.2` on
+      `er7-rust/homebrew-tap`, pushed `Formula/er7.rb` (`52acd97`), and
+      verified `er7-rust/homebrew-tap` `Test` run `51987242305` passed on all
+      four platforms (`ubuntu-24.04-arm`, `ubuntu-latest`, `macos-15-intel`,
+      and `macos-latest`).
+- [x] **Update outdated Cargo and website dependencies (cooldown skipped).**
+      Updated root `Cargo.lock` (`cc` `1.16.0`, `libc` `0.2.192`,
+      `proc-macro2` `1.0.112`, `thiserror` `2.0.24`, `thiserror-impl`
+      `2.0.24`), `er7-core/fuzz/Cargo.lock` (`cc` `1.16.0`, `libc` `0.2.192`),
+      and `er7-rust.github.io` (`@sveltejs/kit` `3.7.0`, `svelte` `5.63.0`,
+      `vite` `8.4.6`, `@sveltejs/adapter-static` `4.0.2`,
+      `@sveltejs/ts-content-mapper` `0.2.2`, `@sveltejs/vite-plugin-svelte`
+      `7.4.0`, `svelte-check` `4.8.2`, and the four Lily Design System
+      packages) in commit `19697de`. Verified with `bin/check-cryptography`,
+      both offline `cargo deny` checks, `cargo test`/`clippy`/`fmt`/`rustdoc`,
+      clean `cargo package --locked` across all six crates,
+      `bin/check-site-examples`, `pnpm check` (0 errors, 0 warnings),
+      `pnpm build`, `ci.yml` run `51991044470`, and live Pages deploy
+      `51991132975`.
+- [x] **Validate and submit `er7-rust.er7` `0.2.2` to `microsoft/winget-pkgs`.**
+      `winget-test.yml` run `51987862705` passed on Windows x64 (`er7 --version`,
+      `er7 fake --seed 1`, `er7 --query MSH-9`, uninstall); ARM64 executable
+      was built and smoke-tested in `release.yml` job `160734282875`. Opened
+      [microsoft/winget-pkgs#518247](https://github.com/microsoft/winget-pkgs/pull/518247)
+      (commit `fca8b60`: 3 added files, 57 additions, 0 deletions).
+- [x] **Bump, tag, push, and dispatch `er7-core 0.1.1` and `serde-er7 0.7.1`.**
+      Signed release commit `19697de` (`8639a3a` + dependency updates), signed
+      tags `er7-core-v0.1.1` and `serde-er7-v0.7.1` verified against
+      `allowed_signers` and pushed to all three mirrors, `ci.yml` run
+      `51991044470` passed, website Pages deploy `51991132975` succeeded and
+      serves `2026-12-26 · er7-core 0.1.1 · serde-er7 0.7.1`, and `publish.yml`
+      runs were dispatched:
+      [`er7-core 0.1.1` (`52004294247`)](https://github.com/er7-rust/er7-rust/actions/runs/52004294247)
+      and
+      [`serde-er7 0.7.1` (`52004308153`)](https://github.com/er7-rust/er7-rust/actions/runs/52004308153).
+- [ ] **Maintainer: approve the protected `release` environment for
+      `er7-core 0.1.1` (`52004294247`) and `serde-er7 0.7.1` (`52004308153`).**
+      Before approving `er7-core 0.1.1`, configure Trusted Publishing for
+      `er7-core` on crates.io (`er7-rust/er7-rust`, `publish.yml`,
+      environment `release`) and enable `trustpub_only` afterwards; live API
+      checks on 2026-12-26 confirmed `trustpub_only: false` on `er7-core` and
+      `er7-fake` ([`spec/trusted-publishing/`](spec/trusted-publishing/index.md)
+      §7.5). After both publish, confirm `crates.io` and `docs.rs` render
+      `er7-core 0.1.1` and `serde-er7 0.7.1`.
 
 ### Documentation and spec harmonization, 2026-12-26
 
@@ -254,9 +274,12 @@ when", in the crate's own spec.
       key you keep, and the built repository on the Pages site. The package's
       `copyright` file now carries the third-party notices.
 - [ ] **Maintainer: publish `winget install er7` (`spec/winget/`).**
-      `er7-cli` 0.2.0 passed `winget-test.yml` and was submitted on 2026-12-23
-      (microsoft/winget-pkgs#515470). Needs a Microsoft moderator's approval;
-      then remove the "not available yet" wording (`spec/winget/`, step 6).
+      `er7-cli` `0.2.0` passed `winget-test.yml` and was submitted on
+      2026-12-23 (`microsoft/winget-pkgs#515470`); `er7-cli` `0.2.2` passed
+      `winget-test.yml` (`51987862705`) and was submitted on 2026-12-26
+      (`microsoft/winget-pkgs#518247`). Needs a Microsoft moderator's approval;
+      then verify `winget install er7` and remove the "not available yet"
+      wording (`spec/winget/`, step 6).
 - [x] **Maintainer: configure Trusted Publishing for `er7-cli`, then run the
       0.2.0 publish job again.** Done 2026-12-24.
 - [ ] **Maintainer: configure Trusted Publishing for `er7-core` and
