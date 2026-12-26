@@ -17,6 +17,13 @@ and never lands in a patch
 
 ## Unreleased
 
+- Updated workspace `Cargo.lock` (`cc` `1.16.0`, `libc` `0.2.192`,
+  `proc-macro2` `1.0.112`, `thiserror` `2.0.24`, and `thiserror-impl`
+  `2.0.24`), `er7-core/fuzz/Cargo.lock` (`cc` `1.16.0`, `libc` `0.2.192`),
+  and website dependencies (`@sveltejs/kit` `3.7.0`, `svelte` `5.63.0`,
+  `vite` `8.4.6`, `@sveltejs/adapter-static` `4.0.2`,
+  `@sveltejs/ts-content-mapper` `0.2.2`, `@sveltejs/vite-plugin-svelte`
+  `7.4.0`, `svelte-check` `4.8.2`, and the Lily Design System packages).
 - Present-tense project documents, specs, `AI_STATEMENT.md` (1.12.0),
   `er7-rust-maintainer-skill`, `INSTALL.md`, `index.md`, the website
   (including `/about/`, `/security/`, `/install/`, and `schema.ts`), and both
