@@ -14,11 +14,11 @@ authors:
     orcid: 'https://orcid.org/0009-0000-4681-282X'
 identifiers:
   - type: url
-    value: 'https://github.com/er7-rust/er7-rust/tree/main/er7/'
+    value: 'https://github.com/er7-rust/er7-rust/tree/main/er7-core/'
     description: >-
       ER7 Rust: Parse, query, edit, and write HL7 v2 messages in the ER7
       pipe-hat encoding, with zero dependencies.
-repository-code: 'https://github.com/er7-rust/er7-rust/tree/main/er7/'
+repository-code: 'https://github.com/er7-rust/er7-rust/tree/main/er7-core/'
 abstract: >-
   ER7 Rust: Parse, query, edit, and write HL7 v2 messages in the ER7
   pipe-hat encoding, with zero dependencies.
@@ -32,5 +32,5 @@ license:
   - GPL-3.0-only
   - OGL-UK-3.0
   - CC-BY-SA-4.0
-version: 0.1.0
-date-released: '2026-12-20'
+version: 0.1.1
+date-released: '2026-12-26'

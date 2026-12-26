@@ -7,6 +7,14 @@ changed in the code, change by change; this file records what is worth
 telling someone who is not reading diffs. The same material, written for
 readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 
+## 2026-12-26 · er7-core 0.1.1 and serde-er7 0.7.1
+
+`er7-core`'s `Message::validate` checks whether a segment name is blank before
+rendering the segment to look for blank lines, and its documentation now notes
+that a parsed line with no segment name (`|X`) round-trips unchanged while
+failing `validate`. `serde-er7` updates its dependency documentation for the
+`er7-core` split and adds test coverage for its 4 KiB preallocation cap.
+
 ## 2026-12-25 · er7-redact 0.10.1 and er7-cli 0.2.2
 
 Redaction reports use less memory on messages with long, non-standard

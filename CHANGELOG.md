@@ -32,9 +32,6 @@ and never lands in a patch
   ([`spec/containerization-with-podman/images/index.md`](spec/containerization-with-podman/images/index.md),
   rules P1–P10); `bin/build-linux-binaries` now uses rootless Podman rather
   than Docker.
-- `er7-core`: `Message::validate` no longer writes out every segment to look
-  for blank ones. Its documentation now says that it rejects one kind of
-  parsed message, a line with no segment name.
 - The Homebrew formula has bottles, so `brew install er7-rust/tap/er7` no longer
   fails on a Mac whose Command Line Tools are out of date.
 - Install directions for Homebrew and winget in `INSTALL.md`, the READMEs, the
@@ -46,6 +43,14 @@ and never lands in a patch
   writes text that parses, and reports exactly what changed.
 - CI compares `rust-version` across every workspace member and makes an SBOM
   for each of the six published crates.
+
+## 2026-12-26, `er7-core` 0.1.1 and `serde-er7` 0.7.1
+
+- `er7-core`: `Message::validate` no longer writes out every segment to look
+  for blank ones. Its documentation now says that it rejects one kind of
+  parsed message, a line with no segment name.
+- `serde-er7`: updated documentation for `er7`'s `er7-core` split and added
+  unit-test coverage for the 4 KiB preallocation cap (§5.5).
 
 ## 2026-12-25, `er7-redact` 0.10.1 and `er7-cli` 0.2.2
 

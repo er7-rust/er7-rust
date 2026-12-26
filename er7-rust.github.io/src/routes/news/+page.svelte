@@ -52,6 +52,19 @@ Henderson. https://er7-rust.github.io`;
 </section>
 
 <section class="section">
+  <h2 class="section-heading-eyebrow">2026-12-26 · er7-core 0.1.1 · serde-er7 0.7.1</h2>
+  <div class="prose">
+    <p>
+      <code>er7-core</code>&rsquo;s <code>Message::validate</code> checks whether a segment name is
+      blank before rendering the segment to look for blank lines, and its documentation now notes
+      that a parsed line with no segment name (<code>|X</code>) round-trips unchanged while failing
+      <code>validate</code>. <code>serde-er7</code> updates its dependency documentation for the
+      <code>er7-core</code> split and adds test coverage for its 4 KiB preallocation cap.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading-eyebrow">2026-12-25 · er7-redact 0.10.1 · er7-cli 0.2.2</h2>
   <div class="prose">
     <p>
