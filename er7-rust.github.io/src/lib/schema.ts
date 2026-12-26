@@ -94,7 +94,7 @@ export function homeJsonLd(): Record<string, unknown> {
         name: 'er7',
         url: siteUrl,
         description:
-          'Public documentation for er7, er7-redact, and serde-er7 — Rust crates for HL7 v2 messages in the ER7 pipe-hat encoding.',
+          'Public documentation for er7, er7-core, er7-redact, serde-er7, er7-cli, and er7-fake — Rust crates for HL7 v2 messages in the ER7 pipe-hat encoding.',
         publisher: { '@id': maintainerId }
       },
       maintainerEntity(),

@@ -18,11 +18,13 @@ and never lands in a patch
 ## Unreleased
 
 - Present-tense project documents, specs, `AI_STATEMENT.md` (1.12.0),
-  `er7-rust-maintainer-skill`, the website, and both `llms.{txt,json}` maps
-  now consistently describe all six published crates (`er7`, `er7-core`,
-  `er7-redact`, `serde-er7`, `er7-cli`, and `er7-fake`), the current
-  Trusted Publishing configuration state, the five-crate executable-source
-  coverage gate, and the `apt` and Podman installation paths.
+  `er7-rust-maintainer-skill`, `INSTALL.md`, `index.md`, the website
+  (including `/about/`, `/security/`, `/install/`, and `schema.ts`), and both
+  `llms.{txt,json}` maps now consistently describe all six published crates
+  (`er7`, `er7-core`, `er7-redact`, `serde-er7`, `er7-cli`, and `er7-fake`),
+  the current Trusted Publishing configuration state, nine fuzz targets, the
+  five-crate executable-source coverage gate, and the `apt` and Podman
+  installation paths.
 - Rootless Podman `FROM scratch` OCI container recipes (`Containerfile`,
   `bin/container-*`, and `bin/check-containers`) build, test, scan, sign, and
   offline-verify static non-root (`65532:65532`) `er7` and `er7-redact` images

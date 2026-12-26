@@ -24,9 +24,12 @@ interpreter, no service.
 | -------- | ------------------ |
 | macOS or Linux | [`brew install er7-rust/tap/er7`](#homebrew-macos-and-linux) |
 | Windows | [`winget install er7`](#winget-windows), not available yet |
+| Debian or Ubuntu | [`apt`](#apt-debian-and-ubuntu), built from a checkout; no repository yet |
+| Podman (Linux or macOS) | [`bin/container-build`](#podman-oci-containers), built from a checkout; no public registry yet |
 | Rust, on any platform | [`cargo install er7-cli`](#cargo-any-platform) |
 
-`er7-redact` installs with cargo only.
+`er7-redact` installs with cargo, or runs in a local Podman container built
+from a checkout.
 
 ### Homebrew (macOS and Linux)
 

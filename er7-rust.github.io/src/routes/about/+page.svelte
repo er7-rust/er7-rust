@@ -41,7 +41,7 @@
         <tr><th>Trademarks</th><td><a href="/trademarks/">HL7 is a mark of Health Level Seven International</a></td></tr>
         <tr><th>Layer</th><td>Encoding only — no dictionary, no validation, no transport</td></tr>
         <tr><th>Language</th><td>Rust, edition 2024, MSRV 1.98 — current stable minus two</td></tr>
-        <tr><th>Runtime dependencies</th><td>none, and that is a guarantee</td></tr>
+        <tr><th>Runtime dependencies</th><td>only <code>er7-core</code> by default, which has none</td></tr>
         <tr><th>License</th><td>MIT, Apache-2.0, BSD-3-Clause, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or CC-BY-SA-4.0</td></tr>
         <tr><th>Source</th><td><a href="{links.repository}/tree/main/er7">github.com/er7-rust/er7-rust/tree/main/er7</a></td></tr>
         <tr><th>Crate</th><td><a href={links.crate}>crates.io/crates/er7</a></td></tr>
@@ -56,10 +56,12 @@
   <h2 class="section-heading">How it is built</h2>
   <div class="prose">
     <p>
-      The crate uses <strong>spec-driven development</strong>. A living specification in the
-      repository&rsquo;s <code>spec/</code> directory is the source of truth for behaviour: every
-      behavioural change starts there, then propagates to tests, then code, then docs. When the spec
-      and the code disagree, the spec is right and the code is a bug.
+      <code>er7</code> re-exports <code>er7-core</code>, which uses
+      <strong>spec-driven development</strong>. A living specification in
+      <code>er7-core/spec/</code> is the source of truth for behaviour: every
+      behavioural change starts there, then propagates to tests, then code, then
+      docs. When the spec and the code disagree, the spec is right and the code
+      is a bug.
     </p>
     <p>
       Every guarantee carries a stable rule ID (<code>R1</code>&ndash;<code>R27</code>), and a
@@ -81,8 +83,8 @@
       <span class="stat-label">numbered behavioural rules</span>
     </div>
     <div class="stat">
-      <span class="stat-value">191</span>
-      <span class="stat-label">unit, integration, and doc tests</span>
+      <span class="stat-value">164</span>
+      <span class="stat-label">unit, integration, and doc tests in er7-core</span>
     </div>
     <div class="stat">
       <span class="stat-value">9</span>

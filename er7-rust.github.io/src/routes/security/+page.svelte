@@ -99,8 +99,14 @@
         filesystem, no network, no process spawning, no environment reads, no telemetry.
       </li>
       <li>
-        <strong>Fuzzed on the untrusted-input surface</strong> &mdash; eight targets under
+        <strong>Fuzzed on the untrusted-input surface</strong> &mdash; nine targets under
         <code>er7-core/fuzz/</code>, smoke-run in CI.
+      </li>
+      <li>
+        <strong><code>FROM scratch</code>, static, non-root (<code>65532:65532</code>) container
+        recipes</strong> &mdash; rootless Podman OCI builds embed <code>.dep-v0</code> audit
+        metadata for offline-verifiable Trivy <code>rustbinary</code> scanning, with no shell,
+        package manager, or network access.
       </li>
     </ul>
     <p>

@@ -62,8 +62,9 @@ cargo add er7                  # the library
 On Windows, `winget install er7` is not available yet: it is awaiting
 Microsoft's review. Use cargo until it is.
 
-[`INSTALL.md`](INSTALL.md) covers the crates, the two binaries, the
-requirements, and building from source.
+[`INSTALL.md`](INSTALL.md) covers the crates, the two binaries, `apt` and
+rootless Podman `FROM scratch` container builds, the requirements, and
+building from source.
 
 ## Building
 

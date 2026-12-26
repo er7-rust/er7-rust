@@ -32,6 +32,36 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Remaining release and packaging follow-ups, 2026-12-26
+
+- [ ] **Maintainer: finish the `er7-cli` `0.2.2` GitHub Release and Homebrew
+      tap formula (`spec/homebrew/`).** `er7-cli` `0.2.2` published to
+      crates.io on 2026-12-25 (`er7-cli-v0.2.2` on `f198694`), but
+      `release.yml` run `51831487690` had `build aarch64-apple-darwin`
+      cancelled by GitHub runner availability, leaving `publish the GitHub
+      release` skipped and `er7-rust/homebrew-tap` (`Formula/er7.rb`) on
+      `0.2.1`. Run `gh run rerun 51831487690 --failed -R er7-rust/er7-rust`,
+      then follow [`spec/homebrew/index.md`](spec/homebrew/index.md) steps 2–6
+      to publish the `er7-0.2.2` bottles and formula (and submit `0.2.2` to
+      `microsoft/winget-pkgs` after PR #515470 merges).
+- [ ] **Maintainer: scope and name the next `er7-core` patch release (after
+      configuring crates.io Trusted Publishing).** `er7-core` (`0.1.0`) has
+      one unreleased optimization and doc clarification on `main`
+      (`Message::validate` skips rendering non-blank segment names when
+      checking for blank lines, and documents that a nameless `|X` line parses
+      and round-trips while failing `validate`; see
+      [`CHANGELOG.md`](CHANGELOG.md) `## Unreleased`), while `er7` (`0.8.0`),
+      `er7-cli` (`0.2.2`), `er7-redact` (`0.10.1`), `serde-er7` (`0.7.0`), and
+      `er7-fake` (`0.1.0`) have no unreleased functional `src/` changes. Live
+      crates.io API checks on 2026-12-26 confirmed `trustpub_only: true` on
+      `er7`, `er7-redact`, `serde-er7`, and `er7-cli`, and
+      `trustpub_only: false` on `er7-core` and `er7-fake`
+      ([`spec/trusted-publishing/`](spec/trusted-publishing/index.md) §7.5).
+      Once Trusted Publishing is configured on crates.io for `er7-core`
+      (`er7-rust/er7-rust`, `publish.yml`, environment `release`) and the
+      maintainer names the version, tag the signed release commit and dispatch
+      `.github/workflows/publish.yml`.
+
 ### Documentation and spec harmonization, 2026-12-26
 
 - [x] **Harmonize six-crate, coverage, Trusted Publishing, `apt`, and Podman
@@ -54,6 +84,19 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       `bin/check-cryptography`, `bin/check-containers-selftest`,
       `bin/check-containers`, the updated `SECURITY.md` grep commands,
       `bin/test-ci-local`, `bin/ci-local --fast`, and `pnpm check && pnpm build`.
+- [x] **Update `INSTALL.md`, `index.md`, and website `/about/`, `/security/`,
+      `/install/`, and `schema.ts`.** Added `apt` and Podman rows to
+      `INSTALL.md` and `index.md`; fixed `/about/` dependency claim,
+      `er7-core/spec/` phrasing, and measured `er7-core` test count (`164`:
+      76 unit, 23 integration, 65 doc); updated `/security/` to nine fuzz
+      targets plus `FROM scratch` Podman container recipes; aligned `/install/`
+      verification and uninstall instructions with `INSTALL.md` (removing
+      unused `version` import); and listed all six crates in `schema.ts`
+      `homeJsonLd`. Verified with `bin/check-trademarks`,
+      `bin/check-links-selftest`, `bin/check-links`,
+      `bin/check-containers-selftest`, `bin/check-containers`,
+      `cargo package --locked` across all six crates,
+      `bin/check-site-examples`, and `pnpm check && pnpm build`.
 
 ### Podman containerization, 2026-12-25
 
@@ -88,6 +131,18 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       (`spec/containerization-with-podman/images/`).** Needs a maintainer-chosen
       replaceable OCI registry (such as self-hosted `zot`) and an independently
       controlled `CONTAINER_SIGNING_KEY`.
+- [ ] **Confirm Monday's scheduled Dependabot `docker` run succeeds against
+      `registry.fedoraproject.org`.** Run `51932678795` on `61fbbe0` failed
+      with `403 * egress not allowlisted registry.fedoraproject.org`; commit
+      `c44708e` added anonymous `registries.fedora` (`type: docker-registry`,
+      `url: https://registry.fedoraproject.org`) in `.github/dependabot.yml`
+      ([`spec/dependabot/`](spec/dependabot/index.md)). Check the next
+      scheduled Monday `Dependabot Updates` run (`gh run list -R
+      er7-rust/er7-rust --workflow="Dependabot Updates"`); if GitHub's proxy
+      still rejects anonymous non-default OCI registries without credentials,
+      remove the `docker` entry from `.github/dependabot.yml` and rely on
+      `.github/workflows/audit.yml`'s weekly
+      `bin/container-update-digests --check`.
 
 ### Audit, 2026-12-25 (commit `61a20ac`)
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { links, version, versions } from '#lib/site.js';
+  import { links, versions } from '#lib/site.js';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -223,15 +223,16 @@ printf 'MSH|^~\\\\&|LAB|ACME|EHR|CLINIC|20260814080000||ADT^A08|MSG1|P|2.5\\r' |
   <div class="prose">
     <p>
       The second prints an outline whose first lines are <code>MSH-1</code>, <code>MSH-2</code>, and
-      <code>MSH-3</code>. If it does, you are done. The current release is
-      <code>er7</code> {version}.
+      <code>MSH-3</code>. If it does, you are done.
     </p>
   </div>
 </section>
 
 <section class="section">
   <h2 class="section-heading">Uninstalling</h2>
-  <pre><code>{`cargo uninstall er7-cli
+  <pre><code>{`brew uninstall er7            # Homebrew
+winget uninstall er7          # winget
+cargo uninstall er7-cli       # cargo: removes \`er7\`
 cargo uninstall er7-redact`}</code></pre>
   <div class="prose">
     <p>
