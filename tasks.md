@@ -32,6 +32,62 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Release handoff, 2026-12-27
+
+- [x] Signed `1b5276b` and the tags `er7-cli-v0.3.0`, `er7-redact-v0.10.2`
+      and `er7-v0.9.0`. Pushed main and all three tags to GitHub, GitLab
+      and Codefloe. [Release CI](https://github.com/er7-rust/er7-rust/actions/runs/52036036848)
+      passed, including package verification, coverage, Windows and both
+      container architectures. All 511 workspace tests and 7 additional
+      facade checks passed locally. Checked both lockfiles and the site
+      without dependency cooldowns. No updates or open Dependabot alerts
+      were found in the main repository.
+- [x] [Pages deployment](https://github.com/er7-rust/er7-rust.github.io/actions/runs/52036353707)
+      published `66c3bf6`. Verified the home, CLI, news and benchmark pages live.
+- [ ] **Maintainer review for crates.io.** Approve the protected `release`
+      jobs for [er7-cli 0.3.0](https://github.com/er7-rust/er7-rust/actions/runs/52036574707)
+      and [er7-redact 0.10.2](https://github.com/er7-rust/er7-rust/actions/runs/52036578901).
+      Verify the versions on crates.io and docs.rs.
+- [ ] **Publish the facade after its optional dependencies are available.**
+      Once crates.io resolves both versions above, dispatch the exact
+      signed commit below, review the protected job, and verify
+      `er7 0.9.0` on crates.io and docs.rs.
+
+      ```sh
+      gh workflow run publish.yml --ref main -f operation=publish -f crate=er7 -f version=0.9.0 -f commit=1b5276bd4d0eda29c96c577073fd1ebd188521a9 -f confirmation='publish er7 0.9.0'
+      ```
+
+- [ ] **OCI distribution.** Both [CI transfer bundles](https://github.com/er7-rust/er7-rust/actions/runs/52036036848)
+      verified with their ephemeral test keys. Configure the release registry
+      and a separate release signer, sign and verify the bundles, then use
+      `bin/container-publish` per [the container specs](spec/containerization-with-podman/images/index.md).
+- [ ] **Finish the [CLI binary release](https://github.com/er7-rust/er7-rust/actions/runs/52036064792).**
+      Linux and Windows passed on both architectures. GitHub cancelled
+      both macOS jobs after 15 minutes in the queue. Attempt 2 requested
+      only failed jobs. Intel macOS passed on retry. GitHub reported a
+      runner capacity shortage for Apple Silicon, the last queued build.
+      Check the result with `gh run view 52036064792`.
+      If runner capacity cancels them again, use `gh run rerun 52036064792 --failed`.
+      Wait for the release job to upload all six archives and `SHA256SUMS`.
+- [ ] **Homebrew and WinGet for 0.3.0.** From a checkout of the release tag,
+      download the public archives and verify them. Use a fresh directory
+      for the bottles and keep the matching formula from the same invocation.
+
+      ```sh
+      gh release download er7-cli-v0.3.0 --dir dist
+      (cd dist && shasum -a 256 -c SHA256SUMS)
+      bin/homebrew-formula dist bottles > er7.rb
+      gh release create er7-0.3.0 bottles/* -R er7-rust/homebrew-tap --title "er7 0.3.0" --notes "Homebrew bottles for er7 0.3.0"
+      bin/winget-manifest dist winget
+      gh workflow run winget-test.yml --ref main
+      ```
+
+      Commit `er7.rb` as `Formula/er7.rb` in the tap, push and verify
+      all four [Homebrew tests](https://github.com/er7-rust/homebrew-tap/actions).
+      After the Windows install test passes, submit the three manifests to
+      `microsoft/winget-pkgs` under `manifests/e/er7-rust/er7/0.3.0/`.
+      Follow [the WinGet checklist](spec/winget/index.md) through approval.
+
 ### Audit, 2026-12-26 (commit `a6c9516`)
 
 Letters refer to the [audit and its regression tests](docs/audits/2026-12-26.md).
@@ -131,15 +187,12 @@ The P0 miss also reproduced on `8abbb05`, before the December 22 crate split.
       [`er7-core 0.1.1` (`52004294247`)](https://github.com/er7-rust/er7-rust/actions/runs/52004294247)
       and
       [`serde-er7 0.7.1` (`52004308153`)](https://github.com/er7-rust/er7-rust/actions/runs/52004308153).
-- [ ] **Maintainer: approve the protected `release` environment for
-      `er7-core 0.1.1` (`52004294247`) and `serde-er7 0.7.1` (`52004308153`).**
-      Before approving `er7-core 0.1.1`, configure Trusted Publishing for
-      `er7-core` on crates.io (`er7-rust/er7-rust`, `publish.yml`,
-      environment `release`) and enable `trustpub_only` afterwards; live API
-      checks on 2026-12-26 confirmed `trustpub_only: false` on `er7-core` and
-      `er7-fake` ([`spec/trusted-publishing/`](spec/trusted-publishing/index.md)
-      §7.5). After both publish, confirm `crates.io` and `docs.rs` render
-      `er7-core 0.1.1` and `serde-er7 0.7.1`.
+- [x] **Verify er7-core 0.1.1.** Run `52004294247` succeeded. Verified
+      crates.io and docs.rs on 2026-12-27.
+- [ ] **Approve the replacement [serde-er7 0.7.1 run](https://github.com/er7-rust/er7-rust/actions/runs/52018110304).**
+      The first run (`52004308153`) failed the package comparison.
+      The new build passed and is waiting for the protected release review.
+      Verify the published package and docs.rs after approval.
 
 ### Documentation and spec harmonization, 2026-12-26
 
@@ -330,7 +383,10 @@ when", in the crate's own spec.
       0.2.0 on 2026-12-23. 0.2.1 on 2026-12-24, with bottles; the tap tests each
       version on macOS and Linux.
 - [ ] **Maintainer: publish the apt repository (`spec/apt/`).** Needs a signing
-      key you keep, and the built repository on the Pages site. The package's
+      key you keep, and the built repository on the Pages site. Verified both
+      0.3.0-1 packages locally in `target/er7-0.3.0-hand-off/debs/`. Set
+      `APT_SIGNING_KEY`, build the signed repository with `bin/build-apt-repository`
+      and follow the [installation checks](spec/apt/index.md). The package's
       `copyright` file now carries the third-party notices.
 - [ ] **Maintainer: publish `winget install er7` (`spec/winget/`).**
       `er7-cli` `0.2.0` passed `winget-test.yml` and was submitted on
@@ -341,8 +397,9 @@ when", in the crate's own spec.
       wording (`spec/winget/`, step 6).
 - [x] **Maintainer: configure Trusted Publishing for `er7-cli`, then run the
       0.2.0 publish job again.** Done 2026-12-24.
-- [ ] **Maintainer: configure Trusted Publishing for `er7-core` and
-      `er7-fake`** before their next release
+- [ ] **Maintainer: configure Trusted Publishing for `er7-fake` and
+      enable `trustpub_only` for both `er7-core` and `er7-fake`.** The
+      2026-12-27 registry check still showed false for both crates
       ([`spec/trusted-publishing` §7.5](spec/trusted-publishing/index.md)).
 - [x] **Release 2026-12-22.** `er7` became a facade over `er7-core`; versions
       `er7` 0.6.0, `er7-core`/`er7-fake`/`er7-cli` 0.1.0, `er7-redact` 0.8.0,
