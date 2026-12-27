@@ -234,7 +234,7 @@ if [ -n "$raw_files" ]; then
 		er7-bench/README.md | er7-bench/index.md | er7-redact-bench/README.md | er7-redact-bench/index.md)
 			docs=true
 			;;
-		er7-cli/index.md | er7-cli/README.md | er7-cli/AGENTS.md | er7-cli/CLAUDE.md | er7-fake/AGENTS.md | er7-fake/CLAUDE.md | er7-cli/LICENSE* | er7-fake/LICENSE*)
+		er7-cli/index.md | er7-cli/README.md | er7-cli/AGENTS.md | er7-cli/CLAUDE.md | er7-fake/index.md | er7-fake/README.md | er7-fake/AGENTS.md | er7-fake/CLAUDE.md | er7-cli/LICENSE* | er7-fake/LICENSE*)
 			docs=true
 			;;
 		er7-cli/spec/*)

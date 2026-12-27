@@ -38,7 +38,8 @@ else
         --output-path "$report"
 fi
 
-awk '
+expected=$(cd "$root" && find er7-core/src er7-redact/src serde-er7/src er7-cli/src er7-fake/src -type f -name '*.rs')
+EXPECTED_SOURCES="$expected" awk '
 function crate_of(path) {
     if (path ~ /\/er7-redact\/src\//) return "er7-redact"
     if (path ~ /\/serde-er7\/src\//) return "serde-er7"
@@ -66,6 +67,7 @@ function crate_of(path) {
 
 /^DA:/ && crate != "" {
     split(substr($0, 4), fields, ",")
+    seen[substr(source, length(root) + 1)] = 1
     total[crate]++
     if (fields[2] > 0) {
         covered[crate]++
@@ -79,6 +81,13 @@ END {
     if (mixed) exit 1
     n = split("er7-core er7-redact serde-er7 er7-cli er7-fake", crates, " ")
     bad = 0
+    count = split(ENVIRON["EXPECTED_SOURCES"], paths, "\n")
+    for (i = 1; i <= count; i++) {
+        if (!(paths[i] in seen)) {
+            print "coverage report missing source lines for " paths[i] > "/dev/stderr"
+            bad = 1
+        }
+    }
     for (i = 1; i <= n; i++) {
         c = crates[i]
         if (total[c] == 0) {

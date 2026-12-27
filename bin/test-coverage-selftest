@@ -1,18 +1,20 @@
 #!/bin/sh
 # Pin bin/test-coverage's LCOV checking with tiny reports: a missing crate,
-# an uncovered line, two source roots, and every crate covered.
+# an omitted module, an uncovered line, two source roots, and every crate covered.
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 dir=$(mktemp -d "${TMPDIR:-/tmp}/er7-coverage-selftest.XXXXXX")
 trap 'rm -rf "$dir"' EXIT HUP INT TERM
 
-rec() { printf 'SF:/w/%s/src/lib.rs\nDA:1,%s\nend_of_record\n' "$1" "$2"; }
-
-{ rec er7-core 1; } > "$dir/missing.lcov"
-{ rec er7-core 1; rec er7-redact 0; rec serde-er7 1; rec er7-cli 1; rec er7-fake 1; } > "$dir/uncovered.lcov"
-{ rec er7-core 1; rec er7-redact 3; rec serde-er7 2; rec er7-cli 1; rec er7-fake 1; } > "$dir/ok.lcov"
-{ cat "$dir/ok.lcov"; rec er7-core 1 | sed 's|/w/|/src/|'; } > "$dir/mixed.lcov"
+cd "$root"
+find er7-core/src er7-redact/src serde-er7/src er7-cli/src er7-fake/src -type f -name '*.rs' | while read -r path; do
+    printf 'SF:/w/%s\nDA:1,1\nend_of_record\n' "$path"
+done >"$dir/ok.lcov"
+sed '/^SF:.*\/er7-redact\//,/end_of_record/d' "$dir/ok.lcov" >"$dir/missing.lcov"
+sed '/^SF:.*\/er7-core\/src\/message.rs$/,/end_of_record/d' "$dir/ok.lcov" >"$dir/omitted.lcov"
+sed 's/DA:1,1/DA:1,0/' "$dir/ok.lcov" >"$dir/uncovered.lcov"
+{ cat "$dir/ok.lcov"; sed 's|/w/|/src/|' "$dir/ok.lcov"; } >"$dir/mixed.lcov"
 
 fail=0
 expect() { # expected-status file
@@ -23,7 +25,11 @@ expect() { # expected-status file
     fi
 }
 expect 1 "$dir/missing.lcov"
+grep -q 'no source lines for er7-redact' "$dir/err"
+expect 1 "$dir/omitted.lcov"
+grep -q 'er7-core/src/message.rs' "$dir/err"
 expect 1 "$dir/uncovered.lcov"
+grep -q 'uncovered executable line' "$dir/err"
 expect 1 "$dir/mixed.lcov"
 grep -q 'mixes source roots' "$dir/err"
 if [ -s "$dir/out" ]; then

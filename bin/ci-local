@@ -170,7 +170,7 @@ else
 fi
 
 use_nextest=0
-if [ "${CARGO_NEXTEST:-1}" != "0" ] && command -v cargo-nextest >/dev/null 2>&1; then
+if [ "$rust" = true ] && [ "${CARGO_NEXTEST:-1}" != "0" ] && command -v cargo-nextest >/dev/null 2>&1; then
 	if cargo nextest --version >/dev/null 2>&1; then
 		use_nextest=1
 	fi
@@ -249,13 +249,24 @@ fi
 # 2. Rust smoke checks (0 Cargo invocations when rust=false).
 if [ "$rust" = "true" ]; then
 	run_step "cargo fmt" cargo fmt --all -- --check
+	# Only bench packages lack tests entirely. The facade has integration
+	# tests but no library tests. Any other selection must exercise tests.
+	smoke_empty=pass
+	ci_empty=pass
+	for arg in $crate_args; do
+		case "$arg" in
+		-p | er7-bench | er7-redact-bench) ;;
+		er7) ci_empty=fail ;;
+		*) smoke_empty=fail; ci_empty=fail ;;
+		esac
+	done
 	# Word-split crate_args intentionally (`--workspace` or `-p a -p b`).
 	# shellcheck disable=SC2086
 	run_step "cargo clippy" cargo clippy --locked $crate_args --all-targets -- -D warnings
 
 	if [ "$use_nextest" -eq 1 ]; then
 		# shellcheck disable=SC2086
-		run_step "cargo nextest (smoke --lib)" cargo nextest run --locked --no-tests=pass --profile smoke --lib $crate_args
+		run_step "cargo nextest (smoke --lib)" cargo nextest run --locked --no-tests="$smoke_empty" --profile smoke --lib $crate_args
 	else
 		# shellcheck disable=SC2086
 		run_step "cargo test (smoke --lib)" cargo test --locked --lib $crate_args
@@ -267,7 +278,7 @@ if [ "$mode" = "fast" ] || [ "$mode" = "full" ]; then
 	if [ "$rust" = "true" ]; then
 		if [ "$use_nextest" -eq 1 ]; then
 			# shellcheck disable=SC2086
-			run_step "cargo nextest (ci all targets)" cargo nextest run --locked --no-tests=pass --profile ci $crate_args
+			run_step "cargo nextest (ci all targets)" cargo nextest run --locked --no-tests="$ci_empty" --profile ci $crate_args
 		else
 			# shellcheck disable=SC2086
 			run_step "cargo test (all targets)" cargo test --locked $crate_args --lib --bins --tests

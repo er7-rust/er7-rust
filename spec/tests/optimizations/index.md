@@ -21,13 +21,14 @@ None of these optimizations weaken any gate: `-D warnings` remains enabled on Cl
 
 `bin/ci-changes` accepts `--stdin`, `--base REF`, or inspects the working tree, index, and untracked files by default. A `--base` that names no commit is an error (exit 2), and a renamed file counts under both its old and new paths. Output is emitted in `--format=env` (for shell evaluation) or `--format=human`.
 
-1. **Workspace dependency fan-out.** Because `er7-redact`, `serde-er7`, `er7-bench`, and `er7-redact-bench` all depend on `er7`, any Rust, sample, or crate-spec change in `er7/` sets `rust=true` and `crates='all'`.
-2. **Scoped crate subsets.**
-   - Changes in `er7-redact/` (outside pure docs) select `-p er7-redact -p er7-redact-bench`.
-   - Changes in `serde-er7/` (outside pure docs) select `-p serde-er7`.
+1. **Workspace dependency fan-out.** A Rust, sample or crate-spec change in `er7-core/` selects the entire workspace.
+2. **Package selection outside pure docs.**
+   - The `er7` facade selects itself. Changes in `serde-er7` or `er7-cli` include the facade.
+   - Changes in `er7-fake` also select `er7-cli` and `er7`.
+   - Changes in `er7-redact` also select `er7-redact-bench` and `er7`.
    - Changes in `er7-bench/` or `er7-redact-bench/` (outside pure docs) select `-p er7-bench` or `-p er7-redact-bench` and set `benches=true`.
    - Changes to root `Cargo.toml`, `Cargo.lock`, `clippy.toml`, `rust-toolchain.toml`, `.config/nextest.toml`, or `.cargo/*` set `rust=true` and `crates='all'`.
-3. **Zero-Cargo non-Rust changes.** Changes restricted to top-level Markdown, `docs/`, `spec/`, `help/`, `llms.txt`, `llms.json`, skill folders, per-crate `docs/`/`AGENTS/`/`index.md`/`README.md`, `er7-rust.github.io/` (`site=true`), `bin/`, `Makefile`, `.githooks/` (`scripts=true`), or `.github/`/`deny.toml` (`ci=true`) keep `rust=false` and `crates=''`. In `bin/ci-local --changed`, `rust=false` executes zero Cargo invocations.
+3. **Zero-Cargo non-Rust changes.** Changes restricted to top-level Markdown, `docs/`, `spec/`, `help/`, `llms.txt`, `llms.json`, skill folders, per-crate `docs/`/`AGENTS/`/`index.md`/`README.md`, `er7-rust.github.io/` (`site=true`), `bin/`, `Makefile`, `.githooks/` (`scripts=true`), or `.github/`/`deny.toml` (`ci=true`) keep `rust=false` and `crates=''`. In `bin/ci-local --changed`, `rust=false` executes zero Cargo invocations, including version probes. The self-test counts calls with a discoverable nextest executable.
 
 ## §17.3 Tiered local runner (`bin/ci-local`)
 
@@ -47,11 +48,12 @@ Checks always run cheap-first and fail-fast unless `--keep-going` is supplied:
    - `cargo fmt --all -- --check` (only when `rust=true`)
    - Single-pass `cargo clippy --locked <crate-args> --all-targets -- -D warnings` (only when `rust=true`)
    - `cargo nextest run --locked --profile smoke --lib <crate-args>` (falling back to `cargo test --locked --lib <crate-args>` when `CARGO_NEXTEST=0` or `cargo-nextest` is unavailable; only when `rust=true`)
-2. **`--changed [BASE]`:** Evaluates `bin/ci-changes` (with optional `BASE`) and runs the selected tier scoped to the affected crates and domains. Exits 0 immediately with zero Cargo invocations when no files changed or `rust=false`.
-3. **`--fast`:** Runs everything in `--smoke`, plus `cargo nextest run --locked --profile ci <crate-args>` (all unit and integration test binaries), `cargo test --locked --doc <crate-args>`, `cargo rustdoc --locked -p <pkg> --lib -- -D warnings -D missing-docs` for each selected published crate (`er7`, `serde-er7`, `er7-redact`), and `pnpm check` in `er7-rust.github.io/` when `site=true`.
-4. **`--full`:** Runs everything in `--fast`, plus `cargo clippy --locked <crate-args> --all-targets --all-features -- -D warnings`, `python3 bin/check-packaged-consumer-selftest`, `cargo package --locked -p er7 -p er7-redact -p serde-er7`, `bin/check-packaged-consumer`, `bin/check-site-examples`, `bin/test-coverage` (when `cargo-llvm-cov` is installed), and `pnpm build` in `er7-rust.github.io/` when `site=true`.
+   - Empty nextest runs fail unless all selected packages are benchmark crates or, for `--lib` only, the re-export facade. The facade has integration tests.
+2. **`--changed [BASE]`:** Evaluates `bin/ci-changes` (with optional `BASE`) and runs the selected tier scoped to the affected crates and domains. Non-Rust changes still run the applicable script and site checks.
+3. **`--fast`:** Runs everything in `--smoke`, plus `cargo nextest run --locked --profile ci <crate-args>` (all unit and integration test binaries), `cargo test --locked --doc <crate-args>`, `cargo rustdoc --locked -p <pkg> --lib -- -D warnings -D missing-docs` for each selected published crate (`er7`, `er7-core`, `serde-er7`, `er7-redact`, `er7-cli`, `er7-fake`), and `pnpm check` in `er7-rust.github.io/` when `site=true`.
+4. **`--full`:** Runs everything in `--fast`, plus `cargo clippy --locked <crate-args> --all-targets --all-features -- -D warnings`, `python3 bin/check-packaged-consumer-selftest`, `cargo package --locked -p er7 -p er7-core -p er7-redact -p serde-er7 -p er7-fake -p er7-cli`, `bin/check-packaged-consumer`, `bin/check-site-examples`, `bin/test-coverage` (when `cargo-llvm-cov` is installed), and `pnpm build` in `er7-rust.github.io/` when `site=true`.
 
-Coverage reports that mix source roots fail without printing percentages
+Coverage reports must include every expected source module. Reports that mix source roots fail without printing percentages
 because those totals can count the same source lines twice.
 
 ### Clean-room wrapper sanitization
