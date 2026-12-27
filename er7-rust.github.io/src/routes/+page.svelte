@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { links, version } from '#lib/site.js';
+  import { cliVersion, links, version } from '#lib/site.js';
   import { homeJsonLd, jsonLdScript } from '#lib/schema.js';
   import type { PageData } from './$types';
 
@@ -43,7 +43,7 @@ assert_eq!(message.to_er7(), text);`;
 </svelte:head>
 
 <section class="hero">
-  <p class="hero-eyebrow">Rust crate &amp; CLI &middot; v{version}</p>
+  <p class="hero-eyebrow">Rust crate v{version} &middot; CLI v{cliVersion}</p>
   <h1>er7</h1>
   <p class="hero-tagline">
     Parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding — with a

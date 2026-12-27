@@ -6,9 +6,10 @@
   const options = [
     { flag: '-q, --query <PATH>', effect: 'Print the values at an HL7® path, one per line. May be repeated; outputs appear in the order the options were given.' },
     { flag: '-n, --normalize', effect: 'Rewrite the input as canonical ER7, with a trailing terminator on every message.' },
-    { flag: '-m, --message <N>', effect: 'Use only the Nth message of the input, counting from 1.' },
+    { flag: '-m, --message <N>', effect: 'Parse only the Nth message, counting from 1. Omit this flag to parse the entire batch.' },
     { flag: '-r, --raw', effect: 'In the outline or with --query, show text as sent, without decoding escape sequences.' },
     { flag: '-t, --terminator <KIND>', effect: 'With --normalize, the segment terminator to write: cr (default), lf, crlf.' },
+    { flag: '--max-outline-bytes <BYTES>', effect: 'Workspace version (unreleased). Limit outline output to BYTES bytes. The default is 64 MiB. Oversized outlines fail before writing.' },
     { flag: '--max-bytes <BYTES>', effect: 'Refuse input larger than BYTES bytes (a positive integer).' },
     { flag: '-o, --output <FILE>', effect: 'Write to FILE instead of standard output.' },
     { flag: '-h, --help', effect: 'Print usage.' },

@@ -18,7 +18,7 @@ export const links = {
 } as const;
 
 /**
- * The released version of each crate this site documents. Update all three
+ * The released version of each crate this site documents. Update the affected versions
  * when a release ships; every page that shows a version reads from here.
  * Examples must compile against exactly these versions (they are checked
  * with a consumer crate that depends on them, not on the workspace).
@@ -31,6 +31,9 @@ export const versions = {
 
 /** The `er7` version, kept for pages that predate per-crate versions. */
 export const version = versions.er7;
+
+/** The separately released er7 command. */
+export const cliVersion = '0.2.2';
 
 /**
  * The header ThemePicker's catalog, attribute-based

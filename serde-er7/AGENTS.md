@@ -17,8 +17,8 @@ drives changes.
 | Layer        | A bridge crate on top of `er7`'s encoding layer — no dictionary, no format, no validation of its own. |
 | Language     | Rust (edition 2024, MSRV 1.98)                                              |
 | License      | MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0               |
-| Runtime deps | exactly two: `serde` and `er7` (spec S1) — no format crate (spec S2)        |
-| Workspace    | one of three members in this repository — see [`../AGENTS.md`](../AGENTS.md) |
+| Runtime deps | exactly two: `serde` and `er7-core` (imported as `er7`) (spec S1) — no format crate (spec S2)        |
+| Workspace    | one of six published crates in an eight-member workspace — see [`../AGENTS.md`](../AGENTS.md) |
 | Repository   | https://github.com/er7-rust/er7-rust (shared with `er7`, `er7-redact`)      |
 | Crate        | https://crates.io/crates/serde-er7                                          |
 | Docs         | https://docs.rs/serde-er7/                                                  |
@@ -59,7 +59,7 @@ section
 Each maps to an `S`-numbered rule in
 [`spec/index.md`](spec/index.md#rule-index).
 
-1. **Exactly two runtime dependencies: `serde` and `er7`.** No format crate
+1. **Exactly two runtime dependencies: `serde` and `er7-core` (imported as `er7`).** No format crate
    (`serde_json`, `serde_yaml`, ...) as a runtime dependency — only as
    `[dev-dependencies]`, for tests, doctests, and examples (S1, S2). See
    [`spec/03-dependencies-and-format-agnosticism/index.md`](spec/03-dependencies-and-format-agnosticism/index.md).

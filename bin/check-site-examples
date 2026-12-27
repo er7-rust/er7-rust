@@ -52,6 +52,9 @@ def check_site_versions() -> dict[str, str]:
         raise SystemExit(
             f"site.ts versions {found} disagree with Cargo.toml versions {expected}"
         )
+    cli = re.search(r"export const cliVersion\s*=\s*['\"]([^'\"]+)['\"]", site_ts)
+    if not cli or cli.group(1) != read_cargo_version("er7-cli"):
+        raise SystemExit("site.ts cliVersion disagrees with er7-cli/Cargo.toml")
     return expected
 
 

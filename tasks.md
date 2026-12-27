@@ -32,6 +32,65 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Audit, 2026-12-26 (commit `a6c9516`)
+
+Letters refer to the [audit and its regression tests](docs/audits/2026-12-26.md).
+The P0 miss also reproduced on `8abbb05`, before the December 22 crate split.
+
+- [x] **P0 A. Fix repeated values ending in Greek sigma.** Verified 2026-12-27.
+      `cli_sweeps_sigma_before_punctuation`, `multilingual_known_values_in_notes`
+      and `sigma_matches_in_local_segment_names` failed before the D23 fix and
+      passed afterwards. The default CLI now redacts both PID-5 and NTE-3 in
+      the audit example and reports both paths. Adjacent letters still prevent
+      a whole-word match.
+- [x] **P1 B. Bound outline memory.** The CLI checks the byte cost of
+      each segment before repeating labels. `cli_limits_outline_bytes_before_writing`
+      covers the 64 MiB default, exact limits, multibyte labels, stdout
+      and preservation of an existing file. `--max-bytes` limits input.
+- [x] **P1 C. Fail required container scans.** `bin/check-containers-selftest`
+      covers missing Trivy, failed release lookup, malformed and empty
+      asset lists, failed or partial downloads, and scanner failure.
+- [x] **P1 D. Compare the SBOM with embedded Rust packages.** Builds check
+      names and versions against `.dep-v0`, with static musl accounted for
+      separately. Same-count name and version mutations fail.
+- [x] **P1 E. Use vendored host metadata offline.** Tested both musl
+      targets with an empty Cargo home. Regenerated inventories matched
+      the four saved archives using their recorded dependency revisions.
+- [x] **P1 F. Repair the Criterion commands.** Saved and compared the
+      `audit-dec27` baseline for `query/first_note` and `redact/small`
+      on the two named benchmark targets.
+- [x] **P1 G. Correct benchmark comparisons.** The December 25 refresh
+      (`1c0243f`) repeated the earlier lookup claim. Distinct notes now
+      verify first and last hits. Both redaction cases retain reports and
+      inputs through timing. Remeasured on December 27 and updated
+      `BENCHMARKS.md` and the site with intervals and lookup costs.
+- [x] **P1 H. Count Cargo calls for docs-only changes.** `bin/test-ci-local`
+      records zero calls with nextest present, including both `er7-fake`
+      entry pages. The nextest probe runs only for Rust changes.
+- [x] **P2.** Specified and tested selected-message parsing. Coverage
+      rejects an omitted `er7-core/src/message.rs`. Corrected crate
+      guidance, CLI version checking, fuzz target lists and the description
+      of how the known-value index chooses a word.
+
+### Review of Claude-coauthored changes, 2026-12-12 to 2026-12-26
+
+- [x] **P1 I. Restore repeated option validation** (`b2ed7d1`).
+      `cli_checks_every_setting` covers invalid earlier message, terminator
+      and byte limits, and preserves repeated queries.
+- [x] **P1. Restore repeated redaction key validation** (`852ea75`).
+      `cli_checks_overridden_keys_without_echoing_them` checks failure
+      without disclosing either key.
+- [x] **P1. Limit nextest’s empty-run exception** (`b2ed7d1`).
+      `bin/test-ci-local` checks benchmark crates, the facade’s empty
+      library suite and failures for unexpectedly empty runs.
+- [x] **Consolidate redaction entry points** (`7302e89`, `fee2059`).
+      One implementation handles all report modes. Integration tests
+      compare output and check rollback after an earlier edit succeeds.
+- [x] **Keep unrelated changes independently reviewable.** `CONTRIBUTING.md`
+      now explains how to split refactors, CLI behavior, packaging and CI
+      into testable commits and compare behavior on identical inputs.
+      The 223-file change in `b2ed7d1` combined all four.
+
 ### Remaining release and packaging follow-ups, 2026-12-26
 
 - [x] **Finish the `er7-cli` `0.2.2` GitHub Release and Homebrew tap formula

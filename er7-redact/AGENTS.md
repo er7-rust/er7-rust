@@ -17,8 +17,8 @@ drives changes.
 | Layer        | A positional editor over `er7` — no validation, no transport, no undo.      |
 | Language     | Rust (edition 2024, MSRV 1.98)                                              |
 | License      | MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0              |
-| Runtime deps | exactly one: [`er7`](https://crates.io/crates/er7) (D16)                     |
-| Workspace    | one of three members in this repository — see [`../AGENTS.md`](../AGENTS.md) |
+| Runtime deps | exactly one: [`er7-core`](https://crates.io/crates/er7-core), imported as `er7` (D16)                     |
+| Workspace    | one of six published crates in an eight-member workspace — see [`../AGENTS.md`](../AGENTS.md) |
 | Repository   | https://github.com/er7-rust/er7-rust (shared with `er7`, `serde-er7`)       |
 | Crate        | https://crates.io/crates/er7-redact                                         |
 | Docs         | https://docs.rs/er7-redact/                                                 |
@@ -100,7 +100,7 @@ The load-bearing constraints. Each maps to a numbered rule in
    [`AGENTS/safety.md`](AGENTS/safety.md) **before** writing code.
 6. Run `cargo test` to confirm a green baseline before changing anything.
 
-The sibling workspace member [`../er7`](../er7/) supplies the encoding
+The sibling workspace member [`../er7-core`](../er7-core/) supplies the encoding
 layer, and its spec (`../er7-core/spec/index.md`) settles everything about
 parsing, escape sequences, and the absent/empty/null distinction. Do not
 reimplement any of it here.

@@ -18,18 +18,17 @@ drives changes.
 | Language     | Rust (edition 2024, MSRV 1.98)                                               |
 | License      | MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0               |
 | Runtime deps | **none**, and that is a guarantee (R25)                                      |
-| Workspace    | one of three members in this repository — see [`../AGENTS.md`](../AGENTS.md) |
+| Workspace    | one of six published crates in an eight-member workspace — see [`../AGENTS.md`](../AGENTS.md) |
 | Repository   | https://github.com/er7-rust/er7-rust (shared with `er7-redact`, `serde-er7`) |
-| Crate        | https://crates.io/crates/er7                                                 |
-| Docs         | https://docs.rs/er7/                                                         |
+| Crate        | https://crates.io/crates/er7-core                                                 |
+| Docs         | https://docs.rs/er7-core/                                                         |
 | Website      | https://er7-rust.github.io/ — source in [`../er7-rust.github.io/`](../er7-rust.github.io/), a directory of this repository rather than a Cargo member |
 | Maintainer   | Joel Parker Henderson — joel@joelparkerhenderson.com                         |
 
 ## How this crate is documented
 
-This crate lives at `er7/` inside the `er7-rust` workspace, alongside its
-siblings `er7-redact/` and `serde-er7/` — the tree below is `er7`'s own
-layout, not the whole repository's. The documentation is layered so each
+This crate lives at `er7-core/`. The tree below shows its own layout.
+The documentation is layered so each
 reader can stop at the depth they need:
 
 ```

@@ -202,16 +202,19 @@ limits to the caller, while streaming callers can bound each line and
 message via `er7::read_messages(reader).with_max_message_bytes(limit)`.
 
 In `er7-redact`, default policies with `search_known_values` enabled scan
-uncovered leaves against collected values keyed by lowercase first word;
-disable it with `Policy::search_known_values(false)` (or use a rejecting
-posture) if a policy needs strictly constant per-leaf work regardless of
-repeated terms. Pseudonym keys (`Action::Pseudonym`) are fixed 64-bit FNV-1a
+uncovered leaves for collected values. Each value with alphanumeric runs
+is indexed by the run with the fewest candidates at insertion time.
+Repeated terms can still lead to many comparisons. Disabling this search
+can leave identifiers in free text. Pseudonym keys (`Action::Pseudonym`) are fixed 64-bit FNV-1a
 tags and are documented as deterministic correlation tokens rather than
 cryptographic hashes ([`er7-redact` §7](er7-redact/spec/07-pseudonyms/index.md)).
 
-Both CLI tools accept `--max-bytes <BYTES>` to stop reading and fail
-before allocating memory past an explicit byte limit on untrusted pipes or
-files.
+Both CLI tools accept `--max-bytes <BYTES>` to limit input bytes. Parsing,
+indexing, and output buffering require additional memory. The `er7` command
+also limits rendered outlines to 64 MiB by default. Use `--max-outline-bytes`
+to set a different output budget. A long segment name may appear on many
+rows. An oversized outline fails before the command writes any output.
+Use an operating system resource limit to cap total process memory.
 
 ## Never send a real message
 
