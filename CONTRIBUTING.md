@@ -115,6 +115,13 @@ are the bug.
 
 ## Before you open a pull request
 
+Keep refactors, CLI behavior changes, packaging and CI changes in separate,
+independently testable commits. Include the relevant spec, regression tests
+and documentation with each behavior change. Run the old and new code on
+the same synthetic inputs and compare exit status, stdout, stderr and file
+contents. Record any intended differences in the pull request. A refactor
+should preserve all four.
+
 ```sh
 cargo test --locked --workspace
 cargo clippy --locked --workspace --all-targets -- -D warnings
@@ -198,8 +205,8 @@ A change argued on performance needs a before-and-after from the benchmarks
 in this repository:
 
 ```sh
-git stash && cargo bench -p er7-bench -- --save-baseline before
-git stash pop && cargo bench -p er7-bench -- --baseline before
+git stash && cargo bench -p er7-bench --bench er7 -- --save-baseline before
+git stash pop && cargo bench -p er7-bench --bench er7 -- --baseline before
 ```
 
 Compare on the same machine; the figures in

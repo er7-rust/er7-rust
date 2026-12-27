@@ -109,7 +109,7 @@ enforced by a test (`the_crate_has_no_runtime_dependencies`, `er7-core` spec
 ```sh
 cargo bench -p er7-bench                             # criterion; er7-bench/benches/
 cargo bench -p er7-redact-bench                       # criterion; er7-redact-bench/benches/
-cargo bench -p er7-bench -- --save-baseline before   # then compare a change
+cargo bench -p er7-bench --bench er7 -- --save-baseline before   # then compare a change
 ```
 
 `er7-bench` and `er7-redact-bench` are workspace members with

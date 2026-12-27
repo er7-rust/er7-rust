@@ -9,6 +9,7 @@
 //!
 //! ```sh
 //! cargo bench -p er7-redact-bench
-//! cargo bench -p er7-redact-bench -- --save-baseline before   # then compare
+//! cargo bench -p er7-redact-bench --bench er7-redact -- --save-baseline before
+//! cargo bench -p er7-redact-bench --bench er7-redact -- --baseline before
 //! ```
 #![forbid(unsafe_code)]

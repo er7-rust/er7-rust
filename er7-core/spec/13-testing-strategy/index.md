@@ -187,6 +187,8 @@ push.
 
 **Benchmarks.** `er7-bench/benches/er7.rs`, a Criterion suite covering
 parse, render, escape, and query — deliberately outside the published
-crate, the same way the fuzz targets are, so `er7` keeps R25 even here.
+crate, the same way the fuzz targets are, so `er7-core` keeps R25 even here.
+Query timings distinguish the first and last NTE in a 402-segment message.
+The benchmark checks their distinct values before starting the timer.
 Method and current figures are [`BENCHMARKS.md`](../../../BENCHMARKS.md)
 at the workspace root; `cargo bench -p er7-bench` reproduces them.

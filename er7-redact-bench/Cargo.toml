@@ -20,6 +20,7 @@ er7-redact = { path = "../er7-redact", version = "0" }
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 
 [lib]
+bench = false
 path = "src/lib.rs"
 
 [[bench]]

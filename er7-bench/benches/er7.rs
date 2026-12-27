@@ -6,8 +6,11 @@
 //! policy §1.4) — chosen to bracket what production traffic looks like: a
 //! short ADT, and a lab result with many repeating `OBX` segments.
 //!
-//! Run with `cargo bench -p er7-bench`; compare against a baseline with
-//! `cargo bench -p er7-bench -- --save-baseline before`.
+//! Save and compare a baseline with the named benchmark target.
+//! ```sh
+//! cargo bench -p er7-bench --bench er7 -- --save-baseline before
+//! cargo bench -p er7-bench --bench er7 -- --baseline before
+//! ```
 #![forbid(unsafe_code)]
 
 use criterion::{Criterion, criterion_group, criterion_main};
@@ -101,7 +104,13 @@ fn bench_escape(c: &mut Criterion) {
 }
 
 fn bench_query(c: &mut Criterion) {
-    let large = er7::parse(&large_message()).unwrap();
+    let text = large_message().replace("NTE|200||Fasting", "NTE|200||Resting");
+    let large = er7::parse(&text).unwrap();
+    let first = "NTE-3";
+    let last = "NTE[200]-3";
+    assert_eq!(large.segments.len(), 402);
+    assert!(large.query(first).unwrap().unwrap().starts_with("Fasting"));
+    assert!(large.query(last).unwrap().unwrap().starts_with("Resting"));
     let mut group = c.benchmark_group("query");
     group.bench_function("field", |b| {
         b.iter(|| black_box(&large).query("PID-3").unwrap());
@@ -109,8 +118,11 @@ fn bench_query(c: &mut Criterion) {
     group.bench_function("subcomponent", |b| {
         b.iter(|| black_box(&large).query("PID-3.4.2").unwrap());
     });
+    group.bench_function("first_note", |b| {
+        b.iter(|| black_box(&large).query(first).unwrap());
+    });
     group.bench_function("last_segment", |b| {
-        b.iter(|| black_box(&large).query("NTE-3").unwrap());
+        b.iter(|| black_box(&large).query(last).unwrap());
     });
     group.bench_function("all_segments", |b| {
         b.iter(|| black_box(&large).query_all("OBX-5").unwrap());

@@ -11,7 +11,7 @@ The reader-friendly version is <https://er7-rust.github.io/benchmarks/>.
 ## `er7`
 
 The benchmarks live in [`er7-bench/`](er7-bench/), a workspace member that
-is **not published**. It exists so that `er7` itself can keep both
+is **not published**. It exists so that `er7-core` can keep both
 `[dependencies]` and `[dev-dependencies]` empty — a rule its own test
 enforces — while Criterion lives one directory over, where it cannot reach
 the audit surface of the crate being measured.
@@ -22,11 +22,11 @@ the audit surface of the crate being measured.
 cargo bench -p er7-bench
 
 # Record a baseline, change something, then compare against it.
-cargo bench -p er7-bench -- --save-baseline before
-cargo bench -p er7-bench -- --baseline before
+cargo bench -p er7-bench --bench er7 -- --save-baseline before
+cargo bench -p er7-bench --bench er7 -- --baseline before
 
 # One group only.
-cargo bench -p er7-bench -- parse
+cargo bench -p er7-bench --bench er7 -- parse
 ```
 
 Criterion writes an HTML report to `target/criterion/report/index.html`.
@@ -48,11 +48,10 @@ traffic.
 
 ### Results
 
-Measured **2026-12-25**. Apple M4 Max, macOS 27.2.1, `rustc 1.100.1`,
+Parsing, writing and escapes measured **2026-12-25**. Apple M4 Max, macOS 27.2.1, `rustc 1.100.1`,
 `aarch64-apple-darwin`, release profile, which has overflow checks on. Criterion,
 100 samples per benchmark; the figure is Criterion's estimate and the bracket
-is its confidence interval. A second run agreed within about 5%, except three query
-benchmarks that other work disturbed; a third run of those agreed again.
+is its confidence interval. Queries were remeasured separately below.
 
 Turning overflow checks off made no measurable difference.
 
@@ -93,19 +92,22 @@ whole-message writing cheap.
 
 #### Queries
 
-Against the 402-segment large message:
+Measured **2026-12-27** on the 402-segment fixture with 100 Criterion
+samples per case. The first and last notes have distinct, equal-length
+markers. Assertions check both results before timing. The intervals are
+wide on this run. Avoid comparing these times with the December 25 run.
 
 | Benchmark | Query | Time |
 | --------- | ----- | ---- |
-| `query/subcomponent` | `PID-3.4.2` | 77.1 ns [76.6 – 77.7] |
-| `query/last_segment` | `NTE-3` | 128.5 ns [127.4 – 129.6] |
-| `query/field` | `PID-3` | 197.3 ns [195.5 – 199.4] |
-| `query/all_segments` | `query_all("OBX-5")` — 200 matches | 8.36 µs [8.29 – 8.42] |
+| `query/field` | `PID-3` | 3.74 µs [2.65 – 4.93] |
+| `query/subcomponent` | `PID-3.4.2` | 0.97 µs [0.63 – 1.34] |
+| `query/first_note` | `NTE-3` | 1.57 µs [0.50 – 2.98] |
+| `query/last_segment` | `NTE[200]-3` | 27.01 µs [19.53 – 35.44] |
+| `query/all_segments` | `query_all("OBX-5")`, 200 matches | 149.81 µs [108.71 – 193.52] |
 
-A single `query` returns on first match rather than walking the whole
-message, which is why `PID-3.4.2` against a 402-segment message costs about
-as much as against a 4-segment one. `query_all` necessarily walks
-everything: 8.36 µs for 200 matches is about 42 ns per match found.
+`query` stops at the requested match. A late match or a miss can require
+scanning the entire message. `query_all` visits all segments. Older runs
+labelled `last_segment` used `NTE-3`, which finds the first note.
 
 ### Optimisation history
 
@@ -114,15 +116,13 @@ looked slow:
 
 | Change | Effect |
 | ------ | ------ |
-| [`821a7dc`](https://github.com/er7-rust/er7-rust/commit/821a7dc) *Stop `query` walking the whole message to return one value* | `query/field` −85%, `query/subcomponent` −92%. Single-value lookup went from proportional to message length to effectively constant |
+| [`821a7dc`](https://github.com/er7-rust/er7-rust/commit/821a7dc) *Stop `query` walking the whole message to return one value* | `query/field` −85%, `query/subcomponent` −92%. Those early matches no longer require scanning the remaining segments |
 
 ### How to read these numbers, and how not to
 
-1. **These are single-machine numbers on fast hardware.** An M4 Max is not
-   an interface engine in a hospital data centre. Treat the ratios — write
-   is 10× cheaper than parse, a single query does not scale with message
-   length — as the durable finding, and the absolute figures as an upper
-   bound.
+1. **These are single-machine measurements.** Load, hardware, message
+   shape and the position of a match affect timing. Repeat the relevant
+   case locally before drawing performance conclusions.
 2. **No comparison to other libraries is claimed here.** Benchmarking
    someone else's library fairly is hard, and benchmarking it unfairly is
    worse than not doing it. [`COMPARISONS.md`](COMPARISONS.md) compares
@@ -144,7 +144,7 @@ Performance work is only safe next to correctness work. The crate carries
 cd er7-core && cargo +nightly fuzz run parse_roundtrip -- -max_total_time=60
 ```
 
-Seven targets: `parse_roundtrip`, `parse_with_total`, `escape_roundtrip`, `query_paths`, `malformed_header`, `escape_custom_delimiters`, and `repeating_fields`. See [`er7-core/fuzz/`](er7-core/fuzz/) and
+Nine targets include `parse_roundtrip`, `parse_with_total`, `escape_roundtrip`, `query_paths`, `malformed_header`, `escape_custom_delimiters`, `repeating_fields`, `batch_readers`, and `redact`. See [`er7-core/fuzz/`](er7-core/fuzz/) and
 [`er7-core/spec/13-testing-strategy/index.md`](er7-core/spec/13-testing-strategy/index.md)
 §13.6, which cites the actual run counts.
 
@@ -163,43 +163,37 @@ out of that count.
 cargo bench -p er7-redact-bench
 
 # Record a baseline, change something, then compare against it.
-cargo bench -p er7-redact-bench -- --save-baseline before
-cargo bench -p er7-redact-bench -- --baseline before
+cargo bench -p er7-redact-bench --bench er7-redact -- --save-baseline before
+cargo bench -p er7-redact-bench --bench er7-redact -- --baseline before
 ```
 
 ### The inputs
 
-The HL7® v2 standard's own reference `ADT^A08` example — the same message
-every sample and doc-test in this crate already uses — and a batch of 50
-independently parsed copies of it, standing in for an export. Parsing
-happens once, outside the timed closure; what is measured is redaction
-alone.
+The single-message case uses an eight-segment synthetic HL7® v2
+`ADT^A08`. The batch holds 50 copies. Criterion excludes parsing and
+fixture cloning. It retains the edited messages and returned reports
+until timing ends in both cases. Batch timing includes collecting the
+50 reports into a vector.
 
 ### Results
 
-Measured **2026-12-25**. Apple M4 Max, macOS 27.2.1, `rustc 1.100.1`,
-`aarch64-apple-darwin`, release profile, which has overflow checks on. Criterion,
-100 samples per benchmark.
+Measured **2026-12-27** on macOS arm64 with `rustc 1.100.1` in the release
+profile. Each row gives the Criterion estimate and confidence interval
+from 100 samples. The wide intervals make precise ratios unreliable.
 
-| Benchmark | Time | Derived |
-| --------- | ---- | ------- |
-| `redact/small` | 33.8 µs [33.5 – 34.1] | ≈ 29,600 messages/second |
-| `redact/known_value_sweep_long_note` | 60.0 µs [59.5 – 60.5] | The same message with an 11,000-character note to search |
-| `redact/batch_of_50` | 1.604 ms [1.594 – 1.614] | ≈ 32.1 µs/message — consistent with the single-message figure, as it should be: nothing in `Redactor::redact` shares state across messages |
-| `posture/accept_by_default` | 35.0 µs [34.7 – 35.3] | `Policy::patient_identifiers()` |
-| `posture/accept_without_known_values` | 21.6 µs [21.3 – 21.9] | The same policy with `search_known_values(false)` |
-| `posture/reject_by_default` | 21.6 µs [21.2 – 21.9] | `Policy::all_but_the_header()` — every leaf in the message is visited and judged |
+| Benchmark | Time | Work |
+| --------- | ---- | ---- |
+| `redact/small` | 491 µs [329 – 671] | One message |
+| `redact/known_value_sweep_long_note` | 1.54 ms [1.09 – 2.01] | Adds a repeated note and callback number |
+| `redact/batch_of_50` | 68.65 ms [47.08 – 92.18] | 50 messages, about 1.37 ms each |
+| `posture/accept_by_default` | 981 µs [747 – 1,226] | `Policy::patient_identifiers()` |
+| `posture/accept_without_known_values` | 568 µs [378 – 788] | Same policy with `search_known_values(false)` |
+| `posture/reject_by_default` | 1.10 ms [0.83 – 1.41] | `Policy::all_but_the_header()` |
 
-**Searching for known values is the largest single cost**, about 13 µs of the 35
-on this message. An accept-by-default policy looks for every value it removed in
-the text that no rule names, such as a patient's name in a note
-([`er7-redact` §2.10](er7-redact/spec/02-redaction-model/index.md)). The search
-is on by default because it stops leaks. It was added on 2026-08-29, after the
-first figures here, which were about 17.5 µs.
-
-Rejecting by default has no unnamed text left to search, so it costs about the
-same as accepting without the search. This is one eight-segment message, not a
-general ratio.
+The two accept policies differ by about 412 µs at their point estimates.
+Their intervals overlap. The default search checks for values repeated in
+uncovered text, such as a name in a note
+([`er7-redact` §2.10](er7-redact/spec/02-redaction-model/index.md)).
 
 ### How to read these numbers, and how not to
 

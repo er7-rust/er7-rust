@@ -9,8 +9,11 @@
 //! 50-message batch, the shape a de-identification run over an export
 //! actually processes.
 //!
-//! Run with `cargo bench -p er7-redact-bench`; compare against a baseline
-//! with `cargo bench -p er7-redact-bench -- --save-baseline before`.
+//! Save and compare a baseline with the named benchmark target.
+//! ```sh
+//! cargo bench -p er7-redact-bench --bench er7-redact -- --save-baseline before
+//! cargo bench -p er7-redact-bench --bench er7-redact -- --baseline before
+//! ```
 #![forbid(unsafe_code)]
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
@@ -65,27 +68,28 @@ fn bench_redact(c: &mut Criterion) {
     let redactor = Redactor::new(Policy::patient_identifiers());
     let mut group = c.benchmark_group("redact");
     group.bench_function("small", |b| {
-        b.iter_batched(
+        b.iter_batched_ref(
             || small.clone(),
-            |mut message| black_box(redactor.redact(black_box(&mut message)).expect("redacts")),
+            |message| black_box(redactor.redact(black_box(message)).expect("redacts")),
             BatchSize::SmallInput,
         );
     });
     group.bench_function("known_value_sweep_long_note", |b| {
-        b.iter_batched(
+        b.iter_batched_ref(
             || long_note.clone(),
-            |mut message| black_box(redactor.redact(black_box(&mut message)).expect("redacts")),
+            |message| black_box(redactor.redact(black_box(message)).expect("redacts")),
             BatchSize::SmallInput,
         );
     });
     group.bench_function("batch_of_50", |b| {
-        b.iter_batched(
+        b.iter_batched_ref(
             || batch.clone(),
-            |mut messages| {
-                for message in &mut messages {
-                    let _ = black_box(redactor.redact(message).expect("redacts"));
-                }
+            |messages| {
+                // Criterion drops both the input and this collection after timing.
                 messages
+                    .iter_mut()
+                    .map(|message| redactor.redact(black_box(message)).expect("redacts"))
+                    .collect::<Vec<_>>()
             },
             BatchSize::SmallInput,
         );
@@ -104,43 +108,25 @@ fn bench_posture(c: &mut Criterion) {
     let reject_redactor = Redactor::new(Policy::all_but_the_header());
     let mut group = c.benchmark_group("posture");
     group.bench_function("accept_by_default", |b| {
-        b.iter_batched(
+        b.iter_batched_ref(
             || small.clone(),
-            |mut message| {
-                black_box(
-                    accept_redactor
-                        .redact(black_box(&mut message))
-                        .expect("redacts"),
-                )
-            },
+            |message| black_box(accept_redactor.redact(black_box(message)).expect("redacts")),
             BatchSize::SmallInput,
         );
     });
     // The difference from `accept_by_default` is the cost of D23, the search
     // for collected values in the text that no rule names.
     group.bench_function("accept_without_known_values", |b| {
-        b.iter_batched(
+        b.iter_batched_ref(
             || small.clone(),
-            |mut message| {
-                black_box(
-                    without_sweep
-                        .redact(black_box(&mut message))
-                        .expect("redacts"),
-                )
-            },
+            |message| black_box(without_sweep.redact(black_box(message)).expect("redacts")),
             BatchSize::SmallInput,
         );
     });
     group.bench_function("reject_by_default", |b| {
-        b.iter_batched(
+        b.iter_batched_ref(
             || small.clone(),
-            |mut message| {
-                black_box(
-                    reject_redactor
-                        .redact(black_box(&mut message))
-                        .expect("redacts"),
-                )
-            },
+            |message| black_box(reject_redactor.redact(black_box(message)).expect("redacts")),
             BatchSize::SmallInput,
         );
     });
@@ -159,9 +145,9 @@ fn bench_shared_first_word(c: &mut Criterion) {
         let notes = vec!["sample missing"; count].join("~");
         let message = er7::parse(&format!("MSH|^~\\&\rZXX|{values}|{notes}")).unwrap();
         group.bench_function(count.to_string(), |b| {
-            b.iter_batched(
+            b.iter_batched_ref(
                 || message.clone(),
-                |mut input| black_box(redactor.redact(black_box(&mut input)).unwrap()),
+                |input| black_box(redactor.redact(black_box(input)).unwrap()),
                 BatchSize::SmallInput,
             );
         });

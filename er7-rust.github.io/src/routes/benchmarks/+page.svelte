@@ -4,9 +4,7 @@
 
   let { data }: { data: PageData } = $props();
 
-  // Measured 2026-12-25 on an Apple M4 Max, macOS 27.2.1, rustc 1.100.1,
-  // aarch64-apple-darwin, release profile. Criterion, 100 samples each; the
-  // figure is Criterion's estimate and the bracket is its confidence interval.
+  // Parsing, writing and escaping measured 2026-12-25.
   const parsing = [
     { name: 'parse/small', time: '2.32 µs', range: '2.29 – 2.36', extra: '72.6 MiB/s · ≈ 430,000 messages/second' },
     { name: 'parse/large', time: '237.0 µs', range: '234.1 – 239.8', extra: '86.6 MiB/s · ≈ 4,200 messages/second · ≈ 590 ns/segment' }
@@ -25,11 +23,13 @@
     { name: 'escape/tokenize_sequenced', time: '103.5 ns', range: '101.9 – 105.2', extra: 'Iterating the sequences without decoding' }
   ];
 
+  // Remeasured on 2026-12-27 with distinct first and last notes.
   const queries = [
-    { name: 'query/subcomponent', time: '77.1 ns', range: '76.6 – 77.7', extra: 'PID-3.4.2' },
-    { name: 'query/last_segment', time: '128.5 ns', range: '127.4 – 129.6', extra: 'NTE-3' },
-    { name: 'query/field', time: '197.3 ns', range: '195.5 – 199.4', extra: 'PID-3' },
-    { name: 'query/all_segments', time: '8.36 µs', range: '8.29 – 8.42', extra: 'query_all("OBX-5") — 200 matches, ≈ 42 ns each' }
+    { name: 'query/field', time: '3.74 µs', range: '2.65 – 4.93', extra: 'PID-3' },
+    { name: 'query/subcomponent', time: '0.97 µs', range: '0.63 – 1.34', extra: 'PID-3.4.2' },
+    { name: 'query/first_note', time: '1.57 µs', range: '0.50 – 2.98', extra: 'NTE-3' },
+    { name: 'query/last_segment', time: '27.01 µs', range: '19.53 – 35.44', extra: 'NTE[200]-3' },
+    { name: 'query/all_segments', time: '149.81 µs', range: '108.71 – 193.52', extra: 'query_all("OBX-5") — 200 matches' }
   ];
 
   const groups = [
@@ -68,8 +68,8 @@
       <span class="stat-label">cheaper to write a message than to parse it</span>
     </div>
     <div class="stat">
-      <span class="stat-value">77 ns</span>
-      <span class="stat-label">for one query, whatever the message length</span>
+      <span class="stat-value">1.57 µs</span>
+      <span class="stat-label">to find the first of 200 notes</span>
     </div>
     <div class="stat">
       <span class="stat-value">0</span>
@@ -119,9 +119,11 @@
   <h2 class="section-heading">Results</h2>
   <div class="prose">
     <p>
-      Measured <strong>2026-12-25</strong>. Apple M4 Max, macOS 27.2.1, <code>rustc 1.100.1</code>,
+      Parsing, writing and escapes measured <strong>2026-12-25</strong>. Apple M4 Max, macOS 27.2.1, <code>rustc 1.100.1</code>,
       <code>aarch64-apple-darwin</code>, release profile. Criterion, 100 samples per benchmark; the
       figure is Criterion&rsquo;s estimate and the bracket is its confidence interval.
+      Queries and redaction were remeasured on <strong>2026-12-27</strong>.
+      The wide intervals make comparisons across runs unreliable.
     </p>
   </div>
   {#each groups as group (group.heading)}
@@ -146,12 +148,10 @@
   {/each}
   <div class="prose">
     <p>
-      Three things are worth carrying away. Parsing gets <em>more</em> efficient per byte as
-      messages grow, because per-message fixed costs amortise away. Writing is roughly ten times
-      cheaper than parsing, which matters for the common integration shape: parse once, edit, write
-      many. And a single <code>query</code> returns on first match rather than walking the whole
-      message, so looking up <code>PID-3.4.2</code> in a 402-segment message costs about what it
-      costs in a four-segment one.
+      A <code>query</code> stops at the requested match. In this 402-segment fixture,
+      <code>NTE-3</code> finds the first note and <code>NTE[200]-3</code> finds the last.
+      A late match or a miss can require scanning the entire message.
+      <code>query_all</code> visits every segment.
     </p>
     <p>
       The plain escape case is the one to watch: escaping a value that needs no escaping costs about
@@ -165,7 +165,7 @@
   <div class="prose">
     <p>
       The benchmarks live in <code>er7-bench/</code>, a workspace member that is
-      <strong>not published</strong>. It exists so that <code>er7</code> itself can keep both
+      <strong>not published</strong>. It exists so that <code>er7-core</code> can keep both
       <code>[dependencies]</code> and <code>[dev-dependencies]</code> empty — a rule its own test
       enforces — while Criterion lives one directory over, where it cannot reach the audit surface
       of the crate being measured.
@@ -174,11 +174,11 @@
   <pre><code>{`cargo bench -p er7-bench
 
 # Record a baseline, change something, then compare against it.
-cargo bench -p er7-bench -- --save-baseline before
-cargo bench -p er7-bench -- --baseline before
+cargo bench -p er7-bench --bench er7 -- --save-baseline before
+cargo bench -p er7-bench --bench er7 -- --baseline before
 
 # One group only.
-cargo bench -p er7-bench -- parse`}</code></pre>
+cargo bench -p er7-bench --bench er7 -- parse`}</code></pre>
   <div class="prose">
     <p>Criterion writes an HTML report to <code>target/criterion/report/index.html</code>.</p>
   </div>
@@ -201,8 +201,7 @@ cargo bench -p er7-bench -- parse`}</code></pre>
             — stop <code>query</code> walking the whole message to return one value
           </td>
           <td>
-            <code>query/field</code> &minus;85%, <code>query/subcomponent</code> &minus;92%. Single-value
-            lookup went from proportional to message length to effectively constant.
+            <code>query/field</code> &minus;85%, <code>query/subcomponent</code> &minus;92%. These early matches no longer require scanning the remaining segments.
           </td>
         </tr>
       </tbody>
@@ -215,9 +214,8 @@ cargo bench -p er7-bench -- parse`}</code></pre>
   <div class="callout callout-warning">
     <ol>
       <li>
-        <strong>These are single-machine numbers on fast hardware.</strong> An M4 Max is not an
-        interface engine in a hospital data centre. Treat the ratios as the durable finding, and the
-        absolute figures as an upper bound.
+        <strong>These are single-machine measurements.</strong> Hardware, load and message
+        shape affect the results. Repeat the relevant case locally.
       </li>
       <li>
         <strong>No comparison to another library is claimed.</strong> Benchmarking someone
@@ -253,9 +251,10 @@ cargo bench -p er7-bench -- parse`}</code></pre>
   <div class="prose">
     <p>
       See <a href="{links.repository}/blob/main/BENCHMARKS.md"><code>BENCHMARKS.md</code></a> for
-      measured baselines and methodology. Redacting that message takes about 34 µs with the
-      built-in policy. About 13 µs of that is the search for removed values in the rest of the
-      message, which is on by default because it stops leaks.
+      measured baselines and methodology. A single message took 491 µs [329 – 671].
+      The batch of 50 took 68.65 ms [47.08 – 92.18], including report collection.
+      In both cases, Criterion drops the edited messages and reports after timing.
+      The default policy searches free text for repeated identifiers.
     </p>
   </div>
 </section>
@@ -267,8 +266,8 @@ cargo bench -p er7-bench -- parse`}</code></pre>
       Performance work is only safe next to correctness work. The crate carries
       <code>cargo-fuzz</code> targets alongside these benchmarks — <code>parse_roundtrip</code>,
       <code>parse_with_total</code>, <code>escape_roundtrip</code>, <code>query_paths</code>,
-      <code>malformed_header</code>, <code>escape_custom_delimiters</code>, and
-      <code>repeating_fields</code> —
+      <code>malformed_header</code>, <code>escape_custom_delimiters</code>,
+      <code>repeating_fields</code>, <code>batch_readers</code>, and <code>redact</code> —
       and each asserts a property the specification states rather than merely checking for panics.
     </p>
   </div>
