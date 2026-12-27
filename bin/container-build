@@ -142,11 +142,14 @@ build_one() {
     echo "==> Saved OCI archive: ${archive}"
 
     # Extract verified OCI manifest digest and emit CycloneDX 1.7 SBOM + SLSA v1.0 provenance.
-    python3 - "$root" "$archive" "$sbom" "$prov" "$name" "$version" "$crate" "$arch" "$triple" "$git_commit" "$SOURCE_DATE_EPOCH" "$offline" <<'PY'
-import datetime, hashlib, json, os, re, subprocess, sys, tarfile
+    python3 -B - "$root" "$archive" "$sbom" "$prov" "$name" "$version" "$crate" "$arch" "$triple" "$git_commit" "$SOURCE_DATE_EPOCH" "$offline" <<'PY'
+import datetime, hashlib, json, os, re, sys, tarfile
 
 (root, archive, sbom_path, prov_path, name, version, crate, arch, triple,
  git_commit, epoch_str, offline_flag) = sys.argv[1:]
+
+sys.path.insert(0, os.path.join(root, "bin"))
+from container_inventory import cargo_metadata, check_components, layer_packages
 
 def sha256_file(path):
     h = hashlib.sha256()
@@ -162,8 +165,8 @@ with tarfile.open(archive, "r:*") as tf:
         sys.exit(f"container-build: invalid OCI archive (missing oci-layout/index.json): {archive}")
     index = json.loads(tf.extractfile("index.json").read().decode("utf-8"))
     manifests = index.get("manifests") or []
-    if not manifests:
-        sys.exit(f"container-build: OCI archive index.json has no manifests: {archive}")
+    if len(manifests) != 1:
+        sys.exit(f"container-build: OCI archive index.json must have exactly one manifest: {archive}")
     manifest_digest = manifests[0]["digest"]
     if not manifest_digest.startswith("sha256:"):
         sys.exit(f"container-build: unsupported manifest digest format: {manifest_digest}")
@@ -174,11 +177,18 @@ with tarfile.open(archive, "r:*") as tf:
     if actual_hex != manifest_hex:
         sys.exit(f"container-build: manifest blob hash mismatch: {actual_hex} != {manifest_hex}")
     manifest = json.loads(manifest_bytes.decode("utf-8"))
+    inventories = []
     for entry in [manifest["config"]] + manifest.get("layers", []):
         d = entry["digest"].split(":", 1)[1]
         data = tf.extractfile(f"blobs/sha256/{d}").read()
         if hashlib.sha256(data).hexdigest() != d:
             sys.exit(f"container-build: inner blob hash mismatch for {d}")
+        if entry != manifest["config"]:
+            packages = layer_packages(data, name)
+            if packages is not None:
+                inventories.append(packages)
+    if len(inventories) != 1:
+        sys.exit(f"container-build: expected one embedded inventory for {name}")
 
 archive_sha = sha256_file(archive)
 lock_sha = sha256_file(os.path.join(root, "Cargo.lock"))
@@ -188,12 +198,7 @@ base_name, base_digest = base_image.split("@", 1)
 env_pins = dict(re.findall(r"\b([A-Z0-9_]+(?:VERSION|SHA256[A-Z0-9_]*))=([^\s\\]+)", cf_text))
 
 # 2. Walk Cargo metadata for exact normal + build dependencies on the target triple.
-meta = json.loads(
-    subprocess.check_output(
-        ["cargo", "metadata", "--locked", "--filter-platform", triple, "--format-version", "1"],
-        cwd=root,
-    )
-)
+meta = cargo_metadata(root, triple, offline_flag == "1")
 pkgs = {p["id"]: p for p in meta["packages"]}
 nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
 root_ids = [i for i, p in pkgs.items() if p["name"] == crate and p["source"] is None]
@@ -258,6 +263,7 @@ sbom = {
     },
     "components": components,
 }
+check_components(inventories[0], sbom["components"])
 with open(sbom_path, "w", encoding="utf-8") as fh:
     json.dump(sbom, fh, indent=2, sort_keys=False)
     fh.write("\n")

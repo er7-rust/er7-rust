@@ -74,15 +74,6 @@ jobs:
       - name: rescan latest released OCI archives if present
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p /tmp/released-oci
-          if gh release download --pattern '*.oci.tar' --dir /tmp/released-oci 2>/dev/null; then
-            if ls /tmp/released-oci/*.oci.tar >/dev/null 2>&1; then
-              bin/container-scan /tmp/released-oci/*.oci.tar
-            fi
-          else
-            echo "no released OCI archives attached to the latest GitHub Release"
-          fi
+        run: bin/container-scan-release
       - name: check for upstream base-image and Rust digest updates
         run: bin/container-update-digests --check

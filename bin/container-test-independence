@@ -53,6 +53,11 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
+command -v trivy >/dev/null 2>&1 || {
+    echo "container-test-independence: Trivy is required for both scans" >&2
+    exit 1
+}
+
 case "$platform" in
     linux/amd64) arch=amd64 ;;
     linux/arm64) arch=arm64 ;;
@@ -117,23 +122,16 @@ mkdir -p "$outdir"
 step1="FAIL"
 step2="FAIL"
 step3="FAIL"
-scan1_note=""
-scan2_note=""
 
 echo "=== Independence Step 1: Build, test, and scan with Docker and Google blocked ==="
 CONTAINERS_REGISTRIES_CONF="$tmpdir/block-docker-google.conf" \
     "$root/bin/container-build" --platform "$platform" --outdir "$outdir"
 CONTAINERS_REGISTRIES_CONF="$tmpdir/block-docker-google.conf" \
     "$root/bin/container-test" --platform "$platform"
-if command -v trivy >/dev/null 2>&1; then
-    CONTAINERS_REGISTRIES_CONF="$tmpdir/block-docker-google.conf" \
-        "$root/bin/container-scan" \
-        "$outdir/er7-${er7_version}-linux-${arch}.oci.tar" \
-        "$outdir/er7-redact-${redact_version}-linux-${arch}.oci.tar"
-    scan1_note="Trivy scanned via ghcr.io/aquasecurity/trivy-db:2"
-else
-    scan1_note="Trivy not installed (skipped)"
-fi
+CONTAINERS_REGISTRIES_CONF="$tmpdir/block-docker-google.conf" \
+    "$root/bin/container-scan" \
+    "$outdir/er7-${er7_version}-linux-${arch}.oci.tar" \
+    "$outdir/er7-redact-${redact_version}-linux-${arch}.oci.tar"
 step1="PASS"
 
 echo "=== Independence Step 2: Cache pinned inputs, rebuild offline (--network=none), and scan offline ==="
@@ -141,17 +139,12 @@ if [ "$skip_cache_download" -eq 0 ]; then
     CONTAINERS_REGISTRIES_CONF="$tmpdir/block-docker-google.conf" \
         "$root/bin/container-cache" --platform "$platform"
 fi
-CONTAINERS_REGISTRIES_CONF="$tmpdir/block-all.conf" \
+CARGO_HOME="$tmpdir/empty-cargo-home" CONTAINERS_REGISTRIES_CONF="$tmpdir/block-all.conf" \
     "$root/bin/container-build" --platform "$platform" --offline --outdir "$outdir"
-if command -v trivy >/dev/null 2>&1; then
-    CONTAINERS_REGISTRIES_CONF="$tmpdir/block-all.conf" \
-        "$root/bin/container-scan" --offline \
-        "$outdir/er7-${er7_version}-linux-${arch}.oci.tar" \
-        "$outdir/er7-redact-${redact_version}-linux-${arch}.oci.tar"
-    scan2_note="Trivy offline scan passed"
-else
-    scan2_note="Trivy not installed (skipped)"
-fi
+CONTAINERS_REGISTRIES_CONF="$tmpdir/block-all.conf" \
+    "$root/bin/container-scan" --offline \
+    "$outdir/er7-${er7_version}-linux-${arch}.oci.tar" \
+    "$outdir/er7-redact-${redact_version}-linux-${arch}.oci.tar"
 step2="PASS"
 
 echo "=== Independence Step 3: Sign, transfer to clean dir, remove images, verify offline, load, and test ==="
@@ -196,8 +189,8 @@ step3="PASS"
 
 summary=$(cat <<EOF
 === Independence Test Report (${platform}) ===
-Step 1 (Docker/Google blocked build, test, scan): ${step1} — ${scan1_note}
-Step 2 (Cached offline rebuild --network=none):    ${step2} — ${scan2_note}
+Step 1 (Docker/Google blocked build, test, scan): ${step1} — Trivy scan passed
+Step 2 (Cached offline rebuild --network=none):    ${step2} — Trivy offline scan passed
 Step 3 (Transfer, offline verify, load, test):     ${step3}
 Step 4 (Remaining provider dependencies):
   - Builder base image: registry.fedoraproject.org/fedora-minimal:43 (Fedora; replaceable with quay.io or mmdebstrap)

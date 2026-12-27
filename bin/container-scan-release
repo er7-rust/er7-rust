@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Scan all OCI archives on the same release whose assets we inspected."""
+
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+release = json.loads(subprocess.check_output(
+    ["gh", "release", "view", "--json", "tagName,assets"]
+))
+assets = release["assets"]
+if not isinstance(assets, list):
+    raise SystemExit("Invalid release asset list")
+archives = sorted(asset["name"] for asset in assets if asset["name"].endswith(".oci.tar"))
+if not archives:
+    print("Latest release has no OCI archives")
+else:
+    with tempfile.TemporaryDirectory() as directory:
+        subprocess.run(["gh", "release", "download", release["tagName"],
+                        "--pattern", "*.oci.tar", "--dir", directory], check=True)
+        files = sorted(Path(directory).glob("*.oci.tar"))
+        if [path.name for path in files if path.is_file()] != archives:
+            raise SystemExit("Downloaded OCI archives differ from release assets")
+        subprocess.run([Path(__file__).with_name("container-scan"), *files], check=True)

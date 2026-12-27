@@ -15,6 +15,66 @@ fail() {
 # 1. Positive check against the real workspace.
 "$root/bin/check-containers" >/dev/null || fail "real workspace failed bin/check-containers"
 
+# Required scans must distinguish an empty release from a failed request.
+mkdir "$tmpdir/tools"
+for tool in dirname uname; do
+    ln -s "$(command -v "$tool")" "$tmpdir/tools/$tool"
+done
+if PATH="$tmpdir/tools" "$root/bin/container-test-independence" >"$tmpdir/log" 2>&1; then
+    fail "independence passed without Trivy"
+fi
+grep -q 'Trivy is required' "$tmpdir/log" || fail "missing Trivy preflight"
+cat >"$tmpdir/tools/gh" <<'EOF'
+#!/bin/sh
+case "$1 $2" in
+    'release view')
+        case "$SCENARIO" in
+            query) exit 7 ;;
+            empty) echo '{"tagName":"v1","assets":[]}' ;;
+            malformed) echo '{}' ;;
+            *) echo '{"tagName":"v1","assets":[{"name":"a.oci.tar"},{"name":"b.oci.tar"}]}' ;;
+        esac ;;
+    'release download')
+        [ "$3" = v1 ] || exit 8
+        [ "$SCENARIO" != download ] || exit 9
+        while [ "$1" != --dir ]; do shift; done
+        echo archive >"$2/a.oci.tar"
+        if [ "$SCENARIO" != partial ]; then echo archive >"$2/b.oci.tar"; fi ;;
+    *) exit 10 ;;
+esac
+EOF
+mkdir "$tmpdir/release"
+cp "$root/bin/container-scan-release" "$tmpdir/release/"
+cat >"$tmpdir/release/container-scan" <<'EOF'
+#!/bin/sh
+[ "$#" -eq 2 ] && [ "$SCENARIO" = success ] && touch "$MARKER"
+EOF
+chmod +x "$tmpdir/tools/gh" "$tmpdir/release/container-scan"
+release_scan() {
+    PATH="$tmpdir/tools:$PATH" SCENARIO="$1" MARKER="$tmpdir/scanned" \
+        "$tmpdir/release/container-scan-release" >"$tmpdir/log" 2>&1
+}
+for scenario in query malformed download partial scanner; do
+    if release_scan "$scenario"; then fail "release scan passed $scenario"; fi
+done
+release_scan empty || fail "confirmed empty release"
+release_scan success && [ -f "$tmpdir/scanned" ] || fail "complete release"
+
+python3 -B - "$root/bin" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+from container_inventory import check_components
+packages = [{"name": "example", "version": "1"}]
+musl = {"name": "musl", "version": "static-via-rustc"}
+check_components(packages, [*packages, musl])
+for change in ({"version": "2"}, {"name": "other"}):
+    try:
+        check_components(packages, [{**packages[0], **change}, musl])
+    except ValueError:
+        continue
+    raise SystemExit(f"accepted changed component {change}")
+PY
+
 # Helper to clone minimal checked tree into $tmpdir/case.
 make_fixture() {
     case_dir=$1
