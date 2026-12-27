@@ -148,6 +148,7 @@ rule always replaces that field. A note containing the value may survive.
 | --- | --- |
 | `AB-AB` | The last `AB-AB` in `XAB-AB-AB` has word boundaries on both sides. The rule applies to the whole note. |
 | `CAFÉ` | `«café»` matches when both accents use a single character. An `e` followed by a combining acute accent survives. The sweep preserves the distinction between the two spellings. |
+| `ΑΒΓΣ` | Greek `Σ`, `σ` and `ς` compare alike. `ΑΒΓΣ.a` matches because the period ends the word. `ΑΒΓΣa` survives because the letter continues the word. |
 | `İX` | Lowercasing produces three Unicode scalar values (`i`, combining dot above, and `x`). That meets the three-scalar minimum. The dotted spelling matches and plain `ix` survives. |
 | `示例` | This two-scalar value falls below the minimum. Even an exact repeat in the note survives. |
 | `示例甲` | `«示例甲»` matches. A letter touching either end, as in `前示例甲` or `示例甲後`, prevents a match. |

@@ -57,6 +57,11 @@ fn multilingual_known_values_in_notes() {
         ("CAFE\u{301}", "«cafe\u{301}»", true),
         ("İX", "«i\u{307}x»", true),
         ("İX", "«ix»", false),
+        ("ΑΒΓΣ", "ΑΒΓΣ a", true),
+        ("ΑΒΓΣ", "αβγσ", true),
+        ("αβγς", "ΑΒΓΣ.a", true),
+        ("ΑΒΓΣ", "ΑΒΓΣa", false),
+        ("ΑΒΓΣ", "aΑΒΓΣ", false),
         ("示例", "«示例»", false),
         ("示例甲", "«示例甲»", true),
         ("示例甲", "«前示例甲»", false),
@@ -71,6 +76,17 @@ fn multilingual_known_values_in_notes() {
             "field {field:?}, note {note:?}"
         );
     }
+}
+
+#[test]
+fn sigma_matches_in_local_segment_names() {
+    let mut message = parse("MSH|^~\\&\rPID|1||||αβγς\rΑΒΓΣ.a|note");
+    let before = shape(&message);
+    let report = Redactor::default().redact(&mut message).unwrap();
+    let wire = message.to_er7();
+    assert_eq!(wire, "MSH|^~\\&\rPID|1||||REDACTED\rREDACTED|note");
+    assert_eq!(report.len(), 2);
+    assert_eq!(shape(&parse(&wire)), before);
 }
 
 #[test]
@@ -406,6 +422,25 @@ fn cli_known_values_default_policy_catches_a_repeated_name() {
     assert!(ok);
     assert!(!stdout.contains("EVERYWOMAN"), "{stdout}");
     assert!(er7::parse(&stdout).is_ok());
+}
+
+#[test]
+fn cli_sweeps_sigma_before_punctuation() {
+    let text = "MSH|^~\\&|LAB\rPID|1||||ΑΒΓΣ\rNTE|1||ΑΒΓΣ.a";
+    let (ok, stdout, stderr) = cli(&[], text);
+    assert!(ok, "{stderr}");
+    assert_eq!(
+        stdout,
+        "MSH|^~\\&|LAB\rPID|1||||REDACTED\rNTE|1||REDACTED\r"
+    );
+    assert_eq!(shape(&parse(&stdout)), shape(&parse(text)));
+
+    let (ok, report, stderr) = cli(&["--report"], text);
+    assert!(ok, "{stderr}");
+    assert_eq!(
+        report,
+        "PID[1]-5[1].1.1  replace REDACTED\nNTE[1]-3[1].1.1  replace REDACTED\n"
+    );
 }
 
 #[test]
@@ -781,6 +816,14 @@ fn cli_selects_one_message_and_a_terminator() {
     let (ok, _, stderr) = cli(&["--message", "9"], &batch);
     assert!(!ok);
     assert!(stderr.contains("the input holds 2"), "{stderr}");
+}
+
+#[test]
+fn cli_checks_overridden_keys_without_echoing_them() {
+    let (ok, out, err) = cli(&["--key", "oops", "-k", "7654321"], ADT);
+    assert!(!ok && out.is_empty());
+    assert!(err.contains("--key") && !err.contains("oops") && !err.contains("7654321"));
+    assert_eq!(cli(&["-k", "42", "-k", "7"], ADT), cli(&["-k", "7"], ADT));
 }
 
 #[test]
@@ -2099,13 +2142,26 @@ fn shareable_reports_match_and_never_copy_a_long_segment_name() {
             assert_eq!(actions(&as_sent.changes), actions(&shareable.changes));
         }
     }
+}
 
-    // It fails closed the same way.
-    let custom = Policy::accept_all().with("PID-5", Action::custom(|_, _| None));
-    let mut message = parse(ADT);
-    let redactor = Redactor::new(custom.unwrap());
+/// An error after editing PID-3 must leave the caller's original message intact.
+#[test]
+fn every_report_mode_rolls_back_a_late_failure() {
+    let redactor = Redactor::new(
+        Policy::accept_all()
+            .with("PID-3", Action::Clear)
+            .unwrap()
+            .with("PID-5", Action::custom(|_, _| None))
+            .unwrap(),
+    );
+    let original = parse(ADT);
+    let mut message = original.clone();
+    assert!(redactor.redact(&mut message).is_err());
+    assert_eq!(message, original);
     assert!(redactor.redact_with_shareable_report(&mut message).is_err());
-    assert_eq!(message, parse(ADT));
+    assert_eq!(message, original);
+    assert!(redactor.redact_without_report(&mut message).is_err());
+    assert_eq!(message, original);
 }
 
 /// Spec §8.6: leaving out the report changes nothing else.
@@ -2129,16 +2185,6 @@ fn redacting_without_a_report_writes_the_same_message() {
             assert_eq!(with, without, "{text:?}");
         }
     }
-
-    // It fails closed the same way.
-    let redactor = Redactor::new(
-        Policy::accept_all()
-            .with("PID-5", Action::custom(|_, _| None))
-            .unwrap(),
-    );
-    let mut message = parse(ADT);
-    assert!(redactor.redact_without_report(&mut message).is_err());
-    assert_eq!(message, parse(ADT));
 }
 
 /// Spec §8.4: a row records an edit, so a report can have rows for a message

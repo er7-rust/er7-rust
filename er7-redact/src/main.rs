@@ -125,11 +125,11 @@ fn parse_max_bytes(value: OsString) -> Result<u64, Exit> {
 
 /// The pseudonym key, from `--key` or `--key-file` (spec §10.1). No
 /// diagnostic repeats what was given: it may be the key, mistyped.
-fn parse_key(key: Option<OsString>, file: Option<OsString>) -> Result<u64, Exit> {
+fn parse_key(key: Option<u64>, file: Option<OsString>) -> Result<u64, Exit> {
     let (name, text) = match (key, file) {
         (None, None) => return Ok(0),
         (Some(_), Some(_)) => return fail("--key and --key-file both give the key; choose one"),
-        (Some(value), None) => ("--key", utf8(value, "--key")?),
+        (Some(value), None) => return Ok(value),
         (None, Some(path)) => match std::fs::read_to_string(&path) {
             Ok(text) => {
                 let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
@@ -138,6 +138,10 @@ fn parse_key(key: Option<OsString>, file: Option<OsString>) -> Result<u64, Exit>
             Err(e) => return fail(format!("reading {}: {e}", shown(&path))),
         },
     };
+    key_number(name, &text)
+}
+
+fn key_number(name: &str, text: &str) -> Result<u64, Exit> {
     match text.parse::<u64>() {
         Ok(key) => Ok(key),
         Err(_) => fail(format!("{name} wants a number from 0 to {}", u64::MAX)),
@@ -194,7 +198,7 @@ fn parse_args() -> Result<Parsed, Exit> {
     let mut rules: Vec<String> = Vec::new();
     let mut start: Option<Start> = None;
     let mut accept_all = false;
-    let mut key: Option<OsString> = None;
+    let mut key = None;
     let mut key_file: Option<OsString> = None;
     let mut report_only = false;
     let mut uncovered_only = false;
@@ -249,7 +253,7 @@ fn parse_args() -> Result<Parsed, Exit> {
             "-p" | "--policy" => policies.push(value("--policy")?),
             "-r" | "--rule" => rules.push(utf8(value("--rule")?, "--rule")?),
             "-o" | "--output" => output = Some(value("--output")?),
-            "-k" | "--key" => key = Some(value("--key")?),
+            "-k" | "--key" => key = Some(key_number("--key", &utf8(value("--key")?, "--key")?)?),
             "--key-file" => key_file = Some(value("--key-file")?),
             "-m" | "--message" => which = Some(parse_which(value("--message")?)?),
             "-t" | "--terminator" => {

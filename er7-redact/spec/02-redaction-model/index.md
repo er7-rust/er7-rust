@@ -405,8 +405,15 @@ order, the same order [`Change`](../08-report/index.md) rows already
 follow. Each occurrence has its own boundaries, even when two occurrences
 overlap. For example, `AB-AB` matches the final `AB-AB` in `XAB-AB-AB`.
 
-Comparison uses Unicode lowercasing of the decoded strings. Composed and
-decomposed accents keep their original representations. A collected
+For comparison, lowercase each decoded Unicode scalar independently and
+map Greek final sigma `ς` to `σ`. Apply this same mapping to collected
+values, candidate leaves and non-standard segment names. Whole-string
+lowercasing can choose a different sigma depending on what follows a
+period. Thus `ΑΒΓΣ` must match in `ΑΒΓΣ.a` and `αβγς a`, while `ΑΒΓΣa`
+has no boundary after the sigma. Actions still receive the original
+decoded text.
+
+Composed and decomposed accents keep their original representations. A collected
 `CAFÉ` matches `«café»` with U+00E9. An `e` followed by U+0301 in the
 note has a different representation and survives. Adjacent letters are
 alphanumeric across scripts, including in text written without spaces:

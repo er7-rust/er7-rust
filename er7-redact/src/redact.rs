@@ -269,6 +269,13 @@ pub struct Redactor {
     key: u64,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReportMode {
+    Original,
+    Shareable,
+    Omit,
+}
+
 impl fmt::Debug for Redactor {
     /// Prints the policy while redacting `key` so debug logs never disclose
     /// a caller's pseudonym or custom-action key.
@@ -398,15 +405,7 @@ impl Redactor {
     /// error `message` is left exactly as it was passed in: unredacted, so
     /// the caller must not write it out.
     pub fn redact(&self, message: &mut Message) -> Result<Report, Error> {
-        // Work on a copy, so that a failure part-way through never leaves
-        // a half-redacted message that looks finished.
-        let mut work = message.clone();
-        let labels = segment_labels(message, false);
-        let changes = self.redact_in_place(message, &mut work, &labels, Some(Vec::new()))?;
-        *message = work;
-        Ok(Report {
-            changes: changes.unwrap_or_default(),
-        })
+        self.apply_policy(message, ReportMode::Original)
     }
 
     /// Redact `message` in place, as [`Redactor::redact`] does, with a report
@@ -442,13 +441,7 @@ impl Redactor {
     /// As [`Redactor::redact`]. On error `message` is left exactly as it
     /// was passed in: unredacted, so the caller must not write it out.
     pub fn redact_with_shareable_report(&self, message: &mut Message) -> Result<Report, Error> {
-        let mut work = message.clone();
-        let labels = segment_labels(message, true);
-        let changes = self.redact_in_place(message, &mut work, &labels, Some(Vec::new()))?;
-        *message = work;
-        Ok(Report {
-            changes: changes.unwrap_or_default(),
-        })
+        self.apply_policy(message, ReportMode::Shareable)
     }
 
     /// Redact `message` in place, as [`Redactor::redact`] does, without
@@ -480,11 +473,19 @@ impl Redactor {
     /// As [`Redactor::redact`]. On error `message` is left exactly as it
     /// was passed in: unredacted, so the caller must not write it out.
     pub fn redact_without_report(&self, message: &mut Message) -> Result<(), Error> {
+        self.apply_policy(message, ReportMode::Omit).map(drop)
+    }
+
+    // Only commit the copy once every action succeeds, in every report mode.
+    fn apply_policy(&self, message: &mut Message, mode: ReportMode) -> Result<Report, Error> {
         let mut work = message.clone();
-        let labels = segment_labels(message, false);
-        self.redact_in_place(message, &mut work, &labels, None)?;
+        let labels = segment_labels(message, mode == ReportMode::Shareable);
+        let changes = (mode != ReportMode::Omit).then(Vec::new);
+        let changes = self.redact_in_place(message, &mut work, &labels, changes)?;
         *message = work;
-        Ok(())
+        Ok(Report {
+            changes: changes.unwrap_or_default(),
+        })
     }
 
     /// The pass behind [`Redactor::redact`], which may leave `message`
@@ -1239,7 +1240,7 @@ impl Pass<'_> {
         if leaf.is_empty() || is_explicit_null(leaf.is_null(), &self.separators) {
             return;
         }
-        let value = leaf.value(&self.separators).to_lowercase();
+        let value = comparison_key(&leaf.value(&self.separators));
         if value.chars().count() < MIN_KNOWN_VALUE_LENGTH {
             return;
         }
@@ -1339,7 +1340,7 @@ impl Pass<'_> {
             && !is_explicit_null(segment.name == NULL, &self.separators)
             && let Some(action) = self
                 .known
-                .find(&er7::escape::unescape(&segment.name, &self.separators).to_lowercase())
+                .find(&er7::escape::unescape(&segment.name, &self.separators))
                 .cloned()
         {
             self.redact_segment_name(segment, at, &action)?;
@@ -1363,8 +1364,7 @@ impl Pass<'_> {
                         if leaf.is_empty() || is_explicit_null(leaf.is_null(), &self.separators) {
                             continue;
                         }
-                        let value = leaf.value(&self.separators).to_lowercase();
-                        let found = self.known.find(&value).cloned();
+                        let found = self.known.find(&leaf.value(&self.separators)).cloned();
                         let Some(action) = found else {
                             continue;
                         };
@@ -1467,6 +1467,19 @@ fn null_field() -> Field {
 /// would otherwise match constantly across ordinary clinical text.
 const MIN_KNOWN_VALUE_LENGTH: usize = 3;
 
+/// Whole-string lowercasing can change a final sigma based on letters
+/// beyond a word boundary. Use the same key in isolation and in a note
+/// (D23, spec §2.10), including when the sender already wrote ς.
+fn comparison_key(text: &str) -> String {
+    if text.is_ascii() {
+        return text.to_ascii_lowercase();
+    }
+    text.chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| if c == 'ς' { 'σ' } else { c })
+        .collect()
+}
+
 /// A whole-word match contains every alphanumeric run of the value
 /// intact (D23, spec §2.10). Indexing any one run is therefore sufficient,
 /// even for a value that starts or ends with punctuation.
@@ -1510,9 +1523,10 @@ impl KnownValues {
         self.values.push((value, action.clone()));
     }
 
-    /// The action of the first-collected value that `leaf` (lowercased)
-    /// contains as a whole word.
-    fn find(&self, leaf: &str) -> Option<&Action> {
+    /// The action of the first-collected whole word in decoded text.
+    fn find(&self, decoded: &str) -> Option<&Action> {
+        let key = comparison_key(decoded);
+        let leaf = key.as_str();
         let mut best: Option<usize> = None;
         for (run_start, word) in alphanumeric_runs(leaf) {
             for &(index, offset) in self.by_word.get(word).into_iter().flatten() {
