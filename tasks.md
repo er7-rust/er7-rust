@@ -61,14 +61,10 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       verified with their ephemeral test keys. Configure the release registry
       and a separate release signer, sign and verify the bundles, then use
       `bin/container-publish` per [the container specs](spec/containerization-with-podman/images/index.md).
-- [ ] **Finish the [CLI binary release](https://github.com/er7-rust/er7-rust/actions/runs/52036064792).**
-      Linux and Windows passed on both architectures. GitHub cancelled
-      both macOS jobs after 15 minutes in the queue. Attempt 2 requested
-      only failed jobs. Intel macOS passed on retry. GitHub reported a
-      runner capacity shortage for Apple Silicon, the last queued build.
-      Check the result with `gh run view 52036064792`.
-      If runner capacity cancels them again, use `gh run rerun 52036064792 --failed`.
-      Wait for the release job to upload all six archives and `SHA256SUMS`.
+- [x] **Finish the [CLI binary release](https://github.com/er7-rust/er7-rust/actions/runs/52036064792).**
+      Run `52036064792` completed `success` on 2026-12-27 (`01:31:31Z`);
+      verified [GitHub Release `er7-cli-v0.3.0`](https://github.com/er7-rust/er7-rust/releases/tag/er7-cli-v0.3.0)
+      serves all six platform archives and `SHA256SUMS`.
 - [ ] **Homebrew and WinGet for 0.3.0.** From a checkout of the release tag,
       download the public archives and verify them. Use a fresh directory
       for the bottles and keep the matching formula from the same invocation.
@@ -187,12 +183,16 @@ The P0 miss also reproduced on `8abbb05`, before the December 22 crate split.
       [`er7-core 0.1.1` (`52004294247`)](https://github.com/er7-rust/er7-rust/actions/runs/52004294247)
       and
       [`serde-er7 0.7.1` (`52004308153`)](https://github.com/er7-rust/er7-rust/actions/runs/52004308153).
-- [x] **Verify er7-core 0.1.1.** Run `52004294247` succeeded. Verified
-      crates.io and docs.rs on 2026-12-27.
-- [ ] **Approve the replacement [serde-er7 0.7.1 run](https://github.com/er7-rust/er7-rust/actions/runs/52018110304).**
-      The first run (`52004308153`) failed the package comparison.
-      The new build passed and is waiting for the protected release review.
-      Verify the published package and docs.rs after approval.
+- [x] **Verify er7-core 0.1.1.** Run `52004294247` succeeded (`trustpub_only: true`
+      enabled on crates.io on 2026-12-27). Verified crates.io (`0.1.1`) and
+      docs.rs (`HTTP 200`) on 2026-12-27.
+- [x] **Approve and verify the replacement [serde-er7 0.7.1 run](https://github.com/er7-rust/er7-rust/actions/runs/52018110304).**
+      The first run (`52004308153`) failed the same-bytes package comparison
+      because `er7-core 0.1.1` entered the crates.io index between `build`
+      and `publish` ([`spec/trusted-publishing/`](spec/trusted-publishing/index.md)
+      §7.6). Replacement run `52018110304` succeeded on 2026-12-27; verified
+      <https://crates.io/crates/serde-er7/0.7.1> (`trustpub_only: true`) and
+      <https://docs.rs/serde-er7/0.7.1/serde_er7/> (`HTTP 200`).
 
 ### Documentation and spec harmonization, 2026-12-26
 
@@ -397,9 +397,13 @@ when", in the crate's own spec.
       wording (`spec/winget/`, step 6).
 - [x] **Maintainer: configure Trusted Publishing for `er7-cli`, then run the
       0.2.0 publish job again.** Done 2026-12-24.
-- [ ] **Maintainer: configure Trusted Publishing for `er7-fake` and
-      enable `trustpub_only` for both `er7-core` and `er7-fake`.** The
-      2026-12-27 registry check still showed false for both crates
+- [x] **Maintainer: configure Trusted Publishing and `trustpub_only` for
+      `er7-core`.** Configured on 2026-12-26 (`er7-core 0.1.1` published via
+      run `52004294247`); `trustpub_only: true` enabled and verified on
+      crates.io on 2026-12-27.
+- [ ] **Maintainer: configure Trusted Publishing and `trustpub_only` for
+      `er7-fake`** before its next release; the 2026-12-27 registry check
+      still reports `trustpub_only: false` on `er7-fake`
       ([`spec/trusted-publishing` §7.5](spec/trusted-publishing/index.md)).
 - [x] **Release 2026-12-22.** `er7` became a facade over `er7-core`; versions
       `er7` 0.6.0, `er7-core`/`er7-fake`/`er7-cli` 0.1.0, `er7-redact` 0.8.0,

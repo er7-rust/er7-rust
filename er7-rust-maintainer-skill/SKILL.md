@@ -114,7 +114,7 @@ done
 
 ## Release process
 
-Publishing is only via `.github/workflows/publish.yml` (workflow_dispatch, crates.io Trusted Publishing): inputs `operation` (verify|publish), `crate`, exact `version`, exact 40-char `commit` SHA on main, and a typed confirmation `<operation> <crate> <version>`; a publish needs the signed tag `<crate>-v<version>` pushed first; the maintainer approves the `release` environment after the build job passes. Crates version independently (no workspace version); `CHANGELOG.md` has dated per-crate entries under `## Unreleased`.
+Publishing is only via `.github/workflows/publish.yml` (workflow_dispatch, crates.io Trusted Publishing): inputs `operation` (verify|publish), `crate`, exact `version`, exact 40-char `commit` SHA on main, and a typed confirmation `<operation> <crate> <version>`; a publish needs the signed tag `<crate>-v<version>` pushed first; the maintainer approves the `release` environment after the build job passes. When a release bumps a workspace dependency crate ahead of a sibling that depends on it (such as `er7-core`, or `er7-cli` and `er7-redact` ahead of `er7`), publish and index the dependency on crates.io before dispatching `publish.yml` for the dependent crate ([`spec/trusted-publishing/index.md`](../spec/trusted-publishing/index.md) §7.6). Crates version independently (no workspace version); `CHANGELOG.md` has dated per-crate entries under `## Unreleased`.
 
 Each crate's own `AGENTS/release.md` (or `help/releasing/`) has the
 checklist: version bump rules (a `0.x` minor bump is the one allowed to

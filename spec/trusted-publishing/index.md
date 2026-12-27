@@ -171,7 +171,11 @@ passed through both jobs and published the crate.
 `er7-core`, `er7-cli`, and `er7-fake` were first published on 2026-12-22 by
 hand. On 2026-12-24 crates.io refused `er7-cli` 0.2.0 with "The provided access
 token is not valid for crate `er7-cli`"; the configuration was then added, and
-the crate was published. `er7-core` and `er7-fake` still need theirs.
+the crate was published (`trustpub_only: true`). On 2026-12-26 the
+configuration was added for `er7-core`, [`er7-core` 0.1.1](https://github.com/er7-rust/er7-rust/actions/runs/52004294247)
+published through `publish.yml`, and on 2026-12-27 `trustpub_only: true` was
+enabled on `er7-core` as well. `er7-fake` still needs its configuration and
+`trustpub_only` toggle before its next release.
 
 After the first publication of a new crate, the owner adds the configuration
 in the crate's settings on crates.io: `er7-rust/er7-rust`, `publish.yml`,
@@ -180,3 +184,19 @@ environment `release`. Then the owner turns on Trusted-Publishing-only mode.
 **A `verify` run does not show that this was done.** The token exchange
 succeeds if any crate trusts the workflow, as it did in the refused run. Only a
 publication, or the crate's settings page, shows it for one crate.
+
+## §7.6 Publish workspace dependencies before dependent sibling crates
+
+When a release bumps a crate alongside a sibling crate in this workspace that
+depends on it (for example, `er7-core` ahead of `serde-er7`, or `er7-cli` and
+`er7-redact` ahead of the `er7` facade), publish the dependency and wait for it
+to appear in the crates.io index before dispatching `publish.yml` for the
+dependent crate. `publish.yml` packages the crate in `build` and repackages the
+same commit in `publish`, requiring identical `.crate` bytes. On 2026-12-26
+[`serde-er7` 0.7.1](https://github.com/er7-rust/er7-rust/actions/runs/52004308153)
+ran `build` before `er7-core` 0.1.1 was in the crates.io index and `publish`
+seven seconds after `er7-core` 0.1.1 landed; Cargo embedded the new registry
+entry in the repackaged `Cargo.lock`, tripping the same-bytes check before any
+token exchange. A fresh dispatch ([`52018110304`](https://github.com/er7-rust/er7-rust/actions/runs/52018110304))
+after `er7-core` 0.1.1 was indexed passed both jobs and published `serde-er7`
+0.7.1.

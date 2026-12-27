@@ -270,14 +270,16 @@ question:
   own. Commits and tags are signed and GitHub-verified as of 2026-08-27;
   see [`MAINTAINERS.md`](MAINTAINERS.md) for the key and the verification
   evidence.
-- **No long-lived crates.io publishing token.** Four crates (`er7`,
-  `er7-redact`, `serde-er7`, and `er7-cli`) are configured for crates.io
-  Trusted Publishing. The protected, manually dispatched GitHub workflow
+- **No long-lived crates.io publishing token.** Five crates (`er7`,
+  `er7-core`, `er7-redact`, `serde-er7`, and `er7-cli`) are configured for
+  crates.io Trusted Publishing and report `trustpub_only: true` on their
+  public crate records. The protected, manually dispatched GitHub workflow
   receives a short-lived OIDC credential only after its checks and release-
-  environment approval; the initial three public crate records report
-  `trustpub_only: true`, `er7-cli` was configured on 2026-12-24, `er7-core`
-  and `er7-fake` await their initial Trusted Publisher configuration before
-  their next release (see
+  environment approval; the initial three crates were locked to Trusted
+  Publishing on 2026-11-20, `er7-cli` joined on 2026-12-24, `er7-core` was
+  configured on 2026-12-26 (`trustpub_only: true` enabled 2026-12-27),
+  `er7-fake` awaits its initial Trusted Publisher configuration before its
+  next release (see
   [`spec/trusted-publishing/index.md`](spec/trusted-publishing/index.md)
   §7.5), and the legacy local token was removed on 2026-11-20. See
   [`MAINTAINERS.md`](MAINTAINERS.md) for the evidence and residual
