@@ -52,6 +52,19 @@ Henderson. https://er7-rust.github.io`;
 </section>
 
 <section class="section">
+  <h2 class="section-heading-eyebrow">2026-12-27 · er7-cli 0.3.0 · er7-redact 0.10.2 · er7 0.9.0</h2>
+  <div class="prose">
+    <p>
+      Redaction now catches repeated names ending in Greek sigma even when punctuation changes.
+      The <code>er7</code> command stops before writing an outline larger than 64 MiB.
+      Use <code>--max-outline-bytes</code> for larger exports. Both commands reject malformed
+      settings even when a later option replaces them. Upgrade to <code>er7</code> 0.9
+      to use these fixes through its optional features.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading-eyebrow">2026-12-26 · er7-core 0.1.1 · serde-er7 0.7.1</h2>
   <div class="prose">
     <p>

@@ -7,6 +7,15 @@ changed in the code, change by change; this file records what is worth
 telling someone who is not reading diffs. The same material, written for
 readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 
+## 2026-12-27 · er7-cli 0.3.0, er7-redact 0.10.2 and er7 0.9.0
+
+Redaction now catches repeated names ending in Greek sigma even when
+punctuation changes the surrounding text. The `er7` command stops before
+writing an outline larger than 64 MiB. Set `--max-outline-bytes` for
+larger exports. Both commands reject malformed settings even when a later
+option replaces them. Upgrade the `er7` dependency to 0.9 to use these
+fixes through its optional features.
+
 ## 2026-12-26 · er7-core 0.1.1 and serde-er7 0.7.1
 
 `er7-core`'s `Message::validate` checks whether a segment name is blank before

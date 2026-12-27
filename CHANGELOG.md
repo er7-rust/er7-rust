@@ -17,17 +17,6 @@ and never lands in a patch
 
 ## Unreleased
 
-- `er7-cli` limits outline output to 64 MiB by default. Use
-  `--max-outline-bytes BYTES` to set a different limit. Oversized outlines
-  fail before writing. `--max-bytes` still limits input independently.
-- `er7-cli` validates every supplied `--message`, `--terminator` and
-  `--max-bytes`. `er7-redact` validates every `--key`. A later setting
-  can no longer hide a malformed value.
-
-- `er7-redact` now matches repeated values ending in Greek sigma even
-  when punctuation changes how the surrounding text lowercases. The
-  known-value sweep compares `Σ`, `σ` and `ς` alike in notes and local
-  segment names (D23).
 - Updated workspace `Cargo.lock` (`cc` `1.16.0`, `libc` `0.2.192`,
   `proc-macro2` `1.0.112`, `thiserror` `2.0.24`, and `thiserror-impl`
   `2.0.24`), `er7-core/fuzz/Cargo.lock` (`cc` `1.16.0`, `libc` `0.2.192`),
@@ -61,6 +50,22 @@ and never lands in a patch
   writes text that parses, and reports exactly what changed.
 - CI compares `rust-version` across every workspace member and makes an SBOM
   for each of the six published crates.
+
+## 2026-12-27, `er7-cli` 0.3.0, `er7-redact` 0.10.2 and `er7` 0.9.0
+
+- `er7-cli` limits outline output to 64 MiB by default. Use
+  `--max-outline-bytes BYTES` to set a different limit. Oversized outlines
+  fail before writing. `--max-bytes` still limits input independently.
+- `er7-cli` validates every supplied `--message`, `--terminator` and
+  `--max-bytes`. `er7-redact` validates every `--key`. A later setting
+  can no longer hide a malformed value.
+- `er7-redact` now matches repeated values ending in Greek sigma even
+  when punctuation changes how the surrounding text lowercases. The
+  known-value sweep compares `Σ`, `σ` and `ς` alike in notes and local
+  segment names (D23).
+- `er7` now requires `er7-cli` 0.3 for the `cli` feature and
+  `er7-redact` 0.10.2 or later in the 0.10 series for `redact`.
+  The default feature set is unchanged.
 
 ## 2026-12-26, `er7-core` 0.1.1 and `serde-er7` 0.7.1
 

@@ -23,7 +23,7 @@ the `""`.
 
 With `--message N`, only the selected message is parsed. Omit the option
 to parse the whole batch before writing. `--max-bytes` limits the entire
-input. The workspace version limits outline output to 64 MiB by default.
+input. Version 0.3 limits outline output to 64 MiB by default.
 Use `--max-outline-bytes BYTES` to change that limit. If the outline exceeds
 the limit, the command leaves stdout and existing output files untouched.
 

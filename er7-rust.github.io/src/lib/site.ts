@@ -24,8 +24,8 @@ export const links = {
  * with a consumer crate that depends on them, not on the workspace).
  */
 export const versions = {
-  er7: '0.8.0',
-  'er7-redact': '0.10.1',
+  er7: '0.9.0',
+  'er7-redact': '0.10.2',
   'serde-er7': '0.7.1'
 } as const;
 
@@ -33,7 +33,7 @@ export const versions = {
 export const version = versions.er7;
 
 /** The separately released er7 command. */
-export const cliVersion = '0.2.2';
+export const cliVersion = '0.3.0';
 
 /**
  * The header ThemePicker's catalog, attribute-based
