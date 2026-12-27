@@ -15,7 +15,7 @@ section numbers so that citations stay valid.
 | C3 | Every error exits 1 with one line starting `er7: error: ` (§12.4) | `cli_rejects_invalid_and_incomplete_arguments`, `cli_fake_rejects_bad_arguments` |
 | C4 | `--output` replaces a file in one step (§12.4) | `a_failed_output_write_leaves_the_destination_alone` |
 | C5 | `er7 fake` writes synthetic messages (§12.6) | `cli_fake_writes_readable_messages`, `cli_fake_names_a_random_seed_that_repeats_the_run`, `cli_fake_honours_terminator_and_output` |
-| C6 | An option that would have no effect is an error (§12.1) | `cli_rejects_options_that_have_no_effect` |
+| C6 | An option that would have no effect is an error (§12.1) | `cli_rejects_options_that_have_no_effect`, `cli_checks_every_setting`, `cli_limits_outline_bytes_before_writing` |
 
 # 12. Command-line interface
 
@@ -43,11 +43,12 @@ one, `-` included, is an error rather than a silent replacement of the first.
 
 Arguments are taken as the operating system supplies them. `FILE` and the
 `--output` path need not be UTF-8. The values of `--query`, `--message`,
-`--max-bytes`, and `--terminator` must be, and a non-UTF-8 value is an
+`--max-bytes`, `--max-outline-bytes`, and `--terminator` must be, and a non-UTF-8 value is an
 ordinary error (§12.4), as is an unrecognized argument that starts with `-`.
 Input is split per [§9](../../er7-core/spec/09-batch-input/index.md), and
-**every message is parsed before anything is written**, so a malformed
-message late in a batch fails the run rather than producing half an output.
+**every selected message is parsed before anything is written**. With
+`--message N` only that message is parsed. Without it, a malformed
+message late in a batch fails the run with no output.
 
 | Option | Effect |
 |--------|--------|
@@ -57,6 +58,7 @@ message late in a batch fails the run rather than producing half an output.
 | `-r, --raw` | show text as sent, without decoding escape sequences; not with `--normalize` |
 | `-t, --terminator <KIND>` | segment terminator for `--normalize` to write: `cr` (default), `lf`, `crlf` |
 | `--max-bytes <BYTES>` | refuse input larger than `BYTES` bytes (a positive integer) |
+| `--max-outline-bytes <BYTES>` | limit the complete outline to this many UTF-8 bytes (positive, default 67,108,864). Only valid in outline mode. |
 | `-o, --output <FILE>` | write to `FILE` instead of standard output |
 | `-h, --help` | print usage |
 | `-V, --version` | print the version |
@@ -70,6 +72,10 @@ For the same reason, an option that would have no effect is an error:
   was sent.
 - `--terminator` without `--normalize`, because the outline and `--query`
   always write one line per value. This includes `--terminator cr`, the default.
+
+Each occurrence of `--message`, `--terminator`, `--max-bytes` and
+`--max-outline-bytes` must be valid. The last valid setting wins when all
+are valid. Queries accumulate in order.
 
 An option's value is checked first, so `--terminator line` is reported as a bad
 value whatever else was given. Version 0.1 accepted and ignored both options.
@@ -151,6 +157,12 @@ still refused. The directory must therefore be writable, the replaced file
 belongs to whoever ran the command, and other hard links keep the old
 content. A destination that is not a regular file (a device, a named pipe)
 is written to directly.
+
+The outline budget includes every heading, separator, padded label, displayed
+value and newline across selected messages. Exceeding it fails before writing
+stdout or replacing a file. Count repeated segment names before copying them
+into the output. The input and outline limits bound bytes in their respective
+streams. Neither caps process memory.
 
 Files and piped input are read as UTF-8. When `--max-bytes <BYTES>` is set,
 the command reads at most `BYTES + 1` bytes so an oversized file or stream

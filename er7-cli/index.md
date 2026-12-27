@@ -21,6 +21,12 @@ number to `--seed`, with the same kind and `--count`, to repeat the run exactly.
 stored value) as an empty line, the same as an empty value. Add `--raw` to see
 the `""`.
 
+With `--message N`, only the selected message is parsed. Omit the option
+to parse the whole batch before writing. `--max-bytes` limits the entire
+input. The workspace version limits outline output to 64 MiB by default.
+Use `--max-outline-bytes BYTES` to change that limit. If the outline exceeds
+the limit, the command leaves stdout and existing output files untouched.
+
 On Windows, `winget install er7` is not available yet: it is awaiting
 Microsoft's review. Use cargo until it is. The repository's
 [`INSTALL.md`](https://github.com/er7-rust/er7-rust/blob/main/INSTALL.md) has

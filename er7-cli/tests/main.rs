@@ -25,6 +25,61 @@ fn cli_preserves_utf8_and_output_bytes() {
 }
 
 #[test]
+fn cli_checks_every_setting() {
+    for pair in [
+        &["-n", "-m", "0", "-m", "1"][..],
+        &["-n", "-t", "oops", "-t", "lf"],
+        &["--max-bytes", "0", "--max-bytes", "100"],
+        &["--max-outline-bytes", "0", "--max-outline-bytes", "100"],
+        &["-n", "--max-outline-bytes", "100"],
+        &["-q", "PID-5", "--max-outline-bytes", "100"],
+    ] {
+        let (ok, out, err) = cli(pair, "MSH|^~\\&");
+        assert!(!ok && out.is_empty() && !err.is_empty(), "{pair:?}");
+    }
+    let batch = "MSH|^~\\&|A\rMSH|^^";
+    let (ok, out, _) = cli(&["-m", "2", "-m", "1", "-q", "MSH-3", "-q", "MSH-3"], batch);
+    assert!(ok);
+    assert_eq!(out, "A\nA\n");
+    assert!(!cli(&[], batch).0);
+}
+
+#[test]
+fn cli_limits_outline_bytes_before_writing() {
+    let text = format!(
+        "MSH|^~\\&|LAB\r{}{}\rMSH|^~\\&|LAB\r名|é",
+        "Z".repeat(256),
+        "|X".repeat(256)
+    );
+    let (ok, full, _) = cli(&[], &text);
+    assert!(ok && full.len() > 65_536);
+    let limit = "--max-outline-bytes";
+    let exact = full.len().to_string();
+    let under = (full.len() - 1).to_string();
+    assert_eq!(cli(&[limit, &exact], &text).1, full);
+    let dir = cli_support::TestDirectory::new();
+    let file = dir.path().join("existing");
+    std::fs::write(&file, "old").unwrap();
+    for args in [
+        vec![limit, "1"],
+        vec![limit, "100"],
+        vec![limit, &under, "-o", file.to_str().unwrap()],
+    ] {
+        let (ok, out, err) = cli(&args, &text);
+        assert!(
+            !ok && out.is_empty() && err.contains("outline exceeds"),
+            "{err}"
+        );
+    }
+    assert_eq!(std::fs::read(&file).unwrap(), b"old");
+
+    // A 24 KiB message would repeat its 8 KiB label over 8,000 times.
+    let wide = format!("MSH|^~\\&|LAB\r{}{}", "Z".repeat(8192), "|X".repeat(8192));
+    let (ok, out, err) = cli(&[], &wide);
+    assert!(!ok && out.is_empty() && err.contains("outline exceeds"));
+}
+
+#[test]
 fn cli_outlines_stdin_by_default() {
     let (ok, stdout, _) = cli(&[], ORU);
     assert!(ok);

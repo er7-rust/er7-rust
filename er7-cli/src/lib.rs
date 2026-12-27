@@ -59,6 +59,8 @@ Options:
   -t, --terminator <KIND>  Segment terminator for --normalize to write:
                            cr (default), lf, crlf
       --max-bytes <BYTES>  Refuse input larger than BYTES bytes
+      --max-outline-bytes <BYTES>
+                           Limit outline output (default 67108864 bytes)
   -o, --output <FILE>      Write to FILE instead of standard output
   -h, --help               Print help
   -V, --version            Print version
@@ -123,11 +125,13 @@ struct Arguments {
     #[arg(short, long)]
     raw: bool,
     #[arg(short, long, allow_hyphen_values = true)]
-    message: Option<OsString>,
+    message: Vec<OsString>,
     #[arg(short, long, allow_hyphen_values = true)]
-    terminator: Option<OsString>,
+    terminator: Vec<OsString>,
     #[arg(long, allow_hyphen_values = true)]
-    max_bytes: Option<OsString>,
+    max_bytes: Vec<OsString>,
+    #[arg(long, allow_hyphen_values = true)]
+    max_outline_bytes: Vec<OsString>,
     #[arg(short, long, allow_hyphen_values = true)]
     output: Option<OsString>,
     // A list, so that a second input gets this command's own diagnostic.
@@ -185,17 +189,23 @@ struct Cli {
     which: Option<usize>,
     terminator: Terminator,
     max_bytes: Option<u64>,
+    max_outline_bytes: u64,
     input: Option<OsString>,
     output: Option<OsString>,
 }
 
-fn parse_max_bytes(text: &str) -> Result<u64, Exit> {
-    match text.parse::<u64>() {
-        Ok(n) if n >= 1 => Ok(n),
-        _ => fail(format!(
-            "--max-bytes wants a positive byte count, not {text:?}"
-        )),
+const DEFAULT_OUTLINE_BYTES: u64 = 64 * 1024 * 1024;
+
+fn byte_limit(name: &str, values: Vec<OsString>) -> Result<Option<u64>, Exit> {
+    let mut limit = None;
+    for value in values {
+        let text = utf8(name, value)?;
+        match text.parse::<u64>() {
+            Ok(n) if n >= 1 => limit = Some(n),
+            _ => return fail(format!("{name} wants a positive byte count, not {text:?}")),
+        }
     }
+    Ok(limit)
 }
 
 enum Parsed {
@@ -248,33 +258,30 @@ fn parse_args() -> Result<Parsed, Exit> {
         return Ok(Parsed::Fake(fake));
     }
 
-    let which = match arguments.message {
-        None => None,
-        Some(value) => {
-            let text = utf8("--message", value)?;
-            match text.parse::<usize>() {
-                Ok(n) if n >= 1 => Some(n),
-                _ => return fail(format!("--message wants a number from 1, not {text:?}")),
-            }
+    let mut which = None;
+    for value in arguments.message {
+        let text = utf8("--message", value)?;
+        match text.parse::<usize>() {
+            Ok(n) if n >= 1 => which = Some(n),
+            _ => return fail(format!("--message wants a number from 1, not {text:?}")),
         }
-    };
-    let terminator_given = arguments.terminator.is_some();
-    let terminator = match arguments.terminator {
-        None => Terminator::Cr,
-        Some(value) => {
-            let text = utf8("--terminator", value)?;
-            match text.as_str() {
-                "cr" => Terminator::Cr,
-                "lf" => Terminator::Lf,
-                "crlf" => Terminator::CrLf,
-                _ => return fail(format!("--terminator wants cr, lf, or crlf, not {text:?}")),
-            }
-        }
-    };
-    let max_bytes = match arguments.max_bytes {
-        None => None,
-        Some(value) => Some(parse_max_bytes(&utf8("--max-bytes", value)?)?),
-    };
+    }
+    let terminator_given = !arguments.terminator.is_empty();
+    let mut terminator = Terminator::Cr;
+    for value in arguments.terminator {
+        let text = utf8("--terminator", value)?;
+        terminator = match text.as_str() {
+            "cr" => Terminator::Cr,
+            "lf" => Terminator::Lf,
+            "crlf" => Terminator::CrLf,
+            _ => return fail(format!("--terminator wants cr, lf, or crlf, not {text:?}")),
+        };
+    }
+    let max_bytes = byte_limit("--max-bytes", arguments.max_bytes)?;
+    let max_outline_bytes = byte_limit("--max-outline-bytes", arguments.max_outline_bytes)?;
+    if max_outline_bytes.is_some() && (arguments.normalize || !arguments.query.is_empty()) {
+        return fail("--max-outline-bytes applies only to an outline");
+    }
     let mut files = arguments.file.into_iter();
     let input = files.next();
     if files.next().is_some() {
@@ -320,6 +327,7 @@ fn parse_args() -> Result<Parsed, Exit> {
         which,
         terminator,
         max_bytes,
+        max_outline_bytes: max_outline_bytes.unwrap_or(DEFAULT_OUTLINE_BYTES),
         input,
         output: arguments.output,
     }))
@@ -408,7 +416,7 @@ fn execute() -> Result<(), Exit> {
     let rendered = match cli.action {
         Action::Normalize => messages.iter().map(|m| m.to_er7_with(options)).collect(),
         Action::Query(paths) => query(&messages, &paths, cli.raw),
-        Action::Outline => outline(&messages, cli.raw),
+        Action::Outline => outline(&messages, cli.raw, cli.max_outline_bytes)?,
     };
 
     write_output(cli.output.as_deref(), &rendered)
@@ -570,27 +578,50 @@ fn query(messages: &[Message], paths: &[er7::Path], raw: bool) -> String {
 }
 
 /// Lay out every value in every message next to the HL7 path that names it.
-fn outline(messages: &[Message], raw: bool) -> String {
+fn outline(messages: &[Message], raw: bool, limit: u64) -> Result<String, Exit> {
     let mut out = String::new();
+    let mut remaining = limit;
+    let mut charge = |bytes: usize| {
+        remaining = remaining
+            .checked_sub(bytes as u64)
+            .ok_or_else(|| Exit::Failed(format!("outline exceeds --max-outline-bytes {limit}")))?;
+        Ok::<(), Exit>(())
+    };
     for (index, message) in messages.iter().enumerate() {
-        if index > 0 {
-            out.push('\n');
-        }
         if messages.len() > 1 {
-            let _ = writeln!(out, "# message {}{}", index + 1, describe(message));
+            let gap = if index == 0 { "" } else { "\n" };
+            let heading = format!("{gap}# message {}{}\n", index + 1, describe(message));
+            charge(heading.len())?;
+            out.push_str(&heading);
         }
-        let rows = rows(message, raw);
-        let width = rows
+        let segments = rows(message, raw);
+        let width = segments
             .iter()
-            .map(|(label, _)| label.chars().count())
+            .flat_map(|segment| {
+                segment
+                    .fields
+                    .iter()
+                    .map(|(suffix, _)| segment.width + suffix.len())
+            })
             .max()
             .unwrap_or(0)
             .clamp(8, 28);
-        for (label, value) in rows {
-            let _ = writeln!(out, "{label:<width$}  {value}");
+
+        for segment in segments {
+            // The suffix is ASCII. Alignment counts characters, the budget counts bytes.
+            let padding = width.saturating_sub(segment.width);
+            for (suffix, value) in &segment.fields {
+                charge(segment.prefix.len())?;
+                charge(suffix.len().max(padding))?;
+                charge(value.len())?;
+                charge(3)?; // Two spaces and a newline.
+            }
+            for (suffix, value) in segment.fields {
+                let _ = writeln!(out, "{}{suffix:<padding$}  {value}", segment.prefix);
+            }
         }
     }
-    out
+    Ok(out)
 }
 
 /// A short summary of a message for the outline's heading, e.g.
@@ -612,8 +643,14 @@ fn describe(message: &Message) -> String {
     format!(": {}", for_display(&parts.join(" ")))
 }
 
-/// One (path, value) row per value the message carries.
-fn rows(message: &Message, raw: bool) -> Vec<(String, String)> {
+// Store a sender-supplied segment name once, however many leaves it has.
+struct SegmentRows {
+    prefix: String,
+    width: usize,
+    fields: Vec<(String, String)>,
+}
+
+fn rows(message: &Message, raw: bool) -> Vec<SegmentRows> {
     // A repeated name needs an index even on its first occurrence.
     let mut counts = HashMap::new();
     for segment in &message.segments {
@@ -622,7 +659,7 @@ fn rows(message: &Message, raw: bool) -> Vec<(String, String)> {
             .or_insert((0usize, 0usize));
         *total += 1;
     }
-    let mut rows = Vec::new();
+    let mut segments = Vec::new();
     for segment in &message.segments {
         let (total, occurrence) = counts
             .get_mut(segment.name.as_str())
@@ -634,9 +671,10 @@ fn rows(message: &Message, raw: bool) -> Vec<(String, String)> {
         } else {
             name
         };
+        let mut rows = Vec::new();
         for (index, field) in segment.fields.iter().enumerate() {
             let number = index + 1;
-            let label = format!("{prefix}-{number}");
+            let label = format!("-{number}");
             // A header's first two fields are the delimiters themselves.
             if segment.is_header() && number <= 2 {
                 let text = field.to_er7(&message.separators);
@@ -661,8 +699,13 @@ fn rows(message: &Message, raw: bool) -> Vec<(String, String)> {
                 }
             }
         }
+        segments.push(SegmentRows {
+            width: prefix.chars().count(),
+            prefix,
+            fields: rows,
+        });
     }
-    rows
+    segments
 }
 
 /// A segment name as an outline label writes it. A name a path cannot spell
