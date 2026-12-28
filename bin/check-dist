@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Verify cargo-dist configuration and release plans (spec/cargo-dist/index.md).
+
+Checks Cargo.toml [profile.dist] (inheriting overflow-checks = true),
+dist-workspace.toml invariants (rules CD1-CD4), pinned SHA-256 values in
+bin/install-cargo-dist, and (when `dist` is available) `dist plan` output for
+both binary crates (er7-cli and er7-redact).
+
+Usage: bin/check-dist [--root DIR] [--require-dist] [--skip-plan]
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+
+EXPECTED_VERSION = "0.33.1"
+EXPECTED_TARGETS = {
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-unknown-linux-musl",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "aarch64-pc-windows-msvc",
+    "x86_64-pc-windows-msvc",
+}
+EXPECTED_INSTALLERS = ["shell", "powershell"]
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+BINARY_CRATES = ("er7-cli", "er7-redact")
+
+
+def load_toml(path: str) -> dict:
+    with open(path, "rb") as fh:
+        return tomllib.load(fh)
+
+
+def check_static(root: str, errors: list[str]) -> str | None:
+    cargo_path = os.path.join(root, "Cargo.toml")
+    if not os.path.isfile(cargo_path):
+        errors.append("Cargo.toml: missing")
+        return None
+
+    cargo = load_toml(cargo_path)
+    profiles = cargo.get("profile", {})
+    rel_prof = profiles.get("release", {})
+    if rel_prof.get("overflow-checks") is not True:
+        errors.append("Cargo.toml: [profile.release] must keep overflow-checks = true")
+
+    dist_prof = profiles.get("dist")
+    if not isinstance(dist_prof, dict):
+        errors.append("Cargo.toml: missing [profile.dist]")
+    else:
+        if dist_prof.get("inherits") != "release":
+            errors.append("Cargo.toml: [profile.dist] must set inherits = \"release\"")
+        if dist_prof.get("lto") != "thin":
+            errors.append("Cargo.toml: [profile.dist] must set lto = \"thin\"")
+        if dist_prof.get("overflow-checks") is False:
+            errors.append("Cargo.toml: [profile.dist] must not disable overflow-checks")
+
+    dw_path = os.path.join(root, "dist-workspace.toml")
+    if not os.path.isfile(dw_path):
+        errors.append("dist-workspace.toml: missing")
+        return None
+
+    dw = load_toml(dw_path)
+    members = dw.get("workspace", {}).get("members")
+    if members != ["cargo:."]:
+        errors.append(f"dist-workspace.toml: workspace.members={members!r}, expected ['cargo:.']")
+
+    dist = dw.get("dist")
+    if not isinstance(dist, dict):
+        errors.append("dist-workspace.toml: missing [dist] table")
+        return None
+
+    ver = dist.get("cargo-dist-version")
+    if ver != EXPECTED_VERSION:
+        errors.append(f"dist-workspace.toml: cargo-dist-version={ver!r}, expected {EXPECTED_VERSION!r}")
+
+    if "ci" in dist:
+        errors.append(
+            "dist-workspace.toml: omit 'ci' so cargo-dist never overwrites .github/workflows/release.yml (rule CD3)"
+        )
+
+    hosting = dist.get("hosting")
+    if hosting not in ("github", ["github"]):
+        errors.append(f"dist-workspace.toml: hosting={hosting!r}, expected 'github'")
+
+    installers = dist.get("installers")
+    if installers != EXPECTED_INSTALLERS:
+        errors.append(f"dist-workspace.toml: installers={installers!r}, expected {EXPECTED_INSTALLERS!r}")
+
+    targets = dist.get("targets")
+    if not isinstance(targets, list) or len(targets) != len(EXPECTED_TARGETS) or set(targets) != EXPECTED_TARGETS:
+        errors.append(f"dist-workspace.toml: targets={targets!r}, expected exact set {sorted(EXPECTED_TARGETS)}")
+
+    if dist.get("msvc-crt-static") is not True:
+        errors.append("dist-workspace.toml: msvc-crt-static must be true")
+    if dist.get("precise-builds") is not True:
+        errors.append("dist-workspace.toml: precise-builds must be true")
+    if dist.get("source-tarball") is not False:
+        errors.append("dist-workspace.toml: source-tarball must be false")
+
+    # Verify bin/install-cargo-dist pin alignment and SHA-256 format.
+    installer_path = os.path.join(root, "bin", "install-cargo-dist")
+    if not os.path.isfile(installer_path):
+        errors.append("bin/install-cargo-dist: missing")
+    else:
+        with open(installer_path, "r", encoding="utf-8") as fh:
+            text = fh.read()
+        m_ver = re.search(r'(?m)^PINNED_VERSION\s*=\s*"([^"]+)"$', text)
+        if not m_ver:
+            errors.append("bin/install-cargo-dist: missing PINNED_VERSION")
+        elif m_ver.group(1) != ver:
+            errors.append(
+                f"bin/install-cargo-dist: PINNED_VERSION={m_ver.group(1)!r} != dist-workspace.toml {ver!r}"
+            )
+        digests = set(re.findall(r'"([0-9a-f]{64})"', text))
+        if len(digests) != 5:
+            errors.append(f"bin/install-cargo-dist: expected 5 unique pinned SHA-256 digests, found {len(digests)}")
+        for d in sorted(digests):
+            if not SHA256_RE.match(d):
+                errors.append(f"bin/install-cargo-dist: invalid SHA-256 digest {d!r}")
+
+    return ver
+
+
+def check_plans(root: str, require_dist: bool, errors: list[str]) -> bool:
+    dist_bin = shutil.which("dist")
+    if not dist_bin:
+        if require_dist:
+            errors.append("dist binary not found on PATH (--require-dist)")
+        return False
+
+    env = dict(os.environ)
+    env["GIT_CONFIG_GLOBAL"] = "/dev/null"
+    env["RUSTC_WRAPPER"] = ""
+    env["CARGO_BUILD_RUSTC_WRAPPER"] = ""
+
+    for pkg in BINARY_CRATES:
+        manifest = load_toml(os.path.join(root, pkg, "Cargo.toml"))
+        pkg_ver = manifest["package"]["version"]
+        tag = f"{pkg}-v{pkg_ver}"
+        res = subprocess.run(
+            [dist_bin, "plan", f"--tag={tag}", "--output-format=json"],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode != 0:
+            errors.append(f"dist plan --tag={tag} failed: {res.stderr.strip() or res.stdout.strip()}")
+            continue
+        try:
+            plan = json.loads(res.stdout)
+        except json.JSONDecodeError as exc:
+            errors.append(f"dist plan --tag={tag}: invalid JSON: {exc}")
+            continue
+        if plan.get("announcement_tag") != tag:
+            errors.append(f"dist plan --tag={tag}: announcement_tag={plan.get('announcement_tag')!r}")
+        artifacts = set(plan.get("artifacts", {}).keys())
+        expected = {
+            f"{pkg}-installer.sh",
+            f"{pkg}-installer.ps1",
+            "sha256.sum",
+        }
+        for target in EXPECTED_TARGETS:
+            ext = "zip" if "windows" in target else "tar.xz"
+            expected.add(f"{pkg}-{target}.{ext}")
+        missing = sorted(expected - artifacts)
+        if missing:
+            errors.append(f"dist plan --tag={tag}: missing planned artifacts: {missing}")
+
+    return True
+
+
+def main() -> int:
+    default_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", default=default_root, help="Workspace root directory")
+    parser.add_argument("--require-dist", action="store_true", help="Fail if dist is not installed")
+    parser.add_argument("--skip-plan", action="store_true", help="Run static config checks only")
+    args = parser.parse_args()
+
+    root = os.path.abspath(args.root)
+    errors: list[str] = []
+    check_static(root, errors)
+    ran_plan = False
+    if not args.skip_plan and not errors:
+        ran_plan = check_plans(root, args.require_dist, errors)
+
+    if errors:
+        print("cargo-dist check failed. See spec/cargo-dist/index.md.\n", file=sys.stderr)
+        for err in errors:
+            print(f"  {err}", file=sys.stderr)
+        print(f"\n{len(errors)} problem(s).", file=sys.stderr)
+        return 1
+
+    if args.skip_plan:
+        note = "static only"
+    elif ran_plan:
+        note = "static + dist plan (er7-cli, er7-redact)"
+    else:
+        note = "static only; dist not installed"
+    print(f"cargo-dist check passed ({note}).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

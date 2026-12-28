@@ -1,50 +1,335 @@
 #!/bin/sh
-# Tests bin/build-deb and bin/build-apt-repository. See spec/apt/index.md.
-# Needs dpkg-deb and gpg.
+# Tests bin/check-apt and bin/cargo-dist-apt end-to-end across two sequential
+# package releases (er7-cli -> er7, er7-redact -> er7-redact) in an isolated
+# temporary directory with an ephemeral OpenPGP Ed25519 key and local bare Git
+# remote.
+#
+# Usage: bin/apt-selftest
+
 set -eu
-cd "$(dirname "$0")/.."
-tmp=$(mktemp -d /tmp/apt-selftest.XXXXXX)
-trap 'GNUPGHOME="$tmp/gnupg" gpgconf --kill all > /dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
 
-fail() { echo "apt-selftest: $1" >&2; exit 1; }
-version=$(sed -n 's/^version = "\(.*\)"$/\1/p' er7-cli/Cargo.toml)
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
 
-printf '#!/bin/sh\necho stand-in\n' > "$tmp/er7"
-for arch in amd64 arm64; do
-    bin/build-deb "$tmp/er7" "$arch" "$tmp/out" > /dev/null
-done
-deb="$tmp/out/er7_${version}-1_amd64.deb"
-[ -f "$deb" ] || fail "no package"
-[ "$(dpkg-deb -f "$deb" Package)" = er7 ] || fail "wrong name"
-[ "$(dpkg-deb -f "$deb" Version)" = "$version-1" ] || fail "wrong version"
-[ "$(dpkg-deb -f "$deb" Architecture)" = amd64 ] || fail "wrong architecture"
-dpkg-deb -c "$deb" > "$tmp/list"
-grep -q '^-rwxr-xr-x root/root .* \./usr/bin/er7$' "$tmp/list" || fail "bad binary entry"
-grep -q '\./usr/share/doc/er7/copyright$' "$tmp/list" || fail "no copyright file"
-if bin/build-deb "$tmp/er7" sparc "$tmp/out" > /dev/null 2>&1; then fail "accepted an unknown architecture"; fi
-if bin/build-deb "$tmp/missing" amd64 "$tmp/out" > /dev/null 2>&1; then fail "accepted a missing binary"; fi
+# Never act on the caller's repository if invoked from a Git hook or worktree.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+export GIT_CONFIG_GLOBAL=/dev/null
 
-export GNUPGHOME="$tmp/gnupg"
-mkdir -m 700 "$GNUPGHOME"
-gpg --batch --quiet --passphrase '' --quick-gen-key 'er7 selftest <selftest@example.invalid>' ed25519 sign never
-if bin/build-apt-repository "$tmp/repo" "$tmp"/out/*.deb > /dev/null 2>&1; then fail "built unsigned"; fi
-mkdir "$tmp/broken"
-printf '#!/bin/sh\nexit 1\n' > "$tmp/broken/shasum"
-chmod +x "$tmp/broken/shasum"
-if PATH="$tmp/broken:$PATH" APT_SIGNING_KEY=selftest@example.invalid \
-    bin/build-apt-repository "$tmp/repo" "$tmp"/out/*.deb > /dev/null 2>&1; then
-    fail "accepted a failed checksum"
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/er7-apt-selftest.XXXXXX")
+cleanup() {
+    if [ -d "$tmp/gnupg" ]; then
+        GNUPGHOME="$tmp/gnupg" gpgconf --kill gpg-agent >/dev/null 2>&1 || true
+    fi
+    rm -rf "$tmp"
+}
+trap cleanup EXIT HUP INT TERM
+
+fail() {
+    printf 'apt-selftest: FAIL: %s\n' "$*" >&2
+    exit 1
+}
+
+# --- Part A: Static checker and negative mutations ---------------------------
+
+"$root/bin/check-apt" >/dev/null || fail "check-apt failed on workspace root"
+
+make_ws_fixture() {
+    dst=$1
+    mkdir -p "$dst/bin" "$dst/er7-cli" "$dst/er7-redact"
+    cp "$root/Cargo.toml" "$dst/Cargo.toml"
+    cp "$root/dist-workspace.toml" "$dst/dist-workspace.toml"
+    cp "$root/bin/cargo-dist-apt" "$dst/bin/cargo-dist-apt"
+    chmod 0755 "$dst/bin/cargo-dist-apt"
+    cp "$root/er7-cli/Cargo.toml" "$dst/er7-cli/Cargo.toml"
+    cp "$root/er7-cli/LICENSE.md" "$dst/er7-cli/LICENSE.md"
+    cp "$root/er7-redact/Cargo.toml" "$dst/er7-redact/Cargo.toml"
+    cp "$root/er7-redact/LICENSE.md" "$dst/er7-redact/LICENSE.md"
+}
+
+make_ws_fixture "$tmp/ws"
+"$root/bin/check-apt" --root "$tmp/ws" >/dev/null || fail "check-apt failed on fixture workspace"
+
+# 1. Missing [package.metadata.deb] in er7-cli/Cargo.toml.
+cp -R "$tmp/ws" "$tmp/ws-m1"
+python3 -c '
+p = "'"$tmp/ws-m1/er7-cli/Cargo.toml"'"
+t = open(p).read().split("[package.metadata.deb]")[0]
+open(p, "w").write(t)
+'
+if "$root/bin/check-apt" --root "$tmp/ws-m1" >/dev/null 2>&1; then
+    fail "accepted missing [package.metadata.deb] in er7-cli/Cargo.toml"
 fi
-APT_SIGNING_KEY=selftest@example.invalid bin/build-apt-repository "$tmp/repo" "$tmp"/out/*.deb > /dev/null
 
-packages="$tmp/repo/dists/stable/main/binary-amd64/Packages"
-grep -q '^Filename: pool/main/e/er7/er7_.*_amd64\.deb$' "$packages" || fail "no Filename"
-grep -q "^SHA256: $(shasum -a 256 "$deb" | cut -d ' ' -f 1)$" "$packages" || fail "wrong package hash"
-[ "$(grep -c '^Package: ' "$packages")" = 1 ] || fail "mixed architectures"
-release="$tmp/repo/dists/stable/Release"
-grep -q "^ $(shasum -a 256 "$packages" | cut -d ' ' -f 1) .* main/binary-amd64/Packages$" "$release" || fail "wrong index hash"
-gpg --batch --quiet --verify "$tmp/repo/dists/stable/InRelease" 2> /dev/null || fail "bad InRelease"
-gpg --batch --quiet --verify "$release.gpg" "$release" 2> /dev/null || fail "bad Release.gpg"
-[ -s "$tmp/repo/er7.asc" ] || fail "no public key"
+# 2. Wrong Debian package name for er7-cli.
+cp -R "$tmp/ws" "$tmp/ws-m2"
+python3 -c '
+p = "'"$tmp/ws-m2/er7-cli/Cargo.toml"'"
+t = open(p).read().replace("[package.metadata.deb]\nname = \"er7\"", "[package.metadata.deb]\nname = \"er7-cli\"", 1)
+open(p, "w").write(t)
+'
+if "$root/bin/check-apt" --root "$tmp/ws-m2" >/dev/null 2>&1; then
+    fail "accepted wrong Debian name for er7-cli"
+fi
+
+# 3. Missing depends = "libc6" in er7-redact/Cargo.toml.
+cp -R "$tmp/ws" "$tmp/ws-m3"
+python3 -c '
+p = "'"$tmp/ws-m3/er7-redact/Cargo.toml"'"
+t = open(p).read().replace("depends = \"libc6\"\n", "", 1)
+open(p, "w").write(t)
+'
+if "$root/bin/check-apt" --root "$tmp/ws-m3" >/dev/null 2>&1; then
+    fail "accepted missing depends = libc6 in er7-redact/Cargo.toml"
+fi
+
+# 4. Missing x86_64-unknown-linux-gnu in dist-workspace.toml.
+cp -R "$tmp/ws" "$tmp/ws-m4"
+python3 -c '
+p = "'"$tmp/ws-m4/dist-workspace.toml"'"
+t = open(p).read().replace("    \"x86_64-unknown-linux-gnu\",\n", "", 1)
+open(p, "w").write(t)
+'
+if "$root/bin/check-apt" --root "$tmp/ws-m4" >/dev/null 2>&1; then
+    fail "accepted missing x86_64-unknown-linux-gnu in dist-workspace.toml"
+fi
+
+# 5. Retired bin/build-deb present.
+cp -R "$tmp/ws" "$tmp/ws-m5"
+touch "$tmp/ws-m5/bin/build-deb"
+if "$root/bin/check-apt" --root "$tmp/ws-m5" >/dev/null 2>&1; then
+    fail "accepted retired bin/build-deb"
+fi
+
+# --- Part B: bin/cargo-dist-apt CLI and preflight tests ----------------------
+
+"$root/bin/cargo-dist-apt" --help | grep -q 'USAGE:' || fail "cargo-dist-apt --help missing USAGE:"
+"$root/bin/cargo-dist-apt" dist-apt --help | grep -q 'USAGE:' || fail "cargo-dist-apt dist-apt --help missing USAGE:"
+
+if "$root/bin/cargo-dist-apt" --unknown-option >/dev/null 2>&1; then
+    fail "cargo-dist-apt accepted --unknown-option"
+fi
+if "$root/bin/cargo-dist-apt" --gpg-key-id= >/dev/null 2>&1; then
+    fail "cargo-dist-apt accepted empty --gpg-key-id="
+fi
+
+mkdir -p "$tmp/empty"
+rc=0
+(cd "$tmp/empty" && "$root/bin/cargo-dist-apt" --gpg-key-id 0000000000000000 >/dev/null 2>&1) || rc=$?
+[ "$rc" -eq 69 ] || fail "expected exit 69 in empty directory, got $rc"
+
+# --- Part C: End-to-end two-package publish + verify -------------------------
+
+mkdir -p "$tmp/gnupg" "$tmp/home" "$tmp/shim-bin" "$tmp/proj/er7-cli" "$tmp/proj/er7-redact"
+chmod 700 "$tmp/gnupg"
+export GNUPGHOME="$tmp/gnupg"
+
+gpg --batch --pinentry-mode loopback --passphrase '' \
+    --quick-gen-key "selftest@example.invalid" ed25519 sign 1d >/dev/null 2>&1
+fpr=$(gpg --batch --with-colons --list-secret-keys selftest@example.invalid | awk -F: '$1 == "fpr" { print $10; exit }')
+[ -n "$fpr" ] || fail "could not read generated ephemeral key fingerprint"
+
+cat >"$tmp/home/.gitconfig" <<EOF
+[user]
+    name = Selftest Maintainer
+    email = selftest@example.invalid
+    signingkey = ${fpr}
+[gpg]
+    program = gpg
+[commit]
+    gpgsign = true
+EOF
+
+git init --bare -b main "$tmp/remote-apt.git" >/dev/null
+
+# Stage minimal project root for cargo-dist-apt.
+cp "$root/Cargo.toml" "$root/Cargo.lock" "$root/dist-workspace.toml" "$tmp/proj/"
+cp "$root/er7-cli/Cargo.toml" "$root/er7-cli/LICENSE.md" "$tmp/proj/er7-cli/"
+cp "$root/er7-redact/Cargo.toml" "$root/er7-redact/LICENSE.md" "$tmp/proj/er7-redact/"
+
+cat >"$tmp/shim-bin/rustc" <<'EOF'
+#!/bin/sh
+if [ "${1:-}" = "--print" ] && [ "${2:-}" = "sysroot" ]; then
+    echo "/tmp/selftest/toolchains/stable"
+    exit 0
+fi
+echo "rustc 1.100.1"
+EOF
+cat >"$tmp/shim-bin/zig" <<'EOF'
+#!/bin/sh
+echo "0.14.0"
+EOF
+cat >"$tmp/shim-bin/cargo" <<'EOF'
+#!/usr/bin/env python3
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+
+args = sys.argv[1:]
+if args == ["--list"]:
+    print("Installed Commands:")
+    print("    build")
+    print("    deb")
+    print("    dist")
+    print("    metadata")
+    print("    zigbuild")
+    sys.exit(0)
+
+if args and args[0] == "metadata":
+    out = {"packages": []}
+    for pkg in ("er7-cli", "er7-redact"):
+        with open(os.path.join(pkg, "Cargo.toml"), "rb") as fh:
+            data = tomllib.load(fh)["package"]
+        out["packages"].append(
+            {
+                "name": data["name"],
+                "version": data["version"],
+                "repository": data["repository"],
+            }
+        )
+    print(json.dumps(out))
+    sys.exit(0)
+
+if args and args[0] == "dist":
+    tag = ""
+    for i, a in enumerate(args):
+        if a.startswith("--tag="):
+            tag = a.split("=", 1)[1]
+        elif a == "--tag" and i + 1 < len(args):
+            tag = args[i + 1]
+    if "plan" in args:
+        pkg = "er7-cli" if tag.startswith("er7-cli-") else "er7-redact"
+        with open(os.path.join(pkg, "Cargo.toml"), "rb") as fh:
+            ver = tomllib.load(fh)["package"]["version"]
+        print(
+            json.dumps(
+                {
+                    "announcement_tag": tag,
+                    "releases": [{"app_name": pkg, "app_version": ver}],
+                }
+            )
+        )
+        sys.exit(0)
+    if "build" in args:
+        sys.exit(0)
+
+if args and args[0] == "deb":
+    def opt(name):
+        for i, a in enumerate(args):
+            if a == name and i + 1 < len(args):
+                return args[i + 1]
+            if a.startswith(name + "="):
+                return a.split("=", 1)[1]
+        return ""
+
+    pkg = opt("--package")
+    target = opt("--target")
+    output = opt("--output")
+    arch = "amd64" if "x86_64" in target else "arm64"
+    with open(os.path.join(pkg, "Cargo.toml"), "rb") as fh:
+        data = tomllib.load(fh)["package"]
+    deb = data["metadata"]["deb"]
+    deb_name = deb["name"]
+    os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)
+    with tempfile.TemporaryDirectory() as d:
+        stage = os.path.join(d, "pkg")
+        os.makedirs(os.path.join(stage, "DEBIAN"))
+        os.makedirs(os.path.join(stage, "usr", "bin"))
+        os.makedirs(os.path.join(stage, "usr", "share", "doc", deb_name))
+        bin_path = os.path.join(stage, "usr", "bin", deb_name)
+        with open(bin_path, "wb") as bf:
+            bf.write(b"\x7fELFselftest")
+        os.chmod(bin_path, 0o755)
+        shutil.copy(
+            os.path.join(pkg, "LICENSE.md"),
+            os.path.join(stage, "usr", "share", "doc", deb_name, "copyright"),
+        )
+        ctrl = (
+            f"Package: {deb_name}\n"
+            f"Version: {data['version']}-1\n"
+            f"Architecture: {arch}\n"
+            f"Maintainer: {data['authors'][0]}\n"
+            f"Section: {deb['section']}\n"
+            f"Priority: {deb['priority']}\n"
+            f"Depends: {deb['depends']}\n"
+            f"Description: {data['description']}\n"
+            f" {deb['extended-description']}\n"
+        )
+        with open(os.path.join(stage, "DEBIAN", "control"), "w", encoding="utf-8") as cf:
+            cf.write(ctrl)
+        subprocess.run(["dpkg-deb", "--build", "--root-owner-group", stage, output], check=True, stdout=subprocess.DEVNULL)
+    sys.exit(0)
+
+sys.stderr.write(f"unexpected shim cargo args: {args}\n")
+sys.exit(2)
+EOF
+chmod 0755 "$tmp/shim-bin/rustc" "$tmp/shim-bin/zig" "$tmp/shim-bin/cargo"
+
+# Only add dpkg-deb / dpkg-scanpackages check if missing on host.
+command -v dpkg-deb >/dev/null 2>&1 || fail "dpkg-deb not installed"
+command -v dpkg-scanpackages >/dev/null 2>&1 || fail "dpkg-scanpackages not installed"
+
+# Run 1: er7-cli (Debian package name: er7).
+(
+    cd "$tmp/proj"
+    PATH="$tmp/shim-bin:$PATH" \
+    GIT_CONFIG_GLOBAL="$tmp/home/.gitconfig" \
+    APT_DIR="$tmp/apt" \
+    REPO_URL="$tmp/remote-apt.git" \
+        "$root/bin/cargo-dist-apt" --gpg-key-id "$fpr" --tag er7-cli-v0.3.0 >/dev/null 2>&1
+) || fail "cargo-dist-apt failed for er7-cli-v0.3.0"
+
+grep -q 'sudo apt install er7$' "$tmp/apt/README.md" || fail "README.md missing 'sudo apt install er7'"
+grep -q 'sudo apt install er7<' "$tmp/apt/index.html" || fail "index.html missing 'sudo apt install er7'"
+grep -q 'https://er7-rust.github.io/apt/er7.asc' "$tmp/apt/README.md" || fail "README.md missing er7.asc URL"
+"$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "$fpr" >/dev/null ||
+    fail "check-apt --verify-repo failed after er7-cli release"
+
+# Run 2: wipe APT_DIR so older er7-cli .debs MUST be restored from origin/main.
+rm -rf "$tmp/apt"
+(
+    cd "$tmp/proj"
+    PATH="$tmp/shim-bin:$PATH" \
+    GIT_CONFIG_GLOBAL="$tmp/home/.gitconfig" \
+    APT_DIR="$tmp/apt" \
+    REPO_URL="$tmp/remote-apt.git" \
+        "$root/bin/cargo-dist-apt" --gpg-key-id "$fpr" --tag er7-redact-v0.10.2 >/dev/null 2>&1
+) || fail "cargo-dist-apt failed for er7-redact-v0.10.2"
+
+for deb in \
+    er7_0.3.0_amd64.deb \
+    er7_0.3.0_arm64.deb \
+    er7-redact_0.10.2_amd64.deb \
+    er7-redact_0.10.2_arm64.deb; do
+    [ -f "$tmp/apt/$deb" ] || fail "missing $deb after second release"
+done
+grep -qx 'Package: er7' "$tmp/apt/Packages" || fail "Packages missing Package: er7"
+grep -qx 'Package: er7-redact' "$tmp/apt/Packages" || fail "Packages missing Package: er7-redact"
+commits=$(git -C "$tmp/remote-apt.git" rev-list --count main)
+[ "$commits" -eq 2 ] || fail "expected 2 commits on remote main, got $commits"
+
+"$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "$fpr" >/dev/null ||
+    fail "check-apt --verify-repo failed after er7-redact release"
+
+# Negative --verify-repo tests.
+cp -R "$tmp/apt" "$tmp/apt-bad-pkg"
+printf '\n# tamper\n' >>"$tmp/apt-bad-pkg/Packages"
+if "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt-bad-pkg" --fingerprint "$fpr" >/dev/null 2>&1; then
+    fail "check-apt accepted tampered Packages"
+fi
+
+if "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "0000000000000000000000000000000000000000" >/dev/null 2>&1; then
+    fail "check-apt accepted wrong fingerprint"
+fi
+
+cp -R "$tmp/apt" "$tmp/apt-privkey"
+printf '%s\n' '-----BEGIN PGP PRIVATE KEY BLOCK-----' >>"$tmp/apt-privkey/er7-redact.asc"
+if "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt-privkey" --fingerprint "$fpr" >/dev/null 2>&1; then
+    fail "check-apt accepted private key marker"
+fi
 
 echo "apt-selftest: ok"

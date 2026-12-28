@@ -29,6 +29,7 @@ allowed_signers
 Makefile
 clippy.toml
 deny.toml
+dist-workspace.toml
 llms.txt
 llms.json
 CITATION.cff

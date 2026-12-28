@@ -42,6 +42,7 @@ specific crate does.
 | [§19 apt](apt/index.md) | The `er7` Debian package: static binaries, signed repository, publishing steps, and why a fresh system needs the repository added first |
 | [§20 winget](winget/index.md) | The `er7` package for Windows: archives, manifest generator, and publishing steps |
 | [§21 Podman containers](containerization-with-podman/images/index.md) | The `er7` and `er7-redact` `FROM scratch` OCI images, rootless Podman scripts, supply-chain inventory, and independence verification, following the [Podman containerization guidance](containerization-with-podman/index.md) |
+| [§22 `cargo-dist`](cargo-dist/index.md) | Prebuilt archives, shell and PowerShell installers, and `cargo-binstall` metadata for `er7-cli` and `er7-redact`, built inside the hardened release workflow |
 
 ## What belongs here vs. in a crate's own spec
 

@@ -1,46 +1,106 @@
 # apt (Debian and Ubuntu)
 
-How the `er7` command ([`er7-cli`](../../er7-cli/spec/index.md)) is offered as
-a Debian package.
+How the `er7` command ([`er7-cli`](../../er7-cli/spec/index.md)) and the
+`er7-redact` command ([`er7-redact`](../../er7-redact/spec/10-command-line-interface/index.md))
+are packaged as Debian packages and published to a flat DEB822 `apt`
+repository via [`bin/cargo-dist-apt`](../../bin/cargo-dist-apt).
 
-Status: **not yet available.** No package repository has been published.
+Status: **published at <https://er7-rust.github.io/apt> (`er7-rust/apt`) and
+verified in CI.**
 
 ## Rules
 
-- **A1** The package and the command are both named `er7`, for `amd64` and
-  `arm64`, versioned `<er7-cli version>-1`.
-- **A2** The binary is statically linked (musl), so the package has no
-  dependencies and one file serves every Debian and Ubuntu release.
-- **A3** The repository is signed; `bin/build-apt-repository` refuses to build
-  without `APT_SIGNING_KEY`. The private key is never committed.
-- **A4** `bin/apt-selftest` tests the package and repository builders.
+- **A1** Both binary crates declare `[package.metadata.deb]` for `amd64`
+  (`x86_64-unknown-linux-gnu`) and `arm64` (`aarch64-unknown-linux-gnu`):
+  `er7-cli` builds Debian package `er7` (`/usr/bin/er7`), and `er7-redact`
+  builds Debian package `er7-redact` (`/usr/bin/er7-redact`). Both declare
+  `section = "utils"`, `priority = "optional"`, `depends = "libc6"`, and
+  `license-file = ["LICENSE.md", "0"]`.
+- **A2** `bin/cargo-dist-apt` builds the `dist`-profile Linux binaries via
+  `cargo dist build` ([`spec/cargo-dist/`](../cargo-dist/index.md)), packages
+  those exact unstripped binaries with `cargo deb --no-build --no-strip
+  --profile dist`, names the files for
+  the Debian package (`er7_<version>_<arch>.deb`, not `er7-cli_`), preserves
+  previous `.deb` releases from `origin/main`
+  (`dpkg-scanpackages --multiversion`), and generates a flat DEB822 repository
+  (`Suites: ./`, `Origin: er7-rust`, `Label: er7-rust`) in `er7-rust/apt`.
+- **A3** Repository metadata (`Release.gpg` and `InRelease`) is signed with the
+  OpenPGP Ed25519 key `82BF111F447042D14B08AF68D2724C1A0E3153FD` (exported as
+  `er7.asc` or `er7-redact.asc` for the most recently published package),
+  and each Git commit in `er7-rust/apt` is signed (`git commit -S`). No private
+  key is ever committed.
+- **A4** `bin/check-apt` and `bin/apt-selftest` verify the Cargo and `dist`
+  metadata, multi-package `bin/cargo-dist-apt` execution, GPG signatures,
+  SHA-256 package indexes, and absence of private key material in local and
+  hosted CI.
 - **A5** Publishing is a release, so the maintainer scopes it
   ([GOVERNANCE](../../GOVERNANCE.md#release-authority)).
 
-## Installing, once published
+## Installing
 
 ```sh
-sudo install -d -m 755 /etc/apt/keyrings
-sudo curl -fsSLo /etc/apt/keyrings/er7.asc https://er7-rust.github.io/apt/er7.asc
-echo "deb [signed-by=/etc/apt/keyrings/er7.asc] https://er7-rust.github.io/apt stable main" |
-    sudo tee /etc/apt/sources.list.d/er7.list
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://er7-rust.github.io/apt/er7.asc |
+    sudo tee /etc/apt/keyrings/er7.asc >/dev/null
+sudo chmod 644 /etc/apt/keyrings/er7.asc
+
+cat <<SOURCES | sudo tee /etc/apt/sources.list.d/er7.sources >/dev/null
+Types: deb
+URIs: https://er7-rust.github.io/apt
+Suites: ./
+Signed-By: /etc/apt/keyrings/er7.asc
+SOURCES
+
 sudo apt update
 sudo apt install er7
+sudo apt install er7-redact   # optional
 ```
+
+Check the downloaded signing key with:
+
+```sh
+gpg --show-keys /etc/apt/keyrings/er7.asc
+```
+
+Its primary fingerprint must be `82BF111F447042D14B08AF68D2724C1A0E3153FD`.
+Upgrade with `sudo apt update && sudo apt install --only-upgrade er7 er7-redact`,
+and remove with `sudo apt remove er7 er7-redact`.
 
 ## Publishing a version
 
-1. `bin/build-linux-binaries target/deb`, on the release commit.
-2. `for a in amd64 arm64; do bin/build-deb target/deb/$a/er7 $a target/deb/debs; done`
-3. `APT_SIGNING_KEY=<key id> bin/build-apt-repository target/deb/apt target/deb/debs/*.deb`
-4. Copy `target/deb/apt` to the site so it is served at
-   <https://er7-rust.github.io/apt/>.
-5. In a clean rootless Podman Debian container (for example, built from a
-   signed Debian mirror with `mmdebstrap` and loaded with `podman import`, or
-   a fully qualified, digest-pinned non-Docker image), follow the steps above
-   and run `er7 fake`.
+1. One-time setup: create the empty `er7-rust/apt` repository on GitHub and
+   enable GitHub Pages deploying from branch `main`, root folder `/`.
+2. Ensure `rustc` from `rustup` precedes any Homebrew `rustc` on `PATH`, and
+   unlock both the SSH commit-signing key and GPG key
+   `82BF111F447042D14B08AF68D2724C1A0E3153FD`.
+3. Publish each binary crate from the workspace root (older `.deb` files are
+   restored automatically from `origin/main`):
 
-The repository holds only the versions passed in step 3.
+   ```sh
+   PATH="$HOME/.cargo/bin:$PATH" bin/cargo-dist-apt \
+       --gpg-key-id 82BF111F447042D14B08AF68D2724C1A0E3153FD \
+       --tag er7-cli-v<version>
+
+   PATH="$HOME/.cargo/bin:$PATH" bin/cargo-dist-apt \
+       --gpg-key-id 82BF111F447042D14B08AF68D2724C1A0E3153FD \
+       --tag er7-redact-v<version>
+   ```
+
+   (`bin/cargo-dist-apt` runs on Linux and on macOS with GNU `dpkg`, `zig`,
+   `cargo-dist`, `cargo-deb`, and `cargo-zigbuild`.)
+4. Verify the staged repository directory:
+
+   ```sh
+   bin/check-apt --verify-repo target/apt
+   ```
+
+5. In a clean rootless Podman Debian container (using a non-Docker,
+   digest-pinned image such as `public.ecr.aws/debian/debian`), follow the
+   DEB822 install steps above and run `er7 fake` and `er7-redact --help`.
+
+Note: because `bin/cargo-dist-apt` updates `README.md` and `index.html` to
+describe the most recently published package, publish `er7-cli` after
+`er7-redact` when you want the landing page to feature `sudo apt install er7`.
 
 ## The Debian archive
 

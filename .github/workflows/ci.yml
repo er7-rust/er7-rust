@@ -98,8 +98,20 @@ jobs:
         run: bin/homebrew-formula-selftest
       - name: self-test the winget manifest generator
         run: bin/winget-manifest-selftest
-      - name: self-test the Debian package and apt repository builders
+      - name: self-test cargo-dist-apt and apt checks
         run: bin/apt-selftest
+      - name: check apt packaging configuration
+        run: bin/check-apt
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cargo/bin/dist
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-dist-0.33.1
+      - name: install pinned cargo-dist
+        run: bin/install-cargo-dist ~/.cargo/bin
+      - name: self-test cargo-dist configuration checks
+        run: bin/check-dist-selftest
+      - name: check cargo-dist configuration and release plans
+        run: bin/check-dist --require-dist
       - name: self-test the Podman container checks, scanner policy, and signing
         run: bin/check-containers-selftest
       - name: check Podman container policy invariants

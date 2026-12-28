@@ -239,8 +239,17 @@ if [ "$docs" = "true" ] || [ "$scripts" = "true" ] || [ "$ci" = "true" ]; then
 	run_step "containers" "$root/bin/check-containers"
 fi
 
+if [ "$site" = "true" ] || [ "$docs" = "true" ] || [ "$scripts" = "true" ] || [ "$ci" = "true" ]; then
+	run_step "apt" "$root/bin/check-apt"
+fi
+
+if [ "$docs" = "true" ] || [ "$scripts" = "true" ] || [ "$ci" = "true" ] || [ "$rust" = "true" ]; then
+	run_step "dist" "$root/bin/check-dist"
+fi
+
 if [ "$scripts" = "true" ] || [ "$ci" = "true" ]; then
 	run_step "check-containers-selftest" "$root/bin/check-containers-selftest"
+	run_step "check-dist-selftest" "$root/bin/check-dist-selftest"
 	if [ "${CI_LOCAL_IN_TEST_CI_LOCAL:-0}" != "1" ]; then
 		run_step "test-ci-local" "$root/bin/test-ci-local"
 	fi

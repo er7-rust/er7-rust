@@ -25,3 +25,17 @@ name = "er7"
 # `er7` the library is documented; a binary of the same name would collide.
 path = "src/main.rs"
 doc = false
+
+[package.metadata.deb]
+name = "er7"
+section = "utils"
+priority = "optional"
+depends = "libc6"
+license-file = ["LICENSE.md", "0"]
+extended-description = "Read, query, normalize, and fake ER7-encoded messages from the command line."
+
+# The workspace root's [profile.release], repeated. Inside the workspace Cargo
+# ignores this copy and warns about it, but a published crate has no workspace
+# root, so this is what `cargo install` builds with. Keep the two the same.
+[profile.release]
+overflow-checks = true

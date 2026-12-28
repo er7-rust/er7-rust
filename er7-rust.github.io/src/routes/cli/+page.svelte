@@ -40,8 +40,9 @@ OBX[2]-3.2  Triglycerides`;
   <h1>Command line</h1>
   <p class="hero-tagline">
     Read a pipe-hat message without counting pipes. Install with
-    <code>cargo install er7-cli</code> or
-    <code>brew install er7-rust/tap/er7</code>.
+    <code>cargo install er7-cli</code>,
+    <code>brew install er7-rust/tap/er7</code>, or
+    <a href="/install/#apt">apt</a> on Debian or Ubuntu.
   </p>
 </section>
 

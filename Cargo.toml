@@ -29,3 +29,8 @@ debug = false
 # RCA-ENF-4: overflow checks are a backstop in release builds.
 [profile.release]
 overflow-checks = true
+
+# The profile that 'cargo dist' builds release archives with; inherits overflow-checks = true.
+[profile.dist]
+inherits = "release"
+lto = "thin"

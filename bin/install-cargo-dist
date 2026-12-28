@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Install the pinned cargo-dist release binary after verifying its SHA-256.
+
+See spec/cargo-dist/index.md.
+
+Usage: bin/install-cargo-dist [BINDIR]
+  BINDIR defaults to ~/.cargo/bin.
+"""
+
+import hashlib
+import io
+import os
+import platform
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import urllib.request
+import zipfile
+
+PINNED_VERSION = "0.33.1"
+BASE_URL = f"https://github.com/axodotdev/cargo-dist/releases/download/v{PINNED_VERSION}"
+
+# Official SHA-256 digests from v0.33.1/sha256.sum.
+ASSETS = {
+    ("linux", "x86_64"): (
+        "cargo-dist-x86_64-unknown-linux-gnu.tar.xz",
+        "da68e159d5fed1ee61b00284da444e719927dbd0b7d0e2c34e57a04414453cf9",
+        "dist",
+    ),
+    ("linux", "amd64"): (
+        "cargo-dist-x86_64-unknown-linux-gnu.tar.xz",
+        "da68e159d5fed1ee61b00284da444e719927dbd0b7d0e2c34e57a04414453cf9",
+        "dist",
+    ),
+    ("linux", "aarch64"): (
+        "cargo-dist-aarch64-unknown-linux-gnu.tar.xz",
+        "e883f4c6c17f2458d6ced950d978c04b45423ed3a5fdbebcb8f8de568389e1c1",
+        "dist",
+    ),
+    ("linux", "arm64"): (
+        "cargo-dist-aarch64-unknown-linux-gnu.tar.xz",
+        "e883f4c6c17f2458d6ced950d978c04b45423ed3a5fdbebcb8f8de568389e1c1",
+        "dist",
+    ),
+    ("darwin", "arm64"): (
+        "cargo-dist-aarch64-apple-darwin.tar.xz",
+        "b8bf041a38e9e54ecf41eee2574ca6644043796620bb0ee8340e9c0acbaaae8f",
+        "dist",
+    ),
+    ("darwin", "aarch64"): (
+        "cargo-dist-aarch64-apple-darwin.tar.xz",
+        "b8bf041a38e9e54ecf41eee2574ca6644043796620bb0ee8340e9c0acbaaae8f",
+        "dist",
+    ),
+    ("darwin", "x86_64"): (
+        "cargo-dist-x86_64-apple-darwin.tar.xz",
+        "e9dc303035fbb2f44295948e0a076f1d1d218a0328e9b84e16955863bba92bf4",
+        "dist",
+    ),
+    ("windows", "amd64"): (
+        "cargo-dist-x86_64-pc-windows-msvc.zip",
+        "79dfcce84e6a8e69210f11fc23d445c3aac7af6a29e0e981867f053c0a869316",
+        "dist.exe",
+    ),
+    ("windows", "x86_64"): (
+        "cargo-dist-x86_64-pc-windows-msvc.zip",
+        "79dfcce84e6a8e69210f11fc23d445c3aac7af6a29e0e981867f053c0a869316",
+        "dist.exe",
+    ),
+    # Windows 11 ARM runs x64 dist.exe via emulation.
+    ("windows", "arm64"): (
+        "cargo-dist-x86_64-pc-windows-msvc.zip",
+        "79dfcce84e6a8e69210f11fc23d445c3aac7af6a29e0e981867f053c0a869316",
+        "dist.exe",
+    ),
+    ("windows", "aarch64"): (
+        "cargo-dist-x86_64-pc-windows-msvc.zip",
+        "79dfcce84e6a8e69210f11fc23d445c3aac7af6a29e0e981867f053c0a869316",
+        "dist.exe",
+    ),
+}
+
+
+def current_version(binary: str) -> str | None:
+    if not os.path.isfile(binary):
+        return None
+    try:
+        out = subprocess.check_output([binary, "--version"], text=True, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return out.strip()
+
+
+def extract_binary(archive_name: str, data: bytes, exe_name: str) -> bytes:
+    if archive_name.endswith(".tar.xz"):
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:xz") as tf:
+            for member in tf.getmembers():
+                if member.isfile() and os.path.basename(member.name) == exe_name:
+                    return tf.extractfile(member).read()
+    elif archive_name.endswith(".zip"):
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            for name in zf.namelist():
+                if os.path.basename(name) == exe_name:
+                    return zf.read(name)
+    raise SystemExit(f"install-cargo-dist: {exe_name} not found in {archive_name}")
+
+
+def main() -> int:
+    if len(sys.argv) > 2:
+        print("usage: bin/install-cargo-dist [BINDIR]", file=sys.stderr)
+        return 2
+    bindir = os.path.abspath(sys.argv[1] if len(sys.argv) == 2 else os.path.expanduser("~/.cargo/bin"))
+    os_name = platform.system().lower()
+    arch = platform.machine().lower()
+    key = (os_name, arch)
+    if key not in ASSETS:
+        print(f"install-cargo-dist: unsupported platform {os_name}/{arch}", file=sys.stderr)
+        return 1
+
+    archive_name, expected_sha256, exe_name = ASSETS[key]
+    dest = os.path.join(bindir, exe_name)
+    cargo_alias = os.path.join(bindir, "cargo-" + exe_name)
+    expected_banner = f"cargo-dist {PINNED_VERSION}"
+
+    if current_version(dest) == expected_banner:
+        print(dest)
+        return 0
+
+    url = f"{BASE_URL}/{archive_name}"
+    req = urllib.request.Request(url, headers={"User-Agent": "er7-rust-install-cargo-dist"})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        data = resp.read()
+
+    actual_sha256 = hashlib.sha256(data).hexdigest()
+    if actual_sha256 != expected_sha256:
+        print(
+            f"install-cargo-dist: SHA-256 mismatch for {archive_name}: "
+            f"expected {expected_sha256}, got {actual_sha256}",
+            file=sys.stderr,
+        )
+        return 1
+
+    binary_bytes = extract_binary(archive_name, data, exe_name)
+    os.makedirs(bindir, exist_ok=True)
+    tmp_dest = dest + ".tmp"
+    with open(tmp_dest, "wb") as fh:
+        fh.write(binary_bytes)
+    os.chmod(tmp_dest, stat.S_IRWXU | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH)
+    os.replace(tmp_dest, dest)
+
+    # Provide `cargo dist` alias alongside `dist`.
+    if os.path.lexists(cargo_alias):
+        os.unlink(cargo_alias)
+    if os_name == "windows":
+        shutil.copy2(dest, cargo_alias)
+    else:
+        os.symlink(exe_name, cargo_alias)
+
+    installed = current_version(dest)
+    if installed != expected_banner:
+        print(
+            f"install-cargo-dist: expected {expected_banner!r}, got {installed!r}",
+            file=sys.stderr,
+        )
+        return 1
+
+    print(dest)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

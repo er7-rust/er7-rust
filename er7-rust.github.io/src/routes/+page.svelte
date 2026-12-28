@@ -258,6 +258,7 @@ cat batch.er7 | er7 --message 2`}</code></pre>
       <figcaption>Command-line tool</figcaption>
       <pre><code>{`cargo install er7-cli
 brew install er7-rust/tap/er7  # or: macOS, Linux`}</code></pre>
+      <p>On Debian or Ubuntu, install with <a href="/install/#apt">apt</a>.</p>
     </figure>
   </div>
   <div class="button-row">

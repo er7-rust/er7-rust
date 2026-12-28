@@ -19,6 +19,8 @@ help:
 	@echo 'check-links       require every relative Markdown link to resolve'
 	@echo 'check-cryptography  require the inventory to name cryptographic packages'
 	@echo 'check-containers  enforce Podman container policy invariants (spec §21)'
+	@echo 'check-apt         verify Debian apt packaging configuration and repository checks (spec §19)'
+	@echo 'check-dist        verify cargo-dist configuration and release plans (spec §22)'
 	@echo 'check-site-examples compile and run site Rust examples against packaged crates'
 	@echo 'test-coverage    require 100% published-source line coverage'
 	@echo 'ci-minimum-supported-rust-version  check the two supported older Rust minors'
@@ -66,6 +68,16 @@ check-cryptography:
 .PHONY: check-containers
 check-containers:
 	@bin/check-containers
+
+# spec/apt/index.md (rules A1-A5).
+.PHONY: check-apt
+check-apt:
+	@bin/check-apt
+
+# spec/cargo-dist/index.md (rules CD1-CD6).
+.PHONY: check-dist
+check-dist:
+	@bin/check-dist
 
 # Compile and run every Rust snippet on the site against packaged crates.
 .PHONY: check-site-examples

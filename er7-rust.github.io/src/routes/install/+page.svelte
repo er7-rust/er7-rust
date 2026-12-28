@@ -9,7 +9,7 @@
   <title>{data.title}</title>
   <meta
     name="description"
-    content="Install the er7 command with cargo or Homebrew, and the er7 library: the command-line tools, the libraries, building from source, the requirements, and how to verify the install."
+    content="Install the er7 command with cargo, Homebrew, or apt, and the er7 library: the command-line tools, the libraries, building from source, the requirements, and how to verify the install."
   />
 </svelte:head>
 
@@ -29,7 +29,8 @@
       Two binaries. Each is a single self-contained executable with nothing to install alongside it
       — no JVM, no interpreter, no service, no configuration file. With Rust, on any platform,
       install them with cargo. Without Rust, get <code>er7</code> from
-      <a href="#homebrew">Homebrew</a> on macOS or Linux.
+      <a href="#homebrew">Homebrew</a> on macOS or Linux, or <code>er7</code> and
+      <code>er7-redact</code> from <a href="#apt">apt</a> on Debian or Ubuntu.
     </p>
   </div>
   <pre><code>{`cargo install er7-cli       # installs \`er7\`
@@ -103,12 +104,51 @@ er7-redact -r "NTE-3 clear" m.er7      # or one rule, inline`}</code></pre>
 
 <section class="section">
   <h2 class="section-heading" id="apt">apt (Debian and Ubuntu)</h2>
+  <pre><code>{`sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://er7-rust.github.io/apt/er7.asc |
+    sudo tee /etc/apt/keyrings/er7.asc >/dev/null
+sudo chmod 644 /etc/apt/keyrings/er7.asc
+
+cat <<SOURCES | sudo tee /etc/apt/sources.list.d/er7.sources >/dev/null
+Types: deb
+URIs: https://er7-rust.github.io/apt
+Suites: ./
+Signed-By: /etc/apt/keyrings/er7.asc
+SOURCES
+
+sudo apt update
+sudo apt install er7
+sudo apt install er7-redact   # optional`}</code></pre>
   <div class="prose">
     <p>
-      No apt repository is published yet. The package can be built from a checkout; see
+      This installs prebuilt <code>er7</code> and <code>er7-redact</code> packages for
+      <code>amd64</code> or <code>arm64</code> from the flat DEB822 repository signed with OpenPGP
+      Ed25519 key <code>82BF111F447042D14B08AF68D2724C1A0E3153FD</code> (no Rust toolchain needed).
+      Confirm the downloaded signing key with
+      <code>gpg --show-keys /etc/apt/keyrings/er7.asc</code>. Update with
+      <code>sudo apt update &amp;&amp; sudo apt install --only-upgrade er7 er7-redact</code>. See
       <a href="{links.repository}/blob/main/spec/apt/index.md">the apt specification</a>.
     </p>
   </div>
+</section>
+
+<section class="section">
+  <h2 class="section-heading" id="cargo-dist">cargo-dist (shell, PowerShell, and cargo-binstall)</h2>
+  <div class="prose">
+    <p>
+      <code>dist-workspace.toml</code> configures <code>cargo-dist</code> (<code>0.33.1</code>)
+      for both <code>er7-cli</code> (<code>er7</code>) and <code>er7-redact</code>
+      (<code>er7-redact</code>) across eight targets: macOS, Linux gnu and musl, and static-CRT
+      Windows (arm64 and x86-64). Because <code>er7-cli</code> <code>0.3.0</code> and
+      <code>er7-redact</code> <code>0.10.2</code> were tagged before
+      <code>dist-workspace.toml</code> landed, hosted shell and PowerShell installers and
+      <code>dist-manifest.json</code> (<code>cargo-binstall</code>) assets ship starting with the
+      next tagged release of each crate. From a checkout today, see
+      <a href="{links.repository}/blob/main/spec/cargo-dist/index.md">the cargo-dist specification</a>:
+    </p>
+  </div>
+  <pre><code>{`cargo dist plan --tag=er7-cli-v0.3.0
+cargo dist build --tag=er7-cli-v0.3.0`}</code></pre>
 </section>
 
 <section class="section">
@@ -231,6 +271,7 @@ printf 'MSH|^~\\\\&|LAB|ACME|EHR|CLINIC|20260814080000||ADT^A08|MSG1|P|2.5\\r' |
 <section class="section">
   <h2 class="section-heading">Uninstalling</h2>
   <pre><code>{`brew uninstall er7            # Homebrew
+sudo apt remove er7 er7-redact  # apt
 winget uninstall er7          # winget
 cargo uninstall er7-cli       # cargo: removes \`er7\`
 cargo uninstall er7-redact`}</code></pre>

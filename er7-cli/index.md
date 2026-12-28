@@ -27,8 +27,11 @@ input. Version 0.3 limits outline output to 64 MiB by default.
 Use `--max-outline-bytes BYTES` to change that limit. If the outline exceeds
 the limit, the command leaves stdout and existing output files untouched.
 
-On Windows, `winget install er7` is not available yet: it is awaiting
-Microsoft's review. Use cargo until it is. The repository's
+On Debian and Ubuntu, `er7` and `er7-redact` install with `apt` from the
+signed repository at `https://er7-rust.github.io/apt`. On Windows,
+`winget install er7` is not
+available yet: it is awaiting Microsoft's review. Use cargo until it is. The
+repository's
 [`INSTALL.md`](https://github.com/er7-rust/er7-rust/blob/main/INSTALL.md) has
 the details.
 

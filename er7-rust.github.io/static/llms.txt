@@ -26,7 +26,7 @@ endorsement by HL7.
 
 - [Home](https://er7-rust.github.io/): A Rust crate and command-line tool to parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding. Byte-for-byte round trip; the library adds no third-party dependencies by default.
 - [Getting started](https://er7-rust.github.io/getting-started/): Onboarding: 5-minute guide, crate selector, HL7 v2 for Rust developers, and glossary.
-- [Install](https://er7-rust.github.io/install/): Install the er7 command with cargo or Homebrew, and the er7 library: the command-line tools, the libraries, building from source, the requirements, and how to verify the install.
+- [Install](https://er7-rust.github.io/install/): Install the er7 command with cargo, Homebrew, or apt, and the er7 library: the command-line tools, the libraries, building from source, the requirements, and how to verify the install.
 - [ER7 format](https://er7-rust.github.io/format/): What ER7 is: the pipe-hat text encoding for HL7 v2 messages. Hierarchy, delimiters, the explicit null, escape sequences, batch files, and why it persists.
 - [Paths](https://er7-rust.github.io/paths/): The HL7 path notation used to name one place in a message: PID-5.1, OBX[2]-5, PID-13[2].1. Grammar, occurrence indices, and the four query methods.
 - [Escapes](https://er7-rust.github.io/escapes/): How an ER7 value carries characters that would otherwise be read as structure — and which sequences this crate deliberately leaves alone.
@@ -43,8 +43,9 @@ endorsement by HL7.
 
 - [Homebrew](https://er7-rust.github.io/install/#homebrew): On macOS or Linux, `brew install er7-rust/tap/er7`. Installs a prebuilt binary; no Rust needed.
 - [winget](https://er7-rust.github.io/install/#winget): On Windows, `winget install er7`. Not available yet: it is awaiting Microsoft's review, so use cargo until it is published.
-- [apt](https://er7-rust.github.io/install/#apt): On Debian or Ubuntu, no apt repository is published yet; the package can be built from a checkout.
+- [apt](https://er7-rust.github.io/install/#apt): On Debian or Ubuntu, add the signed DEB822 repository at https://er7-rust.github.io/apt (OpenPGP key 82BF111F447042D14B08AF68D2724C1A0E3153FD) and run `sudo apt install er7` (or `sudo apt install er7-redact`). Installs prebuilt amd64 or arm64 packages; no Rust needed.
 - [Podman](https://er7-rust.github.io/install/#podman): No public container registry image is published yet; build and test rootless FROM scratch static OCI images for er7 and er7-redact from a checkout with bin/container-build and bin/container-test.
+- [cargo-dist](https://er7-rust.github.io/install/#cargo-dist): Prebuilt archives, shell and PowerShell installers, and cargo-binstall metadata for er7-cli and er7-redact; local builds work from a checkout today and hosted installers start on the next tagged release of each crate.
 - [cargo](https://er7-rust.github.io/install/#cargo): On any platform with Rust, `cargo install er7-cli`. The separate er7-redact command installs with `cargo install er7-redact`.
 
 ## Project

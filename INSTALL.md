@@ -24,11 +24,13 @@ interpreter, no service.
 | -------- | ------------------ |
 | macOS or Linux | [`brew install er7-rust/tap/er7`](#homebrew-macos-and-linux) |
 | Windows | [`winget install er7`](#winget-windows), not available yet |
-| Debian or Ubuntu | [`apt`](#apt-debian-and-ubuntu), built from a checkout; no repository yet |
+| Debian or Ubuntu | [`sudo apt install er7`](#apt-debian-and-ubuntu), after adding this project's signed repository |
 | Podman (Linux or macOS) | [`bin/container-build`](#podman-oci-containers), built from a checkout; no public registry yet |
+| `cargo-dist` (shell, PowerShell, `cargo-binstall`) | [`cargo-dist`](#cargo-dist-shell-powershell-and-cargo-binstall), built from a checkout today; hosted installers start on the next tagged release |
 | Rust, on any platform | [`cargo install er7-cli`](#cargo-any-platform) |
 
-`er7-redact` installs with cargo, or runs in a local Podman container built
+`er7-redact` installs with [`apt`](#apt-debian-and-ubuntu) on Debian or
+Ubuntu, with cargo on any platform, or runs in a local Podman container built
 from a checkout.
 
 ### Homebrew (macOS and Linux)
@@ -73,8 +75,47 @@ your `PATH`.
 
 ### apt (Debian and Ubuntu)
 
-No apt repository is published yet. A Debian package can be built from a
-checkout ([`spec/apt/`](spec/apt/index.md)).
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://er7-rust.github.io/apt/er7.asc |
+    sudo tee /etc/apt/keyrings/er7.asc >/dev/null
+sudo chmod 644 /etc/apt/keyrings/er7.asc
+
+cat <<SOURCES | sudo tee /etc/apt/sources.list.d/er7.sources >/dev/null
+Types: deb
+URIs: https://er7-rust.github.io/apt
+Suites: ./
+Signed-By: /etc/apt/keyrings/er7.asc
+SOURCES
+
+sudo apt update
+sudo apt install er7
+sudo apt install er7-redact   # optional
+```
+
+This installs prebuilt `er7` and `er7-redact` packages for `amd64` or
+`arm64` from the flat DEB822 repository signed with OpenPGP Ed25519 key
+`82BF111F447042D14B08AF68D2724C1A0E3153FD` (no Rust toolchain needed).
+Confirm the downloaded key fingerprint with
+`gpg --show-keys /etc/apt/keyrings/er7.asc`. Update with
+`sudo apt update && sudo apt install --only-upgrade er7 er7-redact`. The
+details are in [`spec/apt/`](spec/apt/index.md).
+
+### cargo-dist (shell, PowerShell, and cargo-binstall)
+
+`dist-workspace.toml` configures [`cargo-dist`](spec/cargo-dist/index.md)
+(`0.33.1`) for both `er7-cli` (`er7`) and `er7-redact` (`er7-redact`) across
+eight targets (macOS, Linux gnu and musl, and static-CRT Windows, on arm64 and
+x86-64). Because `er7-cli` `0.3.0` and `er7-redact` `0.10.2` were tagged
+before `dist-workspace.toml` landed, hosted `<crate>-installer.sh`,
+`<crate>-installer.ps1`, and `dist-manifest.json` (`cargo-binstall`) assets
+ship starting with the next tagged release of each crate. From a checkout
+today:
+
+```sh
+cargo dist plan --tag=er7-cli-v0.3.0
+cargo dist build --tag=er7-cli-v0.3.0
+```
 
 ### Podman (OCI containers)
 
@@ -228,6 +269,7 @@ Use the tool you installed with:
 
 ```sh
 brew uninstall er7            # Homebrew
+sudo apt remove er7 er7-redact  # apt
 winget uninstall er7          # winget
 cargo uninstall er7-cli       # cargo: removes `er7`
 cargo uninstall er7-redact

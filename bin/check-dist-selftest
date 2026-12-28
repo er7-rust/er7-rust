@@ -1,0 +1,69 @@
+#!/bin/sh
+# Self-test for bin/check-dist. See spec/cargo-dist/index.md.
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/er7-check-dist-selftest.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+
+fail() { echo "check-dist-selftest: $1" >&2; exit 1; }
+
+# Check the real workspace (require dist when installed).
+if command -v dist >/dev/null 2>&1; then
+    GIT_CONFIG_GLOBAL=/dev/null bin/check-dist --require-dist >/dev/null || fail "real workspace check failed"
+else
+    GIT_CONFIG_GLOBAL=/dev/null bin/check-dist >/dev/null || fail "real workspace static check failed"
+fi
+
+# Minimal valid fixture for negative mutation tests.
+make_fixture() {
+    dir=$1
+    mkdir -p "$dir/bin" "$dir/er7-cli" "$dir/er7-redact"
+    cp "$root/dist-workspace.toml" "$dir/dist-workspace.toml"
+    cp "$root/bin/install-cargo-dist" "$dir/bin/install-cargo-dist"
+    cat >"$dir/Cargo.toml" <<'EOF'
+[workspace]
+members = ["er7-cli", "er7-redact"]
+
+[profile.release]
+overflow-checks = true
+
+[profile.dist]
+inherits = "release"
+lto = "thin"
+EOF
+    printf '[package]\nname = "er7-cli"\nversion = "0.3.0"\n' >"$dir/er7-cli/Cargo.toml"
+    printf '[package]\nname = "er7-redact"\nversion = "0.10.2"\n' >"$dir/er7-redact/Cargo.toml"
+}
+
+make_fixture "$tmp/ok"
+bin/check-dist --root "$tmp/ok" --skip-plan >/dev/null || fail "valid fixture rejected"
+
+# Mutation 1: missing [profile.dist].
+cp -R "$tmp/ok" "$tmp/m1"
+sed -i.bak '/^\[profile\.dist\]/,$d' "$tmp/m1/Cargo.toml"
+if bin/check-dist --root "$tmp/m1" --skip-plan >/dev/null 2>&1; then fail "accepted missing [profile.dist]"; fi
+
+# Mutation 2: ci = "github" added.
+cp -R "$tmp/ok" "$tmp/m2"
+printf 'ci = "github"\n' >>"$tmp/m2/dist-workspace.toml"
+if bin/check-dist --root "$tmp/m2" --skip-plan >/dev/null 2>&1; then fail "accepted ci = github"; fi
+
+# Mutation 3: msvc-crt-static = false.
+cp -R "$tmp/ok" "$tmp/m3"
+sed -i.bak 's/msvc-crt-static = true/msvc-crt-static = false/' "$tmp/m3/dist-workspace.toml"
+if bin/check-dist --root "$tmp/m3" --skip-plan >/dev/null 2>&1; then fail "accepted msvc-crt-static = false"; fi
+
+# Mutation 4: version drift between dist-workspace.toml and bin/install-cargo-dist.
+cp -R "$tmp/ok" "$tmp/m4"
+sed -i.bak 's/cargo-dist-version = "0.33.1"/cargo-dist-version = "0.99.0"/' "$tmp/m4/dist-workspace.toml"
+if bin/check-dist --root "$tmp/m4" --skip-plan >/dev/null 2>&1; then fail "accepted version drift"; fi
+
+# Mutation 5: missing aarch64-unknown-linux-musl target.
+cp -R "$tmp/ok" "$tmp/m5"
+sed -i.bak '/aarch64-unknown-linux-musl/d' "$tmp/m5/dist-workspace.toml"
+if bin/check-dist --root "$tmp/m5" --skip-plan >/dev/null 2>&1; then fail "accepted missing target"; fi
+
+echo "check-dist-selftest: ok"

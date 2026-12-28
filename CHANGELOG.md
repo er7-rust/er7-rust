@@ -17,6 +17,29 @@ and never lands in a patch
 
 ## Unreleased
 
+- Added `cargo-dist` (`0.33.1`) configuration (`dist-workspace.toml`,
+  `[profile.dist]` inheriting `overflow-checks = true`,
+  `bin/install-cargo-dist` with pinned SHA-256 digests, `bin/check-dist`, and
+  `bin/check-dist-selftest`) across eight targets (macOS, Linux gnu and musl,
+  and Windows msvc on arm64 and x86-64) and wired `cargo-dist` archives, shell
+  and PowerShell installers, and `dist-manifest.json` (`cargo-binstall`) for
+  both `er7-cli` and `er7-redact` into the hardened
+  `.github/workflows/release.yml` workflow without replacing it
+  ([`spec/cargo-dist/`](spec/cargo-dist/index.md)).
+
+- Switched Debian and Ubuntu `apt` packaging to `bin/cargo-dist-apt`
+  targeting `er7-rust/apt` (<https://er7-rust.github.io/apt>, flat DEB822
+  `Suites: ./`, OpenPGP Ed25519 key
+  `82BF111F447042D14B08AF68D2724C1A0E3153FD`), added `[package.metadata.deb]`
+  to `er7-cli` (`er7`) and `er7-redact` (`er7-redact`) with
+  `depends = "libc6"`, rewrote `bin/check-apt` and `bin/apt-selftest` to
+  test packaging configuration and multi-package `cargo-dist-apt` publishing,
+  retired `bin/build-deb`, `bin/build-apt-repository`,
+  `bin/build-linux-binaries`, and the in-monorepo `static/apt/` layout, and
+  updated installation docs, `MAINTAINERS.md`, `SECURITY.md`, the
+  cryptography inventory, the site, and all four `llms` maps
+  ([`spec/apt/`](spec/apt/index.md)).
+
 - Updated workspace `Cargo.lock` (`cc` `1.16.0`, `libc` `0.2.192`,
   `proc-macro2` `1.0.112`, `thiserror` `2.0.24`, and `thiserror-impl`
   `2.0.24`), `er7-core/fuzz/Cargo.lock` (`cc` `1.16.0`, `libc` `0.2.192`),
@@ -37,8 +60,7 @@ and never lands in a patch
   offline-verify static non-root (`65532:65532`) `er7` and `er7-redact` images
   for `linux/amd64` and `linux/arm64`
   ([`spec/containerization-with-podman/images/index.md`](spec/containerization-with-podman/images/index.md),
-  rules P1–P10); `bin/build-linux-binaries` now uses rootless Podman rather
-  than Docker.
+  rules P1–P10).
 - The Homebrew formula has bottles, so `brew install er7-rust/tap/er7` no longer
   fails on a Mac whose Command Line Tools are out of date.
 - Install directions for Homebrew and winget in `INSTALL.md`, the READMEs, the

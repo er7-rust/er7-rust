@@ -1,0 +1,505 @@
+#!/usr/bin/env python3
+"""Verify cargo-dist-apt configuration and generated APT repositories.
+
+Default mode checks workspace static configuration (spec/apt/index.md,
+rules A1-A4) without needing network access or gpg-agent IPC:
+  - bin/cargo-dist-apt exists, is executable, passes `sh -n`, and `--help`
+  - retired static-musl scripts and er7-rust.github.io/static/apt are absent
+  - dist-workspace.toml includes both x86_64- and aarch64-unknown-linux-gnu
+  - er7-cli and er7-redact declare valid [package.metadata.deb] tables and
+    trademark-compliant descriptions
+
+With --verify-repo DIR, also verifies a flat DEB822 repository directory
+produced by bin/cargo-dist-apt:
+  - no PRIVATE KEY marker anywhere in DIR
+  - required files (.nojekyll, README.md, index.html, Packages, Packages.gz,
+    Release, Release.gpg, InRelease, *.asc, *.deb)
+  - Packages.gz decompresses identically to Packages
+  - Release metadata, SHA-256 digests, and byte sizes match
+  - InRelease clearsigned body matches Release
+  - every *.asc public key matches --fingerprint and verifies Release.gpg
+    and InRelease via gpgv
+  - every stanza in Packages matches its .deb file size, SHA-256,
+    architecture, libc6 dependency, package name, and trademark rules
+
+Usage:
+  bin/check-apt [--root DIR] [--verify-repo APT_DIR] [--fingerprint HEX40]
+                [--expected-origin ORIGIN] [--skip-static]
+"""
+
+import argparse
+import gzip
+import hashlib
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import tomllib
+
+DEFAULT_FINGERPRINT = "82BF111F447042D14B08AF68D2724C1A0E3153FD"
+DEFAULT_ORIGIN = "er7-rust"
+
+DISCLAIMER = (
+    "HL7®, and FHIR® are the registered trademarks of Health Level Seven "
+    "International and their use of these trademarks does not constitute an "
+    "endorsement by HL7."
+)
+
+REQUIRED_TARGETS = (
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+)
+
+EXPECTED_DEBS = (
+    ("er7-cli", "er7"),
+    ("er7-redact", "er7-redact"),
+)
+
+RETIRED_PATHS = (
+    os.path.join("bin", "build-deb"),
+    os.path.join("bin", "build-apt-repository"),
+    os.path.join("bin", "build-linux-binaries"),
+    os.path.join("er7-rust.github.io", "static", "apt"),
+)
+
+REQUIRED_SCRIPT_MARKERS = (
+    "EXIT_UNAVAILABLE=69",
+    "dpkg-scanpackages --multiversion",
+    "Suites: ./",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+)
+
+MARKS = ("HL7", "FHIR", "CDA")
+
+
+def load_toml(path: str) -> dict:
+    with open(path, "rb") as fh:
+        return tomllib.load(fh)
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def check_marks_t1(label: str, text: str, errors: list[str]) -> None:
+    for mark in MARKS:
+        m = re.search(r"\b" + mark + r"\b", text)
+        if m and text[m.end() : m.end() + 1] != "®":
+            errors.append(f"{label}: first use of '{mark}' is missing ® (rule T1)")
+
+
+def check_trademark_t1_t2(label: str, text: str, errors: list[str]) -> None:
+    flat = re.sub(r"\s+", " ", text).strip()
+    check_marks_t1(label, flat, errors)
+    if DISCLAIMER not in flat:
+        errors.append(f"{label}: missing verbatim HL7®/FHIR® trademark disclaimer (rule T2)")
+
+
+def check_static(root: str, errors: list[str]) -> None:
+    script = os.path.join(root, "bin", "cargo-dist-apt")
+    if not os.path.isfile(script):
+        errors.append("bin/cargo-dist-apt: missing")
+    elif not os.access(script, os.X_OK):
+        errors.append("bin/cargo-dist-apt: not executable")
+    else:
+        res_syn = subprocess.run(["sh", "-n", script], capture_output=True, text=True)
+        if res_syn.returncode != 0:
+            errors.append(f"bin/cargo-dist-apt: sh -n failed: {res_syn.stderr.strip()}")
+        res_help = subprocess.run([script, "--help"], capture_output=True, text=True)
+        if res_help.returncode != 0 or "USAGE:" not in res_help.stdout:
+            errors.append(
+                f"bin/cargo-dist-apt: --help failed (rc={res_help.returncode})"
+            )
+        with open(script, "r", encoding="utf-8") as fh:
+            body = fh.read()
+        for marker in REQUIRED_SCRIPT_MARKERS:
+            if marker not in body:
+                errors.append(f"bin/cargo-dist-apt: missing expected marker {marker!r}")
+
+    for rel in RETIRED_PATHS:
+        if os.path.exists(os.path.join(root, rel)):
+            errors.append(f"{rel}: retired path still exists")
+
+    dw_path = os.path.join(root, "dist-workspace.toml")
+    if not os.path.isfile(dw_path):
+        errors.append("dist-workspace.toml: missing")
+    else:
+        dw = load_toml(dw_path)
+        targets = dw.get("dist", {}).get("targets", [])
+        if not isinstance(targets, list):
+            errors.append("dist-workspace.toml: [dist].targets must be a list")
+        else:
+            for triple in REQUIRED_TARGETS:
+                if triple not in targets:
+                    errors.append(f"dist-workspace.toml: missing required Linux target {triple!r}")
+
+    for crate, expected_deb in EXPECTED_DEBS:
+        manifest_path = os.path.join(root, crate, "Cargo.toml")
+        if not os.path.isfile(manifest_path):
+            errors.append(f"{crate}/Cargo.toml: missing")
+            continue
+        manifest = load_toml(manifest_path)
+        pkg = manifest.get("package", {})
+        desc = pkg.get("description")
+        if not isinstance(desc, str) or not desc.strip():
+            errors.append(f"{crate}/Cargo.toml: missing [package].description")
+        else:
+            check_trademark_t1_t2(f"{crate}/Cargo.toml [package].description", desc, errors)
+
+        deb = pkg.get("metadata", {}).get("deb")
+        if not isinstance(deb, dict):
+            errors.append(f"{crate}/Cargo.toml: missing [package.metadata.deb]")
+            continue
+        if deb.get("name") != expected_deb:
+            errors.append(
+                f"{crate}/Cargo.toml: [package.metadata.deb].name={deb.get('name')!r}, expected {expected_deb!r}"
+            )
+        if deb.get("section") != "utils":
+            errors.append(
+                f"{crate}/Cargo.toml: [package.metadata.deb].section={deb.get('section')!r}, expected 'utils'"
+            )
+        if deb.get("priority") != "optional":
+            errors.append(
+                f"{crate}/Cargo.toml: [package.metadata.deb].priority={deb.get('priority')!r}, expected 'optional'"
+            )
+        if deb.get("depends") != "libc6":
+            errors.append(
+                f"{crate}/Cargo.toml: [package.metadata.deb].depends={deb.get('depends')!r}, expected 'libc6'"
+            )
+        lic = deb.get("license-file")
+        if lic != ["LICENSE.md", "0"]:
+            errors.append(
+                f"{crate}/Cargo.toml: [package.metadata.deb].license-file={lic!r}, expected ['LICENSE.md', '0']"
+            )
+        elif not os.path.isfile(os.path.join(root, crate, "LICENSE.md")):
+            errors.append(f"{crate}/LICENSE.md: missing (referenced by [package.metadata.deb].license-file)")
+        ext_desc = deb.get("extended-description")
+        if not isinstance(ext_desc, str) or not ext_desc.strip():
+            errors.append(f"{crate}/Cargo.toml: [package.metadata.deb].extended-description must be non-empty")
+        else:
+            check_marks_t1(f"{crate}/Cargo.toml [package.metadata.deb].extended-description", ext_desc, errors)
+
+
+def extract_clearsigned_body(data: bytes) -> bytes | None:
+    text = data.decode("utf-8", errors="replace").replace("\r\n", "\n")
+    lines = text.split("\n")
+    try:
+        start_idx = next(i for i, l in enumerate(lines) if l == "-----BEGIN PGP SIGNED MESSAGE-----")
+    except StopIteration:
+        return None
+    idx = start_idx + 1
+    while idx < len(lines) and lines[idx] != "":
+        idx += 1
+    if idx >= len(lines):
+        return None
+    idx += 1
+    body_lines: list[str] = []
+    while idx < len(lines) and lines[idx] != "-----BEGIN PGP SIGNATURE-----":
+        line = lines[idx]
+        if line.startswith("- "):
+            line = line[2:]
+        body_lines.append(line)
+        idx += 1
+    if idx >= len(lines):
+        return None
+    return ("\n".join(body_lines)).encode("utf-8")
+
+
+def parse_stanzas(text: str) -> list[dict[str, str]]:
+    stanzas: list[dict[str, str]] = []
+    for block in re.split(r"\n\s*\n", text.strip()):
+        if not block.strip():
+            continue
+        cur: dict[str, str] = {}
+        last_key: str | None = None
+        for line in block.splitlines():
+            if line[:1] in (" ", "\t") and last_key is not None:
+                cur[last_key] = cur[last_key] + "\n" + line
+            elif ":" in line:
+                k, v = line.split(":", 1)
+                last_key = k.strip()
+                cur[last_key] = v.strip()
+        if cur:
+            stanzas.append(cur)
+    return stanzas
+
+
+def parse_release_sha256(release_text: str) -> dict[str, tuple[str, int]]:
+    entries: dict[str, tuple[str, int]] = {}
+    in_sha256 = False
+    for line in release_text.splitlines():
+        if line.startswith("SHA256:"):
+            in_sha256 = True
+            continue
+        if in_sha256:
+            if not line[:1].isspace():
+                break
+            parts = line.split()
+            if len(parts) == 3 and re.fullmatch(r"[0-9a-f]{64}", parts[0]) and parts[1].isdigit():
+                entries[parts[2]] = (parts[0], int(parts[1]))
+    return entries
+
+
+def verify_repo(repo_dir: str, fingerprint: str, expected_origin: str, errors: list[str]) -> None:
+    if not os.path.isdir(repo_dir):
+        errors.append(f"{repo_dir}: repository directory does not exist")
+        return
+
+    repo_abs = os.path.abspath(repo_dir)
+    expected_fpr = fingerprint.upper()
+
+    # Reject private key markers anywhere in repo (excluding .git/).
+    for dirpath, dirnames, filenames in os.walk(repo_abs):
+        dirnames[:] = [d for d in dirnames if d != ".git"]
+        for name in sorted(filenames):
+            full = os.path.join(dirpath, name)
+            if os.path.islink(full):
+                errors.append(f"{os.path.relpath(full, repo_abs)}: unexpected symlink")
+                continue
+            with open(full, "rb") as fh:
+                if b"PRIVATE KEY" in fh.read():
+                    errors.append(f"{os.path.relpath(full, repo_abs)}: contains PRIVATE KEY marker")
+
+    # Required files.
+    for req in (".nojekyll", "README.md", "index.html", "Packages", "Packages.gz", "Release", "Release.gpg", "InRelease"):
+        p = os.path.join(repo_abs, req)
+        if not os.path.isfile(p):
+            errors.append(f"{req}: missing")
+        elif req != ".nojekyll" and os.path.getsize(p) == 0:
+            errors.append(f"{req}: file is empty")
+
+    asc_files = sorted(f for f in os.listdir(repo_abs) if f.endswith(".asc") and os.path.isfile(os.path.join(repo_abs, f)))
+    deb_files = sorted(f for f in os.listdir(repo_abs) if f.endswith(".deb") and os.path.isfile(os.path.join(repo_abs, f)))
+    if not asc_files:
+        errors.append("no *.asc public key file found in repository root")
+    if not deb_files:
+        errors.append("no *.deb package files found in repository root")
+
+    # DEB822 docs checks.
+    for doc in ("README.md", "index.html"):
+        p = os.path.join(repo_abs, doc)
+        if os.path.isfile(p):
+            with open(p, "r", encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+            if "Suites: ./" not in text:
+                errors.append(f"{doc}: missing 'Suites: ./'")
+            if "Types: deb" not in text:
+                errors.append(f"{doc}: missing 'Types: deb'")
+
+    # Packages / Packages.gz match.
+    pkg_path = os.path.join(repo_abs, "Packages")
+    pkg_gz_path = os.path.join(repo_abs, "Packages.gz")
+    pkg_bytes = b""
+    pkg_gz_bytes = b""
+    if os.path.isfile(pkg_path) and os.path.isfile(pkg_gz_path):
+        with open(pkg_path, "rb") as fh:
+            pkg_bytes = fh.read()
+        with open(pkg_gz_path, "rb") as fh:
+            pkg_gz_bytes = fh.read()
+        try:
+            decomp = gzip.decompress(pkg_gz_bytes)
+            if decomp != pkg_bytes:
+                errors.append("Packages.gz: decompressed content does not match Packages")
+        except OSError as exc:
+            errors.append(f"Packages.gz: invalid gzip stream: {exc}")
+
+    # Release checks.
+    rel_path = os.path.join(repo_abs, "Release")
+    rel_bytes = b""
+    if os.path.isfile(rel_path):
+        with open(rel_path, "rb") as fh:
+            rel_bytes = fh.read()
+        rel_text = rel_bytes.decode("utf-8", errors="replace")
+        headers: dict[str, str] = {}
+        for line in rel_text.splitlines():
+            if line.startswith("SHA256:"):
+                break
+            if ":" in line and not line[:1].isspace():
+                k, v = line.split(":", 1)
+                headers[k.strip()] = v.strip()
+        expected_headers = {
+            "Origin": expected_origin,
+            "Label": expected_origin,
+            "Suite": "stable",
+            "Codename": "stable",
+            "Architectures": "amd64 arm64",
+            "Components": "main",
+        }
+        for k, exp in expected_headers.items():
+            if headers.get(k) != exp:
+                errors.append(f"Release: {k}={headers.get(k)!r}, expected {exp!r}")
+        sha_entries = parse_release_sha256(rel_text)
+        for name, raw in (("Packages", pkg_bytes), ("Packages.gz", pkg_gz_bytes)):
+            if not raw:
+                continue
+            entry = sha_entries.get(name)
+            if not entry:
+                errors.append(f"Release: missing SHA256 entry for {name}")
+            else:
+                got_sum, got_size = entry
+                if got_sum != sha256_bytes(raw) or got_size != len(raw):
+                    errors.append(
+                        f"Release: SHA256/size mismatch for {name}: listed ({got_sum}, {got_size}), actual ({sha256_bytes(raw)}, {len(raw)})"
+                    )
+
+    # InRelease body matches Release.
+    inrel_path = os.path.join(repo_abs, "InRelease")
+    if os.path.isfile(inrel_path) and rel_bytes:
+        with open(inrel_path, "rb") as fh:
+            inrel_bytes = fh.read()
+        body = extract_clearsigned_body(inrel_bytes)
+        if body is None:
+            errors.append("InRelease: not a valid clearsigned PGP message")
+        elif body != rel_bytes.replace(b"\r\n", b"\n").rstrip(b"\n") and body != rel_bytes.replace(b"\r\n", b"\n"):
+            errors.append("InRelease: signed body does not match Release")
+
+    # Public key(s) and gpgv verification (agent-free).
+    rel_gpg_path = os.path.join(repo_abs, "Release.gpg")
+    with tempfile.TemporaryDirectory(prefix="er7-check-apt-") as tmpdir:
+        for asc_name in asc_files:
+            asc_path = os.path.join(repo_abs, asc_name)
+            with open(asc_path, "r", encoding="utf-8", errors="replace") as fh:
+                asc_text = fh.read()
+            if "-----BEGIN PGP PUBLIC KEY BLOCK-----" not in asc_text:
+                errors.append(f"{asc_name}: missing PGP public key armor block")
+                continue
+
+            res_show = subprocess.run(
+                ["gpg", "--batch", "--no-autostart", "--with-colons", "--show-keys", asc_path],
+                capture_output=True,
+                text=True,
+            )
+            if res_show.returncode != 0:
+                errors.append(f"{asc_name}: gpg --show-keys failed: {res_show.stderr.strip()}")
+                continue
+            pub_count = 0
+            sec_count = 0
+            primary_fpr = None
+            seen_pub = False
+            for line in res_show.stdout.splitlines():
+                parts = line.split(":")
+                if not parts:
+                    continue
+                if parts[0] == "pub":
+                    pub_count += 1
+                    seen_pub = True
+                elif parts[0] == "sec":
+                    sec_count += 1
+                elif parts[0] == "fpr" and seen_pub and primary_fpr is None and len(parts) > 9:
+                    primary_fpr = parts[9].upper()
+            if pub_count != 1:
+                errors.append(f"{asc_name}: expected exactly 1 public key, found {pub_count}")
+            if sec_count != 0:
+                errors.append(f"{asc_name}: contains secret key record(s) ({sec_count})")
+            if primary_fpr != expected_fpr:
+                errors.append(
+                    f"{asc_name}: primary fingerprint {primary_fpr!r} does not match expected {expected_fpr!r}"
+                )
+
+            keyring = os.path.join(tmpdir, f"{asc_name}.gpg")
+            res_dearmor = subprocess.run(
+                ["gpg", "--batch", "--yes", "--no-autostart", "--dearmor", "-o", keyring, asc_path],
+                capture_output=True,
+                text=True,
+            )
+            if res_dearmor.returncode != 0:
+                errors.append(f"{asc_name}: gpg --dearmor failed: {res_dearmor.stderr.strip()}")
+                continue
+
+            if os.path.isfile(rel_gpg_path) and os.path.isfile(rel_path):
+                res_v = subprocess.run(
+                    ["gpgv", "--keyring", keyring, rel_gpg_path, rel_path],
+                    capture_output=True,
+                    text=True,
+                )
+                if res_v.returncode != 0:
+                    errors.append(f"{asc_name}: gpgv failed on Release.gpg: {res_v.stderr.strip()}")
+            if os.path.isfile(inrel_path):
+                res_iv = subprocess.run(
+                    ["gpgv", "--keyring", keyring, inrel_path],
+                    capture_output=True,
+                    text=True,
+                )
+                if res_iv.returncode != 0:
+                    errors.append(f"{asc_name}: gpgv failed on InRelease: {res_iv.stderr.strip()}")
+
+    # Packages stanzas checks.
+    if pkg_bytes:
+        stanzas = parse_stanzas(pkg_bytes.decode("utf-8", errors="replace"))
+        if not stanzas:
+            errors.append("Packages: contains no package stanzas")
+        allowed_pkgs = {deb for _, deb in EXPECTED_DEBS}
+        for i, st in enumerate(stanzas, start=1):
+            label = f"Packages stanza {i} ({st.get('Package', '?')} {st.get('Architecture', '?')})"
+            pkg_name = st.get("Package", "")
+            if pkg_name not in allowed_pkgs:
+                errors.append(f"{label}: unexpected Package {pkg_name!r}")
+            arch = st.get("Architecture", "")
+            if arch not in ("amd64", "arm64"):
+                errors.append(f"{label}: unexpected Architecture {arch!r}")
+            depends = st.get("Depends", "")
+            if "libc6" not in [d.strip().split()[0] for d in depends.split(",") if d.strip()]:
+                errors.append(f"{label}: Depends={depends!r} missing 'libc6'")
+            desc = st.get("Description", "")
+            check_trademark_t1_t2(f"{label} Description", desc, errors)
+
+            filename = st.get("Filename", "")
+            if not filename:
+                errors.append(f"{label}: missing Filename")
+                continue
+            target_path = os.path.normpath(os.path.join(repo_abs, filename))
+            if os.path.commonpath([repo_abs, target_path]) != repo_abs or not os.path.isfile(target_path):
+                errors.append(f"{label}: Filename {filename!r} does not resolve to a file inside repository")
+                continue
+            with open(target_path, "rb") as fh:
+                deb_raw = fh.read()
+            if st.get("Size") != str(len(deb_raw)):
+                errors.append(f"{label}: Size={st.get('Size')!r} != actual {len(deb_raw)}")
+            if st.get("SHA256") != sha256_bytes(deb_raw):
+                errors.append(f"{label}: SHA256={st.get('SHA256')!r} != actual {sha256_bytes(deb_raw)}")
+
+
+def main() -> int:
+    default_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", default=default_root, help="Workspace root directory")
+    parser.add_argument("--verify-repo", help="Verify a generated cargo-dist-apt repository directory")
+    parser.add_argument(
+        "--fingerprint",
+        default=DEFAULT_FINGERPRINT,
+        help=f"Expected 40-hex OpenPGP primary key fingerprint (default: {DEFAULT_FINGERPRINT})",
+    )
+    parser.add_argument(
+        "--expected-origin",
+        default=DEFAULT_ORIGIN,
+        help=f"Expected Release Origin/Label (default: {DEFAULT_ORIGIN})",
+    )
+    parser.add_argument("--skip-static", action="store_true", help="Skip workspace static configuration checks")
+    args = parser.parse_args()
+
+    errors: list[str] = []
+    if not args.skip_static:
+        check_static(os.path.abspath(args.root), errors)
+    if args.verify_repo:
+        verify_repo(args.verify_repo, args.fingerprint, args.expected_origin, errors)
+
+    if errors:
+        print("apt check failed. See spec/apt/index.md.\n", file=sys.stderr)
+        for err in errors:
+            print(f"  {err}", file=sys.stderr)
+        print(f"\n{len(errors)} problem(s).", file=sys.stderr)
+        return 1
+
+    parts = []
+    if not args.skip_static:
+        parts.append("static config")
+    if args.verify_repo:
+        parts.append(f"repo {args.verify_repo}")
+    print(f"apt check passed ({', '.join(parts) or 'nothing selected'}).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

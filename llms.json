@@ -23,8 +23,9 @@
       "links": [
         { "title": "Homebrew", "url": "spec/homebrew/index.md", "description": "On macOS or Linux, `brew install er7-rust/tap/er7`. Installs a prebuilt binary; no Rust needed." },
         { "title": "winget", "url": "spec/winget/index.md", "description": "On Windows, `winget install er7`. Not available yet: it is awaiting Microsoft's review, so use cargo until it is published." },
-        { "title": "apt", "url": "spec/apt/index.md", "description": "On Debian or Ubuntu, no apt repository is published yet; build the .deb package from a checkout in a rootless Podman Debian container." },
+        { "title": "apt", "url": "spec/apt/index.md", "description": "On Debian or Ubuntu, add the signed DEB822 repository at https://er7-rust.github.io/apt (OpenPGP key 82BF111F447042D14B08AF68D2724C1A0E3153FD) and run sudo apt install er7 (or sudo apt install er7-redact). Installs prebuilt amd64 or arm64 packages; no Rust needed." },
         { "title": "Podman", "url": "spec/containerization-with-podman/images/index.md", "description": "No public container registry image is published yet; build and test rootless FROM scratch static OCI images for er7 and er7-redact from a checkout with bin/container-build and bin/container-test." },
+        { "title": "cargo-dist", "url": "spec/cargo-dist/index.md", "description": "Prebuilt archives, shell and PowerShell installers, and cargo-binstall metadata for er7-cli and er7-redact; local builds work from a checkout today and hosted installers start on the next tagged release of each crate." },
         { "title": "cargo", "url": "INSTALL.md", "description": "On any platform with Rust, `cargo install er7-cli`. The separate er7-redact command installs with `cargo install er7-redact`." }
       ]
     },

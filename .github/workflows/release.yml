@@ -1,17 +1,19 @@
-# Build the er7 command for a signed er7-cli tag and attach the archives to a
-# GitHub release, which the Homebrew formula and the winget package install. It
-# publishes no crate. See spec/homebrew/index.md and spec/winget/index.md.
+# Build the er7 and er7-redact commands for a signed er7-cli or er7-redact tag
+# and attach the archives, cargo-dist installers, and manifest to a GitHub
+# release, which Homebrew, winget, shell/PowerShell installers, and
+# cargo-binstall consume. It publishes no crate.
+# See spec/homebrew/index.md, spec/winget/index.md, and spec/cargo-dist/index.md.
 
 name: release binaries
 run-name: release ${{ inputs.tag || github.ref_name }}
 
 on:
   push:
-    tags: ['er7-cli-v*']
+    tags: ['er7-cli-v*', 'er7-redact-v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: Signed er7-cli tag to build, such as er7-cli-v0.1.0
+        description: Signed binary tag to build, such as er7-cli-v0.3.0 or er7-redact-v0.10.2
         required: true
         type: string
 
@@ -32,7 +34,10 @@ jobs:
     timeout-minutes: 10
     outputs:
       commit: ${{ steps.tag.outputs.commit }}
+      package: ${{ steps.tag.outputs.package }}
+      binary: ${{ steps.tag.outputs.binary }}
       version: ${{ steps.tag.outputs.version }}
+      has_dist: ${{ steps.tag.outputs.has_dist }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -43,18 +48,32 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ ! "$TAG" =~ ^er7-cli-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::not an er7-cli release tag: $TAG"
+          if [[ ! "$TAG" =~ ^(er7-cli|er7-redact)-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::not an er7-cli or er7-redact release tag: $TAG"
             exit 1
+          fi
+          package=${BASH_REMATCH[1]}
+          version=${BASH_REMATCH[2]}
+          if [[ "$package" == er7-cli ]]; then
+            binary=er7
+          else
+            binary=er7-redact
           fi
           git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
           git -c gpg.ssh.allowedSignersFile=allowed_signers verify-tag "$TAG"
           commit=$(git rev-parse "$TAG^{commit}")
           git merge-base --is-ancestor "$commit" HEAD
-          version=${TAG#er7-cli-v}
-          git show "$commit:er7-cli/Cargo.toml" | grep -qx "version = \"$version\""
+          git show "$commit:$package/Cargo.toml" | grep -qx "version = \"$version\""
+          if git cat-file -e "$commit:dist-workspace.toml" 2>/dev/null; then
+            has_dist=true
+          else
+            has_dist=false
+          fi
           echo "commit=$commit" >>"$GITHUB_OUTPUT"
+          echo "package=$package" >>"$GITHUB_OUTPUT"
+          echo "binary=$binary" >>"$GITHUB_OUTPUT"
           echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "has_dist=$has_dist" >>"$GITHUB_OUTPUT"
 
   build:
     name: build ${{ matrix.target }}
@@ -66,6 +85,8 @@ jobs:
         include:
           - { os: macos-latest, target: aarch64-apple-darwin }
           - { os: macos-latest, target: x86_64-apple-darwin }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
           - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
@@ -82,8 +103,19 @@ jobs:
           ref: main
           path: tools
           persist-credentials: false
-      - name: build and package for Windows
-        if: runner.os == 'Windows'
+      - name: install pinned cargo-dist
+        if: needs.verify.outputs.has_dist == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v python3 >/dev/null 2>&1; then
+            python3 tools/bin/install-cargo-dist "$RUNNER_TEMP/cargo-dist-bin"
+          else
+            python tools/bin/install-cargo-dist "$RUNNER_TEMP/cargo-dist-bin"
+          fi
+          echo "$RUNNER_TEMP/cargo-dist-bin" >>"$GITHUB_PATH"
+      - name: build and package for Windows (er7-cli)
+        if: needs.verify.outputs.package == 'er7-cli' && runner.os == 'Windows'
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
@@ -91,8 +123,8 @@ jobs:
           set -euo pipefail
           cp tools/bin/third-party-notices tools/bin/package-windows source/bin/
           source/bin/package-windows "$TARGET" dist
-      - name: build and package
-        if: runner.os != 'Windows'
+      - name: build and package (er7-cli)
+        if: needs.verify.outputs.package == 'er7-cli' && runner.os != 'Windows' && matrix.target != 'x86_64-unknown-linux-gnu' && matrix.target != 'aarch64-unknown-linux-gnu'
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
@@ -110,14 +142,95 @@ jobs:
           tar -C "$stage" -czf "../dist/er7-$VERSION-$TARGET.tar.gz" er7 LICENSE.md THIRD-PARTY-NOTICES.txt
           "$stage/er7" fake --seed 1 >"$RUNNER_TEMP/fake.hl7" || [[ "$TARGET" == x86_64-apple-darwin ]]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: needs.verify.outputs.package == 'er7-cli' && matrix.target != 'x86_64-unknown-linux-gnu' && matrix.target != 'aarch64-unknown-linux-gnu'
         with:
           name: er7-${{ matrix.target }}
           path: dist/er7-*
           if-no-files-found: error
+      - name: build cargo-dist local archive
+        if: needs.verify.outputs.has_dist == 'true'
+        shell: bash
+        env:
+          BINARY: ${{ needs.verify.outputs.binary }}
+          PACKAGE: ${{ needs.verify.outputs.package }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          cd source
+          rustup target add "$TARGET"
+          dist build --tag="$TAG" --artifacts=local --target="$TARGET" --output-format=json \
+            >"$RUNNER_TEMP/$TARGET-dist-manifest.json"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            exe="target/$TARGET/dist/$BINARY.exe"
+            if grep -qai 'vcruntime140' "$exe"; then
+              echo "::error::$exe needs VCRUNTIME140.dll"
+              exit 1
+            fi
+          else
+            exe="target/$TARGET/dist/$BINARY"
+          fi
+          if [[ "$TARGET" != x86_64-apple-darwin ]]; then
+            if [[ "$BINARY" == er7 ]]; then
+              "$exe" fake --seed 1 >"$RUNNER_TEMP/dist-fake.hl7"
+            else
+              printf 'MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260815081500||ADT^A01|MSG1|P|2.5\rPID|1||9||SMITH^JOHN\r' |
+                "$exe" --report | grep -q 'PID\[1\]-5\[1\]\.1\.1'
+            fi
+          fi
+          mkdir -p ../dist-cargo
+          cp "target/distrib/$PACKAGE-$TARGET."* "$RUNNER_TEMP/$TARGET-dist-manifest.json" ../dist-cargo/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: needs.verify.outputs.has_dist == 'true'
+        with:
+          name: cargo-dist-local-${{ matrix.target }}
+          path: dist-cargo/
+          if-no-files-found: error
+
+  dist-global:
+    name: build cargo-dist installers
+    needs: [verify, build]
+    if: needs.verify.outputs.has_dist == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          path: tools
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: cargo-dist-local-*
+          path: source/target/distrib
+          merge-multiple: true
+      - name: install pinned cargo-dist and build installers
+        env:
+          PACKAGE: ${{ needs.verify.outputs.package }}
+        run: |
+          set -euo pipefail
+          python3 tools/bin/install-cargo-dist "$RUNNER_TEMP/cargo-dist-bin"
+          (cd source && "$RUNNER_TEMP/cargo-dist-bin/dist" build --tag="$TAG" --artifacts=global --output-format=json >"$RUNNER_TEMP/dist-manifest.json")
+          mkdir -p dist-global
+          cp "source/target/distrib/$PACKAGE-installer."* source/target/distrib/sha256.sum \
+            "$RUNNER_TEMP/dist-manifest.json" dist-global/
+          (cd source && python3 ../tools/bin/third-party-notices "$PACKAGE") >"dist-global/$PACKAGE-THIRD-PARTY-NOTICES.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: cargo-dist-global
+          path: dist-global/
+          if-no-files-found: error
 
   release:
     name: publish the GitHub release
-    needs: [verify, build]
+    needs: [verify, build, dist-global]
+    if: ${{ always() && needs.verify.result == 'success' && needs.build.result == 'success' && (needs.dist-global.result == 'success' || needs.dist-global.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -129,17 +242,25 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: checksums
-        run: cd dist && sha256sum er7-* >SHA256SUMS && cat SHA256SUMS
+      - name: clean intermediate manifests and write checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          rm -f -- *-dist-manifest.json
+          sha256sum -- * >../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
-          subject-path: dist/er7-*
+          subject-path: dist/*
       # Fails if the release exists: published archives are never replaced.
       - name: create the release
         env:
           GH_TOKEN: ${{ github.token }}
+          BINARY: ${{ needs.verify.outputs.binary }}
+          PACKAGE: ${{ needs.verify.outputs.package }}
           VERSION: ${{ needs.verify.outputs.version }}
         run: >
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag
-          --title "er7 $VERSION"
-          --notes "The er7 command (er7-cli $VERSION). Each archive holds the binary and its licence notices."
+          --title "$BINARY $VERSION"
+          --notes "The $BINARY command ($PACKAGE $VERSION). Includes prebuilt archives, cargo-dist installers, and licence notices."

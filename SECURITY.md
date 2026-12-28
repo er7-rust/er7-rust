@@ -45,8 +45,10 @@ A useful report contains:
    be right; you need to be specific.
 
 Encrypted mail is welcome; ask and a key will be provided. There is no
-published PGP key today, and saying so is better than publishing one that
-nobody is checking.
+published PGP encryption key today (the OpenPGP Ed25519 key
+`82BF111F447042D14B08AF68D2724C1A0E3153FD` exported as `er7.asc` /
+`er7-redact.asc` for the `apt` repository is signing-only), and saying so is
+better than publishing one that nobody is checking.
 
 ## What you can expect
 
@@ -154,6 +156,7 @@ taken on trust:
 | **The code that ships is built from the package archive**, not only from the richer workspace checkout | Run `cargo package --locked -p er7 -p er7-core -p er7-redact -p serde-er7 -p er7-fake -p er7-cli` together with `bin/check-packaged-consumer`; the `packages` CI job packages them together and verifies each archive against its workspace/registry dependencies (family-policy §1.6) |
 | **Each release dependency graph has a checked, machine-readable inventory**, separate from benchmark and fuzz dependencies | The `packages` CI job retains six package-scoped and one fuzz-scoped CycloneDX 1.7 JSON documents. `bin/check-sboms` compares every component list with Cargo's target-filtered normal/build graph; see spec §15. This is an SBOM, not provenance or a vulnerability scan. |
 | **Container images are `FROM scratch`, static, non-root (`65532:65532`), and verified offline** | `Containerfile` embeds `.dep-v0` audit metadata (`cargo-auditable`) for Trivy `rustbinary` scanning via `ghcr.io/aquasecurity/trivy-db:2`; `bin/check-containers`, `bin/container-test`, `bin/container-scan`, and `bin/container-verify` enforce pinning, runtime limits, scanner coverage, and OpenSSH-signed release manifests. See [`spec/containerization-with-podman/images/`](spec/containerization-with-podman/images/index.md). |
+| **Debian `apt` packaging is signed and verified in CI** | `bin/cargo-dist-apt` publishes `er7` and `er7-redact` to `er7-rust/apt` (<https://er7-rust.github.io/apt/>) signed with OpenPGP Ed25519 key `82BF111F447042D14B08AF68D2724C1A0E3153FD` (`er7.asc` / `er7-redact.asc`); `bin/check-apt` and `bin/apt-selftest` verify packaging metadata, signatures, SHA-256 package indexes, and absence of private key material. See [`spec/apt/`](spec/apt/index.md). |
 | **CI has a real hosted track record, not a single proof-of-concept run** | `gh run list -R er7-rust/er7-rust --workflow=ci.yml --limit 200 --json conclusion`: 44 hosted runs of `.github/workflows/ci.yml` as of 2026-09-02, 43 green. The one failure (`61eb30d`) was a flaky CLI-test race — a run that fails while parsing its arguments exits before reading standard input, closing a pipe the test helper was still writing to — root-caused and fixed the same day (`574daaf`), not swept aside |
 
 **The one thing worth knowing before you log an error.** Error values are

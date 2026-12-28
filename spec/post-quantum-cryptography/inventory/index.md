@@ -26,6 +26,7 @@ owner is the maintainer (see [MAINTAINERS.md](../../../MAINTAINERS.md)).
 | Use | Algorithm | Other end | At risk | Note |
 | --- | --------- | --------- | ------- | ---- |
 | Commit and tag signatures, [`allowed_signers`](../../../allowed_signers) | Ed25519 (SSH signature) | Anyone who verifies | Later | Long-lived. The file can list more than one key |
+| Debian `apt` repository signatures ([`spec/apt/`](../../apt/index.md), `er7-rust/apt`, `er7.asc` / `er7-redact.asc`, `82BF111F447042D14B08AF68D2724C1A0E3153FD`) | Ed25519, SHA-512 (OpenPGP v4) | `apt` on Debian and Ubuntu | Later | Long-lived (expires 2028-12-26). Replaced by republishing `er7-rust/apt` via `bin/cargo-dist-apt` and updating `/etc/apt/keyrings/er7.asc` |
 | `git` over SSH to the three forges | See §16.3 | GitHub, GitLab, Codefloe | Host keys: later | Key exchange measured as hybrid |
 | `git` and `gh` over HTTPS, GitHub private vulnerability reports | TLS | GitHub | **Now** | `github.com` and `api.github.com` refused the hybrid (§16.3). Tokens and unpublished reports cross these |
 | Cargo downloads and publishing | TLS | crates.io | No, as measured | Hybrid |
@@ -82,16 +83,16 @@ pinned key exchange groups.
 
 ## §16.5 Order of work
 
-| Step | State on 2026-12-20 |
+| Step | State on 2026-12-27 |
 | ---- | ------------------- |
-| Inventory | This page |
+| Inventory | This page (updated 2026-12-27 with the `apt` OpenPGP Ed25519 signing key) |
 | Upgrade | Nothing in the code to upgrade. The measured gaps are on other people's servers |
 | Remove pinned curve lists | None found |
 | Measure | §16.3; not CI, not repeated automatically |
 | Re-wrap long-lived keys and backups | Not assessed |
 | Make signatures replaceable | SSH signatures name their algorithm; key rotation for `allowed_signers` is written down in [`MAINTAINERS.md`](../../../MAINTAINERS.md#rotating-the-signing-key) |
 | Move signatures | Waits for Git, the forges, and crates.io |
-| Review | Yearly, next by 2027-12-20, or when a dependency or a signing tool changes |
+| Review | Yearly, next by 2027-12-27, or when a dependency or a signing tool changes |
 
 What is still open is in [tasks.md](../../../tasks.md).
 

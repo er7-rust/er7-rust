@@ -382,12 +382,18 @@ when", in the crate's own spec.
 - [x] **Publish `brew install er7-rust/tap/er7`.** 0.1.0 on 2026-12-22 and
       0.2.0 on 2026-12-23. 0.2.1 on 2026-12-24, with bottles; the tap tests each
       version on macOS and Linux.
-- [ ] **Maintainer: publish the apt repository (`spec/apt/`).** Needs a signing
-      key you keep, and the built repository on the Pages site. Verified both
-      0.3.0-1 packages locally in `target/er7-0.3.0-hand-off/debs/`. Set
-      `APT_SIGNING_KEY`, build the signed repository with `bin/build-apt-repository`
-      and follow the [installation checks](spec/apt/index.md). The package's
-      `copyright` file now carries the third-party notices.
+- [x] **Maintainer: publish the apt repository (`spec/apt/`).** Done
+      2026-12-28. Created `er7-rust/apt` (GitHub Pages from `main`, `/`),
+      published signed commits `a70a6ab` (`er7-redact` `0.10.2`, `amd64` and
+      `arm64`) and `2d51e3c` (`er7` `0.3.0`, `amd64` and `arm64`) via
+      `bin/cargo-dist-apt` with OpenPGP Ed25519 key
+      `82BF111F447042D14B08AF68D2724C1A0E3153FD`, passed
+      `bin/check-apt --verify-repo target/apt`, confirmed live HTTP 200 on
+      `https://er7-rust.github.io/apt/{InRelease,er7.asc,er7-redact.asc,Packages}`,
+      and verified `apt-get install -y er7 er7-redact` (including signature
+      fingerprint check, `er7 --version`, `er7 fake --seed 1 oru-r01`,
+      `er7-redact --version`, and `er7-redact --report`) in a clean rootless
+      Podman Debian bookworm `arm64` container.
 - [ ] **Maintainer: publish `winget install er7` (`spec/winget/`).**
       `er7-cli` `0.2.0` passed `winget-test.yml` and was submitted on
       2026-12-23 (`microsoft/winget-pkgs#515470`); `er7-cli` `0.2.2` passed
