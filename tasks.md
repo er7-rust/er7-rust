@@ -1842,3 +1842,9 @@ pass:
 HL7®, and FHIR® are the registered trademarks of Health Level Seven
 International and their use of these trademarks does not constitute an
 endorsement by HL7.
+
+## Handoff from Claude (2026-12-28)
+
+Codex was editing this repository at handoff; its uncommitted changes were left as they were.
+
+- [ ] Release new `er7-cli` and `er7-redact` versions. `287160f` repeats the release profile in both, so `cargo install` keeps overflow checks only once they are published.
