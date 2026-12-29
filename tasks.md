@@ -111,6 +111,15 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       invocations included `-C overflow-checks=on`. All three packaged
       consumers passed. The CI check now rejects missing or disabled
       overflow checks in either normalized binary manifest.
+- [x] **Verify every dependent at its declared minimum core version.**
+      On 2026-12-29 the packaged facade, redaction, Serde, fake generator
+      and CLI each passed against crates.io `er7-core` 0.1.0. All five
+      lockfiles matched the registry archive checksum. The CLI generated
+      a seeded message, normalized it byte for byte and queried `MSH-11`.
+      The combined consumer passed 38 documentation examples against
+      the six workspace archives. Twelve offline self-tests passed.
+      A separate Cargo fixture also resolved the local fake generator
+      alongside a simulated unpublished core.
 - [ ] **Maintainer scope for the next er7-cli and er7-redact releases.**
       The registry archives for `er7-cli 0.3.0` and `er7-redact 0.10.2`
       predate the standalone release profiles added in `287160f`.

@@ -4,8 +4,8 @@
 Checks core dependencies and release overflow settings for both commands, then runs:
 1. A combined consumer against the current packaged crates, with every
    `er7` feature on, including library README, core and redaction tutorials.
-2. One isolated consumer per sibling (er7-redact, serde-er7) pinned to the
-   minimum `er7-core` version declared in that sibling's packaged manifest.
+2. One isolated consumer per direct dependent pinned to the minimum
+   `er7-core` version declared in that sibling's packaged manifest.
 
 Each consumer verifies the versions and sources of the family packages in
 `Cargo.lock` before running its smoke test. See spec/01-family-policy/index.md §1.6.
@@ -70,9 +70,99 @@ def normalize_semver_floor(req: str) -> str:
 
 def sibling_min_er7(manifest_path: pathlib.Path) -> str:
     data = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
-    dep = data["dependencies"]["er7"]
-    raw = dep["version"] if isinstance(dep, dict) else dep
-    return normalize_semver_floor(raw)
+    requirements = []
+    for name, dep in data.get("dependencies", {}).items():
+        if isinstance(dep, str):
+            dep = {"version": dep}
+        if dep.get("package", name) == "er7-core":
+            requirements.append(dep["version"])
+    if len(requirements) != 1:
+        raise SystemExit(f"{manifest_path}: expected one direct er7-core dependency")
+    return normalize_semver_floor(requirements[0])
+
+
+def minimum_manifest(name: str, versions: dict[str, str], minimum: str) -> tuple[str, dict[str, str]]:
+    expected = {name: versions[name], "er7-core": minimum}
+    manifest = f"""[package]
+name = "packaged-consumer-{name}"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+er7-core = "={minimum}"
+{name} = {{ path = "../packages/{name}-{versions[name]}" }}
+"""
+    if name == "serde-er7":
+        manifest += 'serde_json = "1"\n'
+    if name == "er7-cli":
+        expected["er7-fake"] = versions["er7-fake"]
+        manifest += f"""
+[patch.crates-io.er7-fake]
+path = "../packages/er7-fake-{versions['er7-fake']}"
+"""
+    return manifest, expected
+
+
+MINIMUM_PROGRAMS = {
+    "er7": r"""
+    let message: er7_core::Message = er7::parse(text).expect("parses through facade");
+    assert_eq!(message.to_er7(), text);
+""",
+    "er7-redact": r"""
+    let mut message = er7_core::parse(text).expect("parses");
+    let policy = er7_redact::Policy::patient_identifiers();
+    er7_redact::Redactor::new(policy)
+        .redact(&mut message)
+        .expect("redacts");
+    let reparsed = er7_core::parse(&message.to_er7()).expect("redacted output parses");
+    assert_eq!(reparsed.segments.len(), 3);
+    assert!(!message.to_er7().contains("SAMPLE"));
+""",
+    "serde-er7": r"""
+    let message = serde_er7::Message::parse(text).expect("parses");
+    let json = serde_json::to_string(&message).expect("serializes");
+    let back: serde_er7::Message = serde_json::from_str(&json).expect("deserializes");
+    assert_eq!(back.to_er7(), text);
+""",
+    "er7-fake": r"""
+    use er7_fake::{Faker, Kind};
+    let message: er7_core::Message = Faker::with_seed(7).message(Kind::AdtA01).unwrap();
+    assert_eq!(message.query("MSH-11").unwrap().as_deref(), Some("T"));
+    let wire = message.to_er7();
+    assert_eq!(er7_core::parse(&wire).unwrap().to_er7(), wire);
+""",
+    "er7-cli": "    er7_cli::run()",
+}
+
+
+def minimum_program(name: str) -> str:
+    main = r"""#![forbid(unsafe_code)]
+fn main() -> std::process::ExitCode {
+    assert!(matches!(
+        er7_core::parse("MSH|^~\\&#!|LAB"),
+        Err(er7_core::Error::BadHeader(_))
+    ));
+"""
+    if name in ("er7", "er7-redact", "serde-er7"):
+        main += r'    let text = "MSH|^~\\&|LAB|FAC\rPID|1||PATID1234^^^LAB^MR||SAMPLE^PATIENT\rNTE|1||note";' + "\n"
+    main += MINIMUM_PROGRAMS[name]
+    if name != "er7-cli":
+        main += "    std::process::ExitCode::SUCCESS"
+    return main + "\n}\n"
+
+
+def check_cli(run: list[str]) -> None:
+    def invoke(*args: str, data: bytes = b"") -> bytes:
+        return subprocess.run([*run, "--", *args], input=data, stdout=subprocess.PIPE, check=True).stdout
+
+    message = invoke("fake", "--seed", "7")
+    if not message or invoke("--normalize", data=message) != message:
+        raise SystemExit("minimum CLI consumer failed to round-trip a generated message")
+    if invoke("-q", "MSH-11", data=message).splitlines() != [b"T"]:
+        raise SystemExit("minimum CLI consumer did not find the synthetic test flag")
 
 
 def unpublished(version: str) -> bool:
@@ -136,9 +226,6 @@ def main() -> None:
     for name in ("er7-cli", "er7-redact"):
         assert_binary_profile(packages_dir / f"{name}-{versions[name]}" / "Cargo.toml")
 
-    redact_min = sibling_min_er7(packages_dir / f"er7-redact-{redact_version}/Cargo.toml")
-    serde_min = sibling_min_er7(packages_dir / f"serde-er7-{serde_version}/Cargo.toml")
-
     core_pkg_path = f"../packages/er7-core-{core_version}"
     patches = "".join(
         f'{name} = {{ path = "../packages/{name}-{version}" }}\n'
@@ -171,7 +258,7 @@ def main() -> None:
             if not require_registry or expected_er7 != core_version or not unpublished(expected_er7):
                 raise
             print(f"{name}: er7-core {expected_er7} unpublished, testing the local archive")
-            fallback_patch = f'\n[patch.crates-io]\ner7-core = {{ path = "{core_pkg_path}" }}\n'
+            fallback_patch = f'\n[patch.crates-io.er7-core]\npath = "{core_pkg_path}"\n'
             manifest_path.write_text(cargo_toml + fallback_patch, encoding="utf-8")
             subprocess.run(generate, check=True)
             require_registry = False
@@ -179,11 +266,11 @@ def main() -> None:
         with (cdir / "Cargo.lock").open("rb") as lock:
             registry = {"er7-core"} if require_registry else set()
             check_sources(tomllib.load(lock)["package"], expected, registry)
-        subprocess.run(
-            ["cargo", "run", "--quiet", "--locked", "--manifest-path", manifest],
-            cwd=cwd,
-            check=True,
-        )
+        run = ["cargo", "run", "--quiet", "--locked", "--manifest-path", manifest]
+        if name == "min-er7-cli":
+            check_cli(run)
+        else:
+            subprocess.run(run, cwd=cwd, check=True)
 
     combined_toml = f"""[package]
 name = "packaged-consumer"
@@ -238,76 +325,15 @@ serde_json = "1"
         cwd=packages_dir / f"er7-redact-{redact_version}",
     )
 
-    redact_toml = f"""[package]
-name = "packaged-consumer-er7-redact"
-version = "0.0.0"
-edition = "2024"
-publish = false
-
-[workspace]
-
-[dependencies]
-er7 = {{ package = "er7-core", version = "={redact_min}" }}
-er7-redact = {{ path = "{redact_pkg_path}" }}
-"""
-    redact_main = f"""fn main() {{
-    assert!(matches!(
-        er7::parse("MSH|^~\\\\&#!|LAB"),
-        Err(er7::Error::BadHeader(_))
-    ));
-    let text = "MSH|^~\\\\&|LAB|FAC\\rPID|1||PATID1234^^^LAB^MR||SAMPLE^PATIENT\\rNTE|1||note";
-    let mut message = er7::parse(text).expect("parses");
-    let policy = er7_redact::Policy::patient_identifiers();
-    er7_redact::Redactor::new(policy)
-        .redact(&mut message)
-        .expect("redacts");
-    let reparsed = er7::parse(&message.to_er7()).expect("redacted output parses");
-    assert_eq!(reparsed.segments.len(), 3);
-    assert!(!message.to_er7().contains("SAMPLE"));
-    println!("packaged consumer (er7-redact min er7-core {redact_min}): ok");
-}}
-"""
-    run_consumer(
-        "min-er7-redact",
-        redact_toml,
-        redact_main,
-        {"er7-core": redact_min, "er7-redact": redact_version},
-        require_registry=True,
-    )
-
-    serde_toml = f"""[package]
-name = "packaged-consumer-serde-er7"
-version = "0.0.0"
-edition = "2024"
-publish = false
-
-[workspace]
-
-[dependencies]
-er7 = {{ package = "er7-core", version = "={serde_min}" }}
-serde-er7 = {{ path = "{serde_pkg_path}" }}
-serde_json = "1"
-"""
-    serde_main = f"""fn main() {{
-    assert!(matches!(
-        er7::parse("MSH|^~\\\\&#!|LAB"),
-        Err(er7::Error::BadHeader(_))
-    ));
-    let text = "MSH|^~\\\\&|LAB|FAC\\rPID|1||PATID1234^^^LAB^MR||SAMPLE^PATIENT\\rNTE|1||note";
-    let message = serde_er7::Message::parse(text).expect("parses");
-    let json = serde_json::to_string(&message).expect("serializes");
-    let back: serde_er7::Message = serde_json::from_str(&json).expect("deserializes");
-    assert_eq!(back.to_er7(), text);
-    println!("packaged consumer (serde-er7 min er7-core {serde_min}): ok");
-}}
-"""
-    run_consumer(
-        "min-serde-er7",
-        serde_toml,
-        serde_main,
-        {"er7-core": serde_min, "serde-er7": serde_version},
-        require_registry=True,
-    )
+    for name, version in versions.items():
+        if name == "er7-core":
+            continue
+        minimum = sibling_min_er7(packages_dir / f"{name}-{version}/Cargo.toml")
+        manifest, expected = minimum_manifest(name, versions, minimum)
+        run_consumer(
+            f"min-{name}", manifest, minimum_program(name), expected, require_registry=True,
+        )
+        print(f"packaged consumer ({name} min er7-core {minimum}): ok")
 
 
 if __name__ == "__main__":

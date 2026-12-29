@@ -4,6 +4,7 @@
 import io
 import pathlib
 import runpy
+import subprocess
 import tempfile
 import tomllib
 import unittest
@@ -43,6 +44,59 @@ export const cliVersion = '0.3.0';
 
 
 class PackageSource(unittest.TestCase):
+    def test_minimum_follows_the_core_package_even_when_renamed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = pathlib.Path(tmp) / "Cargo.toml"
+            for dependency, floor in (
+                ('er7-core = "0.1"', "0.1.0"),
+                ('er7 = { package = "er7-core", version = "0.1.1" }', "0.1.1"),
+                ('parser = { package = "er7-core", version = "^0.2" }', "0.2.0"),
+            ):
+                with self.subTest(dependency=dependency):
+                    manifest.write_text("[dependencies]\n" + dependency)
+                    self.assertEqual(check["sibling_min_er7"](manifest), floor)
+            for dependency in (
+                'er7 = "0.8"',
+                'er7-core = { package = "other", version = "0.1" }',
+                'er7-core = "0.1"\ner7 = { package = "er7-core", version = "0.1" }',
+            ):
+                manifest.write_text("[dependencies]\n" + dependency)
+                with self.assertRaisesRegex(SystemExit, "er7-core"):
+                    check["sibling_min_er7"](manifest)
+
+    def test_every_dependent_has_an_isolated_minimum_consumer(self):
+        versions = {name: "1.2.3" for name in check["PACKAGES"]}
+        siblings = versions.keys() - {"er7-core"}
+        self.assertEqual(check["MINIMUM_PROGRAMS"].keys(), siblings)
+        for name in siblings:
+            with self.subTest(name=name):
+                text, expected = check["minimum_manifest"](name, versions, "0.1.0")
+                manifest = tomllib.loads(text)
+                deps = manifest["dependencies"]
+                self.assertEqual(deps["er7-core"], "=0.1.0")
+                self.assertEqual(deps[name], {"path": f"../packages/{name}-1.2.3"})
+                local = {name: "1.2.3"}
+                if name == "er7-cli":
+                    local["er7-fake"] = "1.2.3"
+                    self.assertEqual(manifest["patch"]["crates-io"], {
+                        "er7-fake": {"path": "../packages/er7-fake-1.2.3"}
+                    })
+                else:
+                    self.assertNotIn("patch", manifest)
+                self.assertEqual(expected, local | {"er7-core": "0.1.0"})
+
+    def test_minimum_cli_requires_round_trip_and_test_flag(self):
+        wire = b"MSH|^~\\&|FAKEAPP||||||||T\r"
+        for output, error in (
+            ([b""], "round-trip"),
+            ([wire, wire + b"\n"], "round-trip"),
+            ([wire, wire, b"P\n"], "test flag"),
+        ):
+            with self.subTest(output=output), patch("subprocess.run") as cargo:
+                cargo.side_effect = [subprocess.CompletedProcess([], 0, data) for data in output]
+                with self.assertRaisesRegex(SystemExit, error):
+                    check["check_cli"](["cargo", "run", "--locked"])
+
     def test_normalized_core_manifest_must_be_dependency_free(self):
         with tempfile.TemporaryDirectory() as tmp:
             manifest = pathlib.Path(tmp) / "Cargo.toml"
