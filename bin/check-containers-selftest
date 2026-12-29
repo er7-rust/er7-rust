@@ -117,7 +117,7 @@ sed -i.bak 's|sha256sum -c|true|' "$tmpdir/case/Containerfile"
 expect_check_fail "missing sha256sum -c verification"
 
 make_fixture "$tmpdir/case"
-sed -i.bak 's|RUST_VERSION=1\.100\.1|RUST_VERSION=1.99.0|' "$tmpdir/case/Containerfile"
+sed -i.bak 's|RUST_VERSION=1\.101\.0|RUST_VERSION=1.99.0|' "$tmpdir/case/Containerfile"
 expect_check_fail "Rust version mismatch with rust-toolchain.toml"
 
 make_fixture "$tmpdir/case"
