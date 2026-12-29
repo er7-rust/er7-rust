@@ -252,6 +252,11 @@ if [ "$docs" = "true" ] || [ "$scripts" = "true" ] || [ "$ci" = "true" ] || [ "$
 	fi
 fi
 
+if [ "$scripts" = "true" ] || [ "$ci" = "true" ] || { [ "$mode" = "full" ] && [ "$rust" = "true" ]; }; then
+	run_step "coverage selftest" "$root/bin/test-coverage-selftest"
+	run_step "packaged consumer selftest" "$root/bin/check-packaged-consumer-selftest"
+fi
+
 if [ "$scripts" = "true" ] || [ "$ci" = "true" ]; then
 	run_step "adoption-selftest" "$root/bin/adoption-selftest"
 	run_step "check-release-signers-selftest" "$root/bin/check-release-signers-selftest"
@@ -321,7 +326,6 @@ if [ "$mode" = "full" ]; then
 	if [ "$rust" = "true" ]; then
 		# shellcheck disable=SC2086
 		run_step "cargo clippy (all-features)" cargo clippy --locked $crate_args --all-targets --all-features -- -D warnings
-		run_step "packaged consumer selftest" python3 "$root/bin/check-packaged-consumer-selftest"
 		run_step "cargo package" cargo package --locked -p er7 -p er7-core -p er7-redact -p serde-er7 -p er7-fake -p er7-cli
 		run_step "packaged consumer" "$root/bin/check-packaged-consumer"
 		run_step "site examples" "$root/bin/check-site-examples"

@@ -13,6 +13,7 @@ cd "$root"
 # shellcheck disable=SC2046
 unset $(git rev-parse --local-env-vars)
 
+original_path=$PATH
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/er7-test-ci-local.XXXXXX")
 trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
 
@@ -41,78 +42,71 @@ assert_contains() {
 }
 
 # 1. bin/ci-changes classification tests.
-out=$(printf '%s\n' "CHANGELOG.md" "er7-fake/index.md" "er7-fake/README.md" "docs/getting-started/index.md" "spec/tests/optimizations/index.md" | "$root/bin/ci-changes" --stdin --format=env)
-eval "$out"
+classify_paths() {
+	# A missing field must not inherit the last fixture's result.
+	rust=missing docs=missing crates=missing site=missing scripts=missing ci=missing benches=missing
+	out=$(printf '%s\n' "$@" | "$root/bin/ci-changes" --stdin --format=env)
+	eval "$out"
+}
+
+classify_paths "CHANGELOG.md" "er7-fake/index.md" "er7-fake/README.md" "docs/getting-started/index.md" "spec/tests/optimizations/index.md"
 assert_eq "$rust" "false" "docs-only rust"
 assert_eq "$docs" "true" "docs-only docs"
 assert_eq "$crates" "" "docs-only crates"
 
 for crate in er7 er7-core er7-redact serde-er7 er7-cli er7-fake; do
-	out=$(echo "$crate/SECURITY.md" | "$root/bin/ci-changes" --stdin --format=env)
-	eval "$out"
+	classify_paths "$crate/SECURITY.md"
 	assert_eq "$rust" "false" "$crate security policy rust"
 	assert_eq "$docs" "true" "$crate security policy docs"
 done
 
-out=$(printf '%s\n' "er7-rust.github.io/src/routes/+page.svelte" | "$root/bin/ci-changes" --stdin --format=env)
-eval "$out"
+classify_paths "er7-rust.github.io/src/routes/+page.svelte"
 assert_eq "$rust" "false" "site-only rust"
 assert_eq "$site" "true" "site-only site"
 assert_eq "$crates" "" "site-only crates"
 
-out=$(printf '%s\n' "er7-core/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
-eval "$out"
+classify_paths "er7-core/src/lib.rs"
 assert_eq "$rust" "true" "er7-core rust"
 assert_eq "$crates" "all" "er7-core fan-out crates"
 
-out=$(printf '%s\n' "er7/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
-eval "$out"
+classify_paths "er7/src/lib.rs"
 assert_eq "$crates" "-p er7" "facade crates"
 
-out=$(printf '%s\n' "er7-redact/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
-eval "$out"
+classify_paths "er7-redact/src/lib.rs"
 assert_eq "$rust" "true" "er7-redact rust"
 assert_eq "$crates" "-p er7 -p er7-redact -p er7-redact-bench" "er7-redact crates"
 
-out=$(printf '%s\n' "serde-er7/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
-eval "$out"
+classify_paths "serde-er7/src/lib.rs"
 assert_eq "$rust" "true" "serde-er7 rust"
 assert_eq "$crates" "-p er7 -p serde-er7" "serde-er7 crates"
 
-out=$(printf '%s\n' "er7-bench/benches/er7.rs" | "$root/bin/ci-changes" --stdin --format=env)
-eval "$out"
+classify_paths "er7-bench/benches/er7.rs"
 assert_eq "$rust" "true" "er7-bench rust"
 assert_eq "$benches" "true" "er7-bench benches"
 assert_eq "$crates" "-p er7-bench" "er7-bench crates"
 
-out=$(printf '%s\n' "bin/ci-local" ".github/workflows/ci.yml" | "$root/bin/ci-changes" --stdin --format=env)
-eval "$out"
+classify_paths "bin/ci-local" ".github/workflows/ci.yml"
 assert_eq "$scripts" "true" "scripts flag"
 assert_eq "$ci" "true" "ci flag"
 assert_eq "$rust" "false" "scripts+ci rust"
 
-out=$(printf '%s\n' "dist-workspace.toml" | "$root/bin/ci-changes" --stdin --format=env)
-eval "$out"
+classify_paths "dist-workspace.toml"
 assert_eq "$ci" "true" "dist-workspace ci flag"
 assert_eq "$rust" "false" "dist-workspace rust"
 
-out=$(printf '%s\n' "allowed_signers" | "$root/bin/ci-changes" --stdin --format=env)
-eval "$out"
+classify_paths "allowed_signers"
 assert_eq "$ci" "true" "allowed_signers triggers release checks"
 assert_eq "$rust" "false" "allowed_signers rust"
 
-out=$(printf '%s\n' "Containerfile" ".containerignore" "container-vuln-exceptions.json" | "$root/bin/ci-changes" --stdin --format=env)
-eval "$out"
+classify_paths "Containerfile" ".containerignore" "container-vuln-exceptions.json"
 assert_eq "$scripts" "true" "container scripts flag"
 assert_eq "$ci" "true" "container ci flag"
 assert_eq "$rust" "false" "container-only rust"
 
-out=$(printf '%s\n' "er7-fake/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
-eval "$out"
+classify_paths "er7-fake/src/lib.rs"
 assert_eq "$crates" "-p er7 -p er7-cli -p er7-fake" "er7-fake crates"
 
-out=$(printf '%s\n' "er7-cli/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=env)
-eval "$out"
+classify_paths "er7-cli/src/lib.rs"
 assert_eq "$crates" "-p er7 -p er7-cli" "er7-cli crates"
 
 human_out=$(printf '%s\n' "er7-redact/src/lib.rs" | "$root/bin/ci-changes" --stdin --format=human)
@@ -151,6 +145,8 @@ assert_contains "$list_smoke" "[apt]" "list smoke apt"
 assert_contains "$list_smoke" "[dist]" "list smoke dist"
 assert_contains "$list_smoke" "[adoption-selftest]" "list smoke registry fixtures"
 assert_contains "$list_smoke" "[check-release-signers-selftest]" "list smoke signer rotation"
+assert_contains "$list_smoke" "[coverage selftest]" "list smoke coverage fixtures"
+assert_contains "$list_smoke" "[packaged consumer selftest]" "list smoke package fixtures"
 assert_contains "$list_smoke" "[cargo fmt]" "list smoke fmt"
 assert_contains "$list_smoke" "[cargo clippy]" "list smoke clippy"
 assert_contains "$list_smoke" "smoke --lib" "list smoke unit tests"
@@ -164,6 +160,7 @@ assert_contains "$list_fast" "[cargo rustdoc (er7)]" "list fast rustdoc"
 assert_contains "$list_fast" "[site check]" "list fast site check"
 list_full=$(CARGO_NEXTEST=0 "$root/bin/ci-local" --full --list)
 assert_contains "$list_full" "[site build]" "full run builds the WebAssembly demo"
+assert_eq "$(printf '%s\n' "$list_full" | grep -Fc '[packaged consumer selftest]')" 1 "one package selftest"
 
 # 3. Docs-only zero-Cargo skip and kache sanitization in an isolated temp repo.
 doc_repo="$tmpdir/doc-repo"
@@ -200,6 +197,8 @@ EOF
 cp "$doc_repo/bin/check-dist" "$doc_repo/bin/check-dist-selftest"
 cp "$doc_repo/bin/check-apt" "$doc_repo/bin/adoption-selftest"
 cp "$doc_repo/bin/check-apt" "$doc_repo/bin/check-release-signers-selftest"
+cp "$doc_repo/bin/check-apt" "$doc_repo/bin/test-coverage-selftest"
+cp "$doc_repo/bin/check-apt" "$doc_repo/bin/check-packaged-consumer-selftest"
 cat >"$doc_repo/bin/check-containers-selftest" <<'EOF'
 #!/bin/sh
 exit 0
@@ -252,6 +251,11 @@ chmod +x "$tmpdir/fake-bin/pnpm"
 	export PATH="$tmpdir/fake-bin:$PATH" CI_LOCAL_IN_TEST_CI_LOCAL=1 CARGO_NEXTEST=1 CARGO_LOG="$tmpdir/calls"
 	bin/ci-local --changed HEAD >/dev/null
 	[ ! -s "$CARGO_LOG" ] || fail "docs invoked Cargo: $(cat "$CARGO_LOG")"
+	echo '# script edit' >>bin/test-coverage-selftest
+	script_steps=$(bin/ci-local --changed HEAD)
+	assert_contains "$script_steps" "==> coverage selftest" "script changes check LCOV"
+	assert_contains "$script_steps" "==> packaged consumer selftest" "script changes check packaging"
+	[ ! -s "$CARGO_LOG" ] || fail "script checks invoked Cargo: $(cat "$CARGO_LOG")"
 	echo change >dist-workspace.toml
 	bin/ci-local --changed HEAD >/dev/null
 	[ ! -s "$CARGO_LOG" ] || fail "config invoked Cargo: $(cat "$CARGO_LOG")"
@@ -307,6 +311,8 @@ cp "$doc_repo/bin/check-containers" "$kache_repo/bin/check-containers"
 cp "$doc_repo/bin/check-apt" "$kache_repo/bin/check-apt"
 cp "$doc_repo/bin/adoption-selftest" "$kache_repo/bin/adoption-selftest"
 cp "$doc_repo/bin/check-release-signers-selftest" "$kache_repo/bin/check-release-signers-selftest"
+cp "$doc_repo/bin/test-coverage-selftest" "$kache_repo/bin/test-coverage-selftest"
+cp "$doc_repo/bin/check-packaged-consumer-selftest" "$kache_repo/bin/check-packaged-consumer-selftest"
 cp "$doc_repo/bin/check-dist" "$kache_repo/bin/check-dist"
 cp "$doc_repo/bin/check-dist-selftest" "$kache_repo/bin/check-dist-selftest"
 cp "$doc_repo/bin/check-containers-selftest" "$kache_repo/bin/check-containers-selftest"
@@ -322,7 +328,7 @@ chmod +x "$kache_repo/bin/"*
 	git -c commit.gpgsign=false commit -q -m "baseline"
 
 	: >"$tmpdir/kache-clean.log"
-	PATH="$tmpdir/kache-bin:$PATH" \
+	PATH="$tmpdir/kache-bin:$original_path" \
 		RUSTC_WRAPPER="kache" \
 		CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER="kache test-runner" \
 		CARGO_NEXTEST=0 \
@@ -334,7 +340,7 @@ chmod +x "$kache_repo/bin/"*
 
 	: >"$tmpdir/kache-keep.log"
 	env -u CARGO_BUILD_RUSTDOC -u CARGO_BUILD_RUSTC_WRAPPER -u CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER -u RUSTC_WORKSPACE_WRAPPER -u CC_KNOWN_WRAPPER_CUSTOM \
-		PATH="$tmpdir/kache-bin:$PATH" \
+		PATH="$tmpdir/kache-bin:$original_path" \
 		RUSTC_WRAPPER="kache" \
 		CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER="kache test-runner" \
 		CARGO_NEXTEST=0 \

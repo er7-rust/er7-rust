@@ -46,6 +46,7 @@ Checks always run cheap-first and fail-fast unless `--keep-going` is supplied:
    - `bin/check-cryptography` (when Rust, CI, or site scope applies)
    - `bin/adoption-selftest` (offline registry fixtures when scripts or CI scope applies)
    - `bin/check-release-signers-selftest` (disposable Git repositories and keys when scripts or CI scope applies, including `allowed_signers` changes)
+   - `bin/test-coverage-selftest` and `bin/check-packaged-consumer-selftest` (offline fixtures for script or CI changes, and before a full Rust run). They invoke neither Cargo nor the coverage driver.
    - `bin/test-ci-local` (when scripts or CI scope applies, guarded against recursion)
    - `cargo fmt --all -- --check` (only when `rust=true`)
    - Single-pass `cargo clippy --locked <crate-args> --all-targets -- -D warnings` (only when `rust=true`)
@@ -53,10 +54,11 @@ Checks always run cheap-first and fail-fast unless `--keep-going` is supplied:
    - Empty nextest runs fail unless all selected packages are benchmark crates or, for `--lib` only, the re-export facade. The facade has integration tests.
 2. **`--changed [BASE]`:** Evaluates `bin/ci-changes` (with optional `BASE`) and runs the selected tier scoped to the affected crates and domains. Non-Rust changes still run the applicable script and site checks.
 3. **`--fast`:** Runs everything in `--smoke`, plus `cargo nextest run --locked --profile ci <crate-args>` (all unit and integration test binaries), `cargo test --locked --doc <crate-args>`, `cargo rustdoc --locked -p <pkg> --lib -- -D warnings -D missing-docs` for each selected published crate (`er7`, `er7-core`, `serde-er7`, `er7-redact`, `er7-cli`, `er7-fake`), and `pnpm check` in `er7-rust.github.io/` when `site=true`.
-4. **`--full`:** Runs everything in `--fast`, plus `cargo clippy --locked <crate-args> --all-targets --all-features -- -D warnings`, `python3 bin/check-packaged-consumer-selftest`, `cargo package --locked -p er7 -p er7-core -p er7-redact -p serde-er7 -p er7-fake -p er7-cli`, `bin/check-packaged-consumer`, `bin/check-site-examples`, `bin/test-coverage` (when `cargo-llvm-cov` is installed), and `pnpm build` in `er7-rust.github.io/` when `site=true`. For `--changed --full` with `rust=false`, use `pnpm build:static` to prerender without rebuilding the Rust demo. The unscoped full run and both hosted site builds always compile and test the demo.
+4. **`--full`:** Runs everything in `--fast`, plus `cargo clippy --locked <crate-args> --all-targets --all-features -- -D warnings`, `cargo package --locked -p er7 -p er7-core -p er7-redact -p serde-er7 -p er7-fake -p er7-cli`, `bin/check-packaged-consumer`, `bin/check-site-examples`, `bin/test-coverage` (when `cargo-llvm-cov` is installed), and `pnpm build` in `er7-rust.github.io/` when `site=true`. For `--changed --full` with `rust=false`, use `pnpm build:static` to prerender without rebuilding the Rust demo. The unscoped full run and both hosted site builds always compile and test the demo.
 
-Coverage reports must include every expected source module. Reports that mix source roots fail without printing percentages
-because those totals can count the same source lines twice.
+The [coverage gate](../../01-family-policy/index.md#12-the-four-checks)
+checks complete merged line records for every expected source module.
+Invalid or incomplete reports fail without printing percentages.
 
 ### Clean-room wrapper sanitization
 
@@ -103,7 +105,7 @@ Notice that `bin/ci-local --smoke` covers six checks (`check-trademarks`, `check
 To keep the default `--smoke` loop under two seconds, the following checks are deliberately deferred:
 
 - **Deferred to `--fast` (and hosted CI):** integration test binaries (`tests/main.rs`), rustdoc doctests (`cargo test --doc`), `cargo rustdoc --lib -- -D warnings -D missing-docs` across published crates, and `pnpm check` on `er7-rust.github.io/`.
-- **Deferred to `--full` (and hosted CI):** `cargo clippy --all-features`, `cargo package --locked`, `bin/check-packaged-consumer-selftest`, `bin/check-packaged-consumer`, `bin/check-site-examples`, `bin/test-coverage` (`cargo-llvm-cov` merged LCOV 100% source-line check), and `pnpm build` on `er7-rust.github.io/`.
+- **Deferred to `--full` (and hosted CI):** `cargo clippy --all-features`, `cargo package --locked`, `bin/check-packaged-consumer`, `bin/check-site-examples`, `bin/test-coverage` (`cargo-llvm-cov` merged LCOV 100% source-line check), and `pnpm build` on `er7-rust.github.io/`.
 - **Deferred to hosted CI (`.github/workflows/ci.yml` and `audit.yml`):** Windows CLI integration tests (`windows-latest`), MSRV N-2 check (`er7/Cargo.toml` `rust-version`, runnable locally via `make ci-minimum-supported-rust-version`), nightly `er7-core/fuzz/` build and smoke runs, `cargo-deny` advisory/license/source audits, `cargo-cyclonedx` SBOM generation and `bin/check-sboms`, and Criterion benchmarks (`make test-benchmarks`).
 
 ---

@@ -59,9 +59,21 @@ a workspace evidence gate with an additional pinned tool. It runs all targets,
 excludes the two benchmark-only crates, and evaluates merged LCOV source-line
 records. The merge matters because LLVM otherwise counts copies of the same
 generic and linked function in every test and example binary, including
-zero-test example harnesses. A passing result means every executable source
-line in `er7-core/src`, `er7-redact/src`, `serde-er7/src`, `er7-cli/src`, and `er7-fake/src` ran in at least one
-target (`er7/src` is re-exports only, with no executable lines); each Rust source file in those five trees must have at least one line record. An omitted module fails the check even if all reported lines ran.
+zero-test example harnesses.
+
+For the merged LLVM report, require a complete `SF` record ending in
+`end_of_record` for every Rust file under `er7-core/src`, `er7-redact/src`,
+`serde-er7/src`, `er7-cli/src` and `er7-fake/src`. Each must have at least
+one `DA` entry. The facade in `er7/src` only re-exports items. If it gains
+executable lines, revisit the list of covered source trees.
+
+Count each reported executable line once. Line numbers are positive
+integers and hit counts are nonnegative integers. A zero count fails
+coverage. Reject malformed or orphaned line records, duplicate files or
+lines, stale source files and mixed workspace roots before printing any
+totals. Ignore test and example files outside these trees. The LLVM
+`LF` and `LH` summaries can count multiple copies of a function, so use
+the merged `DA` entries for both the numerator and denominator.
 
 Clippy's pedantic lints are on (`[lints.clippy] pedantic = "warn"`) and the
 checks run with `-D warnings`, so a pedantic finding fails the build like

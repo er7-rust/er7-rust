@@ -930,10 +930,18 @@ is declined: family policy §1.4 requires synthetic data only.
       `-D missing-docs` for all three libraries, and
       `make ci-minimum-supported-rust-version` instead of a hard-coded MSRV;
       `.vscode/tasks.json` mirrors the commands.
-- [x] **Coverage checker counts each crate.** `bin/test-coverage` fails when
-      any of `er7`, `er7-redact`, `serde-er7` has no records; pinned by
-      `bin/test-coverage-selftest` (missing crate, uncovered line, all
-      covered), which CI runs. Passed locally; hosted run pending.
+- [x] **Verify coverage evidence before reporting totals.** On 2026-12-29,
+      `bin/test-coverage` measured 7,087/7,087 lines across 27 files in
+      `er7-core`, `er7-redact`, `serde-er7`, `er7-cli` and `er7-fake`.
+      Local cargo-llvm-cov 0.9.2 and CI's pinned 0.9.4 agreed. Seven
+      damaged copies of real reports failed without printing totals.
+      `bin/test-coverage-selftest` passed with both system awk and GNU awk.
+      The fixtures also cover missing modules, mixed source roots, an
+      uncovered line and executable code appearing in the facade.
+- [x] **Exercise offline checks after script changes.** Coverage and
+      package self-tests now run for changes to scripts and workflows
+      without invoking Cargo. `bin/test-ci-local` checks the selected steps
+      and records attempted Cargo calls. `bin/ci-local --changed` passed.
 - [x] **Build the site on pull requests.** `site` job in
       `.github/workflows/ci.yml` runs frozen install, `pnpm check`,
       `pnpm build`. Site `AGENTS.md` now says SvelteKit 3. Hosted run pending.

@@ -17,6 +17,9 @@ and never lands in a patch
 
 ## Unreleased
 
+- Coverage checks now reject malformed, duplicate and incomplete line
+  records before reporting a percentage. Local CI runs coverage and
+  package self-tests on script and workflow changes without building Rust.
 - The site example check now builds pending and published versions in
   separate directories. The published run resolves the entire crate family
   from crates.io. Package checks verify each expected crate's source and

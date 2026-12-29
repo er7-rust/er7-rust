@@ -1,41 +1,75 @@
 #!/bin/sh
-# Pin bin/test-coverage's LCOV checking with tiny reports: a missing crate,
-# an omitted module, an uncovered line, two source roots, and every crate covered.
+# Exercise the merged LCOV gate without invoking Cargo or LLVM.
 set -eu
 
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 dir=$(mktemp -d "${TMPDIR:-/tmp}/er7-coverage-selftest.XXXXXX")
 trap 'rm -rf "$dir"' EXIT HUP INT TERM
 
 cd "$root"
-find er7-core/src er7-redact/src serde-er7/src er7-cli/src er7-fake/src -type f -name '*.rs' | while read -r path; do
+find er7-core/src er7-redact/src serde-er7/src er7-cli/src er7-fake/src -type f -name '*.rs' >"$dir/files"
+while IFS= read -r path; do
     printf 'SF:/w/%s\nDA:1,1\nend_of_record\n' "$path"
-done >"$dir/ok.lcov"
-sed '/^SF:.*\/er7-redact\//,/end_of_record/d' "$dir/ok.lcov" >"$dir/missing.lcov"
-sed '/^SF:.*\/er7-core\/src\/message.rs$/,/end_of_record/d' "$dir/ok.lcov" >"$dir/omitted.lcov"
-sed 's/DA:1,1/DA:1,0/' "$dir/ok.lcov" >"$dir/uncovered.lcov"
-{ cat "$dir/ok.lcov"; sed 's|/w/|/src/|' "$dir/ok.lcov"; } >"$dir/mixed.lcov"
+done <"$dir/files" >"$dir/ok.lcov"
 
-fail=0
-expect() { # expected-status file
-    if "$root/bin/test-coverage" --check "$2" >"$dir/out" 2>"$dir/err"; then got=0; else got=1; fi
-    if [ "$got" != "$1" ]; then
-        echo "FAIL: $2 expected status $1, got $got" >&2
-        fail=1
+check() {
+    "$root/bin/test-coverage" --check "$dir/$1.lcov" >"$dir/out" 2>"$dir/err"
+}
+
+reject() {
+    if check "$1" || ! grep -Fq "$2" "$dir/err" || [ -s "$dir/out" ]; then
+        echo "FAIL: $1 expected '$2' and no totals" >&2
+        cat "$dir/err" "$dir/out" >&2
+        exit 1
     fi
 }
-expect 1 "$dir/missing.lcov"
-grep -q 'no source lines for er7-redact' "$dir/err"
-expect 1 "$dir/omitted.lcov"
-grep -q 'er7-core/src/message.rs' "$dir/err"
-expect 1 "$dir/uncovered.lcov"
-grep -q 'uncovered executable line' "$dir/err"
-expect 1 "$dir/mixed.lcov"
-grep -q 'mixes source roots' "$dir/err"
-if [ -s "$dir/out" ]; then
-    echo "FAIL: printed totals for a mixed-root report" >&2
-    fail=1
+
+cd "$dir"
+sed '/^SF:.*\/er7-redact\//,/end_of_record/d' ok.lcov >missing.lcov
+reject missing 'no source lines for er7-redact'
+sed '/^SF:.*\/er7-core\/src\/message.rs$/,/end_of_record/d' ok.lcov >omitted.lcov
+reject omitted 'er7-core/src/message.rs'
+{ cat ok.lcov; sed 's|/w/|/src/|' ok.lcov; } >mixed.lcov
+reject mixed 'mixes source roots'
+{ cat ok.lcov; head -n 3 ok.lcov; } >duplicate-file.lcov
+reject duplicate-file 'duplicate source'
+sed '2p' ok.lcov >duplicate-line.lcov
+reject duplicate-line 'duplicate line'
+sed '$d' ok.lcov >truncated.lcov
+reject truncated 'missing end_of_record'
+sed '3d' ok.lcov >nested.lcov
+reject nested 'missing end_of_record'
+sed '3s/$/DA:2,0/' ok.lcov >joined.lcov
+reject joined 'invalid end_of_record'
+{ cat ok.lcov; echo 'DA:2,1'; } >orphan.lcov
+reject orphan 'outside a source record'
+{ cat ok.lcov; printf 'SF:/w/er7-cli/src/retired.rs\nDA:1,1\nend_of_record\n'; } >stale.lcov
+reject stale 'unexpected source'
+{ cat ok.lcov; printf 'SF:/w/er7/src/lib.rs\nDA:1,0\nend_of_record\n'; } >facade.lcov
+reject facade 'executable line in the facade'
+
+for bad in 'bogus,1' '0,1' '1,bad' '1,-1' '1,1.2' '1,' '1,1,,extra'; do
+    sed "2s/1,1/$bad/" ok.lcov >malformed.lcov
+    reject malformed 'invalid DA'
+done
+
+sed '2s/1,1/1,0/' ok.lcov >uncovered.lcov
+if check uncovered || ! grep -Fq 'uncovered executable line' err; then
+    echo "FAIL: missed an uncovered line" >&2
+    exit 1
 fi
-expect 0 "$dir/ok.lcov"
-[ "$fail" = 0 ] && echo "test-coverage selftest: ok"
-exit "$fail"
+
+# The merged DA records can have fewer entries than LLVM's aggregate LF.
+# Tests live outside the published trees and must not change the totals.
+{
+    sed '2s/1,1/1,10,checksum/' ok.lcov
+    printf 'SF:/w/er7-core/tests/main.rs\nDA:1,0\nend_of_record\n'
+} | awk '/^DA:1,10/ {print; print "LF:3"; print "LH:2"; next} {print}' >valid.lcov
+check valid
+count=$(awk 'END { print NR }' files)
+grep -Fqx "published source line coverage: $count/$count (100.00%)" out
+sed 's|^SF:/w/|SF:|' valid.lcov >relative.lcov
+check relative
+awk '{ gsub("/", "\\"); printf "%s\r\n", $0 }' valid.lcov >backslashes.lcov
+check backslashes
+echo "test-coverage selftest: ok"

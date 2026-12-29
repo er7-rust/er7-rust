@@ -59,12 +59,15 @@ duplicate/missing Serde key, raw query depth, escape selector, CLI argument
 and file-I/O failure, redaction no-op, nested null, unrecognised-payload, and
 closed-pipe branch. Impossible indexing fallbacks were replaced by direct
 iteration, and an unreachable policy parser branch was removed. The merged
-LCOV result is **4,078/4,078 executable lines (100.00%)** across the three
-published `src/` trees. `bin/test-coverage` makes that result reproducible,
-and CI pins cargo-llvm-cov 0.9.4 and fails if any executable published-source
-line returns to zero. The ordinary summary remains useful diagnostically but
-is not the gate: it double-counts generic and linked functions compiled into
-multiple integration/example binaries, including zero-test example harnesses.
+LCOV result then was **4,078/4,078 executable lines** across three
+published source trees.
+
+On 2026-12-29 the [coverage check](spec/01-family-policy/index.md#12-the-four-checks)
+measured **7,087/7,087 executable lines** across 27 Rust files in five
+published crates. The sixth crate re-exports their APIs. CI pins
+cargo-llvm-cov 0.9.4. The check counts merged line records because the
+summary can count copies of functions linked into multiple binaries. It
+rejects incomplete records and duplicate lines before displaying a percentage.
 
 ## Where the workspace stands (verified 2026-08-30)
 
