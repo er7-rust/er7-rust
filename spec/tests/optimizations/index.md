@@ -46,6 +46,7 @@ Checks always run cheap-first and fail-fast unless `--keep-going` is supplied:
    - `bin/check-cryptography` (when Rust, CI, or site scope applies)
    - `bin/adoption-selftest` (offline registry fixtures when scripts or CI scope applies)
    - `bin/check-release-signers-selftest` (disposable Git repositories and keys when scripts or CI scope applies, including `allowed_signers` changes)
+   - `bin/homebrew-formula-selftest --skip-notices` and `bin/winget-manifest-selftest` check local archives for script or CI changes. Hosted CI also checks the notices, which require Cargo metadata.
    - `bin/test-coverage-selftest` and `bin/check-packaged-consumer-selftest` (offline fixtures for script or CI changes, and before a full Rust run). They invoke neither Cargo nor the coverage driver.
    - `bin/test-ci-local` (when scripts or CI scope applies, guarded against recursion)
    - `cargo fmt --all -- --check` (only when `rust=true`)

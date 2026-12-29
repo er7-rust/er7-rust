@@ -26,7 +26,10 @@ archives; its manifest was submitted to Microsoft on 2026-12-23 and awaits revie
   ([Homebrew H5](../homebrew/index.md#rules)) runs it for both targets, and CI
   runs it for x64.
 - **W5** `bin/winget-manifest DIR OUTDIR` generates the manifest from the
-  release's archives; it is not edited by hand. `bin/winget-manifest-selftest`
+  release's ZIP archives. Before writing any file it requires exactly one
+  matching entry for each ZIP in `DIR/SHA256SUMS`. It uses those verified
+  hashes in the installer manifest. Entries for other platforms need no
+  local archive. `bin/winget-manifest-selftest`
   tests the generator, and `.github/workflows/winget-test.yml` installs, runs,
   and removes the released package on Windows x64. GitHub does not offer winget
   on arm64, so that package is only checked by the release build.
@@ -37,7 +40,7 @@ archives; its manifest was submitted to Microsoft on 2026-12-23 and awaits revie
 
 1. Push the signed tag `er7-cli-v<version>` on the release commit. This runs
    the release workflow.
-2. `gh release download er7-cli-v<version> --dir dist`
+2. `gh release download er7-cli-v<version> --pattern '*.zip' --pattern SHA256SUMS --dir dist`
 3. `bin/winget-manifest dist winget`, on a checkout of that version.
 4. `gh workflow run winget-test.yml` on that version, and check that it passes.
    To do the same by hand on Windows: `winget validate winget`, then, from a

@@ -145,6 +145,8 @@ assert_contains "$list_smoke" "[apt]" "list smoke apt"
 assert_contains "$list_smoke" "[dist]" "list smoke dist"
 assert_contains "$list_smoke" "[adoption-selftest]" "list smoke registry fixtures"
 assert_contains "$list_smoke" "[check-release-signers-selftest]" "list smoke signer rotation"
+assert_contains "$list_smoke" "[homebrew-formula-selftest]" "list smoke Homebrew archives"
+assert_contains "$list_smoke" "[winget-manifest-selftest]" "list smoke WinGet archives"
 assert_contains "$list_smoke" "[coverage selftest]" "list smoke coverage fixtures"
 assert_contains "$list_smoke" "[packaged consumer selftest]" "list smoke package fixtures"
 assert_contains "$list_smoke" "[cargo fmt]" "list smoke fmt"
@@ -197,6 +199,13 @@ EOF
 cp "$doc_repo/bin/check-dist" "$doc_repo/bin/check-dist-selftest"
 cp "$doc_repo/bin/check-apt" "$doc_repo/bin/adoption-selftest"
 cp "$doc_repo/bin/check-apt" "$doc_repo/bin/check-release-signers-selftest"
+cat >"$doc_repo/bin/homebrew-formula-selftest" <<'EOF'
+#!/bin/sh
+if [ "${1:-}" != --skip-notices ]; then
+    cargo metadata --format-version 1 --locked
+fi
+EOF
+cp "$doc_repo/bin/check-apt" "$doc_repo/bin/winget-manifest-selftest"
 cp "$doc_repo/bin/check-apt" "$doc_repo/bin/test-coverage-selftest"
 cp "$doc_repo/bin/check-apt" "$doc_repo/bin/check-packaged-consumer-selftest"
 cat >"$doc_repo/bin/check-containers-selftest" <<'EOF'
@@ -254,6 +263,8 @@ chmod +x "$tmpdir/fake-bin/pnpm"
 	echo '# script edit' >>bin/test-coverage-selftest
 	script_steps=$(bin/ci-local --changed HEAD)
 	assert_contains "$script_steps" "==> coverage selftest" "script changes check LCOV"
+	assert_contains "$script_steps" "==> homebrew-formula-selftest" "script changes check Homebrew"
+	assert_contains "$script_steps" "==> winget-manifest-selftest" "script changes check WinGet"
 	assert_contains "$script_steps" "==> packaged consumer selftest" "script changes check packaging"
 	[ ! -s "$CARGO_LOG" ] || fail "script checks invoked Cargo: $(cat "$CARGO_LOG")"
 	echo change >dist-workspace.toml
@@ -311,6 +322,8 @@ cp "$doc_repo/bin/check-containers" "$kache_repo/bin/check-containers"
 cp "$doc_repo/bin/check-apt" "$kache_repo/bin/check-apt"
 cp "$doc_repo/bin/adoption-selftest" "$kache_repo/bin/adoption-selftest"
 cp "$doc_repo/bin/check-release-signers-selftest" "$kache_repo/bin/check-release-signers-selftest"
+cp "$doc_repo/bin/homebrew-formula-selftest" "$kache_repo/bin/homebrew-formula-selftest"
+cp "$doc_repo/bin/winget-manifest-selftest" "$kache_repo/bin/winget-manifest-selftest"
 cp "$doc_repo/bin/test-coverage-selftest" "$kache_repo/bin/test-coverage-selftest"
 cp "$doc_repo/bin/check-packaged-consumer-selftest" "$kache_repo/bin/check-packaged-consumer-selftest"
 cp "$doc_repo/bin/check-dist" "$kache_repo/bin/check-dist"

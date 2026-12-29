@@ -13,6 +13,7 @@ on:
     paths:
       - .github/workflows/winget-test.yml
       - bin/winget-manifest
+      - bin/release-checksum.sh
 
 permissions:
   contents: read
@@ -35,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           version=$(tr -d '\r' < er7-cli/Cargo.toml | sed -n 's/^version = "\(.*\)"$/\1/p')
-          gh release download "er7-cli-v$version" --pattern '*.zip' --dir dist
+          gh release download "er7-cli-v$version" --pattern '*.zip' --pattern SHA256SUMS --dir dist
           bin/winget-manifest dist winget
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: update winget

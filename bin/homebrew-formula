@@ -4,7 +4,7 @@
 # spec/homebrew/index.md.
 #
 # Usage: bin/homebrew-formula DIR BOTTLES
-#   DIR      holds the release's er7-<version>-<target>.tar.gz archives
+#   DIR      holds the release's er7-<version>-<target>.tar.gz archives and SHA256SUMS
 #   BOTTLES  is a new directory for the bottles
 set -eu
 
@@ -14,25 +14,24 @@ bottles=$2
 [ ! -e "$bottles" ] || { echo "homebrew-formula: already exists: $bottles" >&2; exit 2; }
 
 root=$(cd "$(dirname "$0")/.." && pwd)
+# shellcheck source=bin/release-checksum.sh
+. "$root/bin/release-checksum.sh"
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/er7-cli/Cargo.toml")
 [ -n "$version" ] || { echo "homebrew-formula: no version in er7-cli/Cargo.toml" >&2; exit 1; }
-
-# Check every archive before printing anything.
-for target in aarch64-apple-darwin x86_64-apple-darwin \
-    aarch64-unknown-linux-musl x86_64-unknown-linux-musl; do
-    archive="$dir/er7-$version-$target.tar.gz"
-    [ -s "$archive" ] || { echo "homebrew-formula: no such file, or empty: $archive" >&2; exit 2; }
-done
-
-# In a here-document a failed checksum would only be an empty one.
-printf '' | shasum -a 256 > /dev/null || { echo "homebrew-formula: shasum does not work" >&2; exit 1; }
 
 # stanza TARGET: the url and sha256 lines for one platform.
 stanza() {
     archive="er7-$version-$1.tar.gz"
+    sha=$(verified_archive_sha256 "$dir/$archive") || return 1
     echo "      url \"https://github.com/er7-rust/er7-rust/releases/download/er7-cli-v$version/$archive\""
-    echo "      sha256 \"$(shasum -a 256 "$dir/$archive" | cut -d ' ' -f 1)\""
+    echo "      sha256 \"$sha\""
 }
+
+# A failed substitution inside a here-document would silently become empty.
+mac_arm=$(stanza aarch64-apple-darwin)
+mac_intel=$(stanza x86_64-apple-darwin)
+linux_arm=$(stanza aarch64-unknown-linux-musl)
+linux_intel=$(stanza x86_64-unknown-linux-musl)
 
 # formula BOTTLE_BLOCK: the formula, with that block after the licence.
 formula() {
@@ -52,19 +51,19 @@ class Er7 < Formula
 $1
   on_macos do
     on_arm do
-$(stanza aarch64-apple-darwin)
+$mac_arm
     end
     on_intel do
-$(stanza x86_64-apple-darwin)
+$mac_intel
     end
   end
 
   on_linux do
     on_arm do
-$(stanza aarch64-unknown-linux-musl)
+$linux_arm
     end
     on_intel do
-$(stanza x86_64-unknown-linux-musl)
+$linux_intel
     end
   end
 
@@ -82,7 +81,7 @@ FORMULA
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$bottles"
+mkdir "$tmp/bottles"
 formula "" > "$tmp/er7.rb"
 tap="https://github.com/er7-rust/homebrew-tap/releases/download/er7-$version"
 
@@ -103,14 +102,15 @@ bottle() {
     tar -xzf "$dir/er7-$version-$2.tar.gz" -C "$keg"
     mv "$keg/er7" "$keg/bin/er7"
     cp "$tmp/er7.rb" "$keg/.brew/er7.rb"
-    file="$bottles/er7-$version.$1.bottle.tar.gz"
+    file="$tmp/bottles/er7-$version.$1.bottle.tar.gz"
     chmod -R u=rwX,go=rX "$tmp/$1/er7"
     find "$tmp/$1/er7" -exec env TZ=UTC touch -t 202001010000 {} +
     (cd "$tmp/$1" && find er7 | LC_ALL=C sort) > "$tmp/files"
     # shellcheck disable=SC2086 # the options are separate words
     COPYFILE_DISABLE=1 tar $anonymous --no-recursion -cf "$tmp/bottle.tar" -C "$tmp/$1" -T "$tmp/files"
     gzip -nc "$tmp/bottle.tar" > "$file"
-    printf '    sha256 cellar: :any_skip_relocation, %-14s "%s"\n' "$1:" "$(shasum -a 256 "$file" | cut -d ' ' -f 1)"
+    sha=$(release_sha256 "$file") || { echo "Cannot compute SHA-256: $file" >&2; exit 1; }
+    printf '    sha256 cellar: :any_skip_relocation, %-14s "%s"\n' "$1:" "$sha"
 }
 
 {
@@ -123,5 +123,7 @@ bottle() {
     bottle x86_64_linux x86_64-unknown-linux-musl
     echo "  end"
 } > "$tmp/block"
+mkdir -p "$bottles"
+mv "$tmp/bottles/"* "$bottles/"
 formula "$(cat "$tmp/block")
 "

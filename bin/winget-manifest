@@ -3,7 +3,7 @@
 # prebuilt binaries of its GitHub release. See spec/winget/index.md.
 #
 # Usage: bin/winget-manifest DIR OUTDIR
-#   DIR     holds the release's er7-<version>-<target>.zip archives
+#   DIR     holds the release's er7-<version>-<target>.zip archives and SHA256SUMS
 #   OUTDIR  receives the three manifest files
 set -eu
 
@@ -12,6 +12,8 @@ dir=$1
 out=$2
 
 root=$(cd "$(dirname "$0")/.." && pwd)
+# shellcheck source=bin/release-checksum.sh
+. "$root/bin/release-checksum.sh"
 # A Windows checkout may have CRLF line endings.
 field() { tr -d '\r' < "$root/er7-cli/Cargo.toml" | sed -n "s/^$1 = \"\(.*\)\"\$/\1/p"; }
 version=$(field version)
@@ -19,25 +21,10 @@ license=$(field license)
 [ -n "$version" ] || { echo "winget-manifest: no version in er7-cli/Cargo.toml" >&2; exit 1; }
 [ -n "$license" ] || { echo "winget-manifest: no license in er7-cli/Cargo.toml" >&2; exit 1; }
 
-# checksum FILE: its SHA-256, in capitals. Git Bash has only sha256sum.
-checksum() {
-    if command -v shasum > /dev/null; then shasum -a 256 "$1"; else sha256sum "$1"; fi |
-        cut -d ' ' -f 1 | tr a-f A-F
-}
-
-# Check every archive before writing anything.
-for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc; do
-    archive="$dir/er7-$version-$target.zip"
-    [ -s "$archive" ] || { echo "winget-manifest: no such file, or empty: $archive" >&2; exit 2; }
-    sha=$(checksum "$archive")
-    [ "${#sha}" -eq 64 ] || { echo "winget-manifest: cannot compute the SHA-256 of $archive" >&2; exit 1; }
-done
-
 id=er7-rust.er7
 schema=1.28.0
 repository=https://github.com/er7-rust/er7-rust
 tag="er7-cli-v$version"
-mkdir -p "$out"
 
 # header KIND: the lines every file starts with.
 header() {
@@ -51,10 +38,17 @@ header() {
 # installer ARCHITECTURE TARGET: one entry of the Installers list.
 installer() {
     archive="er7-$version-$2.zip"
+    sha=$(verified_archive_sha256 "$dir/$archive") || return 1
     echo "- Architecture: $1"
     echo "  InstallerUrl: $repository/releases/download/$tag/$archive"
-    echo "  InstallerSha256: $(checksum "$dir/$archive")"
+    printf '  InstallerSha256: '
+    printf '%s\n' "$sha" | tr a-f A-F
 }
+
+# Check both archives before writing anything. Reuse the verified hashes.
+x64=$(installer x64 x86_64-pc-windows-msvc)
+arm64=$(installer arm64 aarch64-pc-windows-msvc)
+mkdir -p "$out"
 
 {
     header version
@@ -76,8 +70,8 @@ NestedInstallerFiles:
 Commands:
 - er7
 Installers:
-$(installer x64 x86_64-pc-windows-msvc)
-$(installer arm64 aarch64-pc-windows-msvc)
+$x64
+$arm64
 ManifestType: installer
 ManifestVersion: $schema
 YAML

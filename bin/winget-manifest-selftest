@@ -12,6 +12,10 @@ mkdir "$tmp/dist"
 for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc; do
     printf 'stand-in for %s' "$target" > "$tmp/dist/er7-$version-$target.zip"
 done
+(cd "$tmp/dist" && shasum -a 256 er7-*.zip) > "$tmp/sums"
+cp "$tmp/sums" "$tmp/dist/SHA256SUMS"
+# Windows CI downloads only the ZIPs and the complete release checksum list.
+printf '%064d  er7-%s-x86_64-apple-darwin.tar.gz\n' 0 "$version" >> "$tmp/dist/SHA256SUMS"
 bin/winget-manifest "$tmp/dist" "$tmp/out"
 
 installer="$tmp/out/er7-rust.er7.installer.yaml"
@@ -39,9 +43,25 @@ for path in sys.argv[1:]: assert yaml.safe_load(open(path, encoding="utf-8"))["M
 fi
 
 if bin/winget-manifest "$tmp/dist" > /dev/null 2>&1; then fail "accepted one argument"; fi
+reject_sums() {
+    if bin/winget-manifest "$tmp/dist" "$tmp/partial" > /dev/null 2>&1; then
+        fail "accepted $1"
+    fi
+    [ ! -e "$tmp/partial" ] || fail "wrote files for $1"
+}
+sed 's/\.zip$/.zip.old/' "$tmp/sums" > "$tmp/dist/SHA256SUMS"
+reject_sums "a similar archive name"
+cat "$tmp/sums" "$tmp/sums" > "$tmp/dist/SHA256SUMS"
+reject_sums "duplicate release entries"
+cp "$tmp/sums" "$tmp/dist/SHA256SUMS"
+archive="$tmp/dist/er7-$version-aarch64-pc-windows-msvc.zip"
+cp "$archive" "$tmp/original"
+printf 'extra' >> "$archive"
+reject_sums "a damaged ZIP"
+mv "$tmp/original" "$archive"
 # A checksum that cannot be computed must not become an empty one.
 mkdir "$tmp/broken"
-printf '#!/bin/sh\nexit 1\n' > "$tmp/broken/shasum"
+printf '#!/bin/sh\n"%s" "$@"\nexit 1\n' "$(command -v shasum)" > "$tmp/broken/shasum"
 chmod +x "$tmp/broken/shasum"
 if PATH="$tmp/broken:$PATH" bin/winget-manifest "$tmp/dist" "$tmp/partial" > /dev/null 2>&1; then
     fail "accepted a failed checksum"

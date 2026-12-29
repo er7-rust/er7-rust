@@ -132,6 +132,13 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       [run 52374668035](https://github.com/er7-rust/er7-rust/actions/runs/52374668035)
       validated the manifests, installed the released ZIP, checked the
       version, generated and queried a synthetic message, and uninstalled it.
+- [x] **Check release archives before generating Homebrew and WinGet files.**
+      On 2026-12-29 both generators accepted copies of the 0.3.0 ARM archives
+      under x86-64 filenames. Both now reject the swap against `SHA256SUMS`.
+      With the original six archives, the formula, four bottles and three
+      manifests matched the previous output byte for byte under both
+      macOS `sh` and `dash`. The ZIP-only run also passed with `sha256sum`
+      and a CRLF checksum list. Both generator self-tests run in local CI.
 - [ ] **Publish Homebrew and submit WinGet for 0.3.0.**
       To regenerate the files, check out the release tag, download the public
       archives, and verify them. Use a fresh directory

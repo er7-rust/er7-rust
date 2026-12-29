@@ -6,6 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 fail() { echo "homebrew-formula-selftest: $1" >&2; exit 1; }
+[ "$#" -eq 0 ] || { [ "$#" -eq 1 ] && [ "$1" = --skip-notices ]; } || fail "usage: $0 [--skip-notices]"
 
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' er7-cli/Cargo.toml)
 targets="aarch64-apple-darwin x86_64-apple-darwin aarch64-unknown-linux-musl x86_64-unknown-linux-musl"
@@ -14,6 +15,8 @@ for target in $targets; do
     printf 'stand-in for %s' "$target" > "$tmp/er7"
     tar -C "$tmp" -czf "$tmp/dist/er7-$version-$target.tar.gz" er7
 done
+(cd "$tmp/dist" && shasum -a 256 er7-*.tar.gz) > "$tmp/sums"
+cp "$tmp/sums" "$tmp/dist/SHA256SUMS"
 bin/homebrew-formula "$tmp/dist" "$tmp/bottles" > "$tmp/er7.rb"
 
 grep -q '^class Er7 < Formula$' "$tmp/er7.rb" || fail "wrong class"
@@ -52,17 +55,50 @@ fi
 if bin/homebrew-formula > /dev/null 2>&1; then fail "accepted no argument"; fi
 if bin/homebrew-formula "$tmp/dist" "$tmp/bottles" > /dev/null 2>&1; then fail "replaced existing bottles"; fi
 if bin/homebrew-formula "$tmp/missing" "$tmp/b1" > /dev/null 2>&1; then fail "accepted a missing directory"; fi
+reject_sums() {
+    if bin/homebrew-formula "$tmp/dist" "$tmp/rejected" > "$tmp/rejected.rb" 2>&1; then
+        fail "accepted $1"
+    fi
+    [ ! -e "$tmp/rejected" ] || fail "wrote bottles for $1"
+    if grep -q '^class Er7' "$tmp/rejected.rb"; then fail "printed a formula for $1"; fi
+}
+rm "$tmp/dist/SHA256SUMS"
+reject_sums "missing SHA256SUMS"
+cat "$tmp/sums" "$tmp/sums" > "$tmp/dist/SHA256SUMS"
+reject_sums "duplicate release entries"
+cp "$tmp/sums" "$tmp/dist/SHA256SUMS"
+archive="$tmp/dist/er7-$version-x86_64-apple-darwin.tar.gz"
+cp "$archive" "$tmp/original"
+cp "$tmp/dist/er7-$version-aarch64-apple-darwin.tar.gz" "$archive"
+reject_sums "a different platform's archive"
+mv "$tmp/original" "$archive"
 mkdir "$tmp/broken"
-printf '#!/bin/sh\nexit 1\n' > "$tmp/broken/shasum"
+# Let the release archives pass and report a read failure on the first bottle,
+# even though the checksum tool printed a digest.
+cat > "$tmp/broken/shasum" <<'EOF'
+#!/bin/sh
+result=$("$REAL_SHASUM" "$@") || exit 1
+echo "$result"
+grep -qF "${result%% *}  " "$ARCHIVE_SUMS"
+EOF
 chmod +x "$tmp/broken/shasum"
-if PATH="$tmp/broken:$PATH" bin/homebrew-formula "$tmp/dist" "$tmp/b2" > /dev/null 2>&1; then fail "accepted a failed checksum"; fi
+export ARCHIVE_SUMS="$tmp/sums"
+REAL_SHASUM=$(command -v shasum)
+export REAL_SHASUM
+if PATH="$tmp/broken:$PATH" bin/homebrew-formula "$tmp/dist" "$tmp/b2" > "$tmp/failed.rb" 2> "$tmp/error"; then
+    fail "accepted a failed bottle checksum"
+fi
+grep -qF '.bottle.tar.gz' "$tmp/error" || fail "did not reach the bottle checksum"
+[ ! -s "$tmp/failed.rb" ] && [ ! -e "$tmp/b2" ] || fail "published a partial bottle set"
 rm "$tmp/dist/er7-$version-x86_64-apple-darwin.tar.gz"
 if bin/homebrew-formula "$tmp/dist" "$tmp/b3" > /dev/null 2>&1; then fail "accepted a missing archive"; fi
 
-bin/third-party-notices > "$tmp/notices"
-for name in clap clap_builder clap_derive clap_lex fastrand musl "Rust standard library"; do
-    grep -q "^== $name" "$tmp/notices" || fail "no notice for $name"
-done
-if grep -q '^== er7' "$tmp/notices"; then fail "lists this project as third party"; fi
+if [ "$#" -eq 0 ]; then
+    bin/third-party-notices > "$tmp/notices"
+    for name in clap clap_builder clap_derive clap_lex fastrand musl "Rust standard library"; do
+        grep -q "^== $name" "$tmp/notices" || fail "no notice for $name"
+    done
+    if grep -q '^== er7' "$tmp/notices"; then fail "lists this project as third party"; fi
+fi
 
 echo "homebrew-formula-selftest: ok"
