@@ -15,7 +15,7 @@ ARG TARGETARCH
 
 # Pinned build tool versions and SHA-256 digests (checked 2026-12-25).
 # RUST_VERSION matches rust-toolchain.toml channel.
-ENV RUST_VERSION=1.100.1 \
+ENV RUST_VERSION=1.101.0 \
     RUST_SHA256_X86_64=cf0d1dc00dbccc0bc63ec0bdb3da8bafe3e969cb3fbfa36dc5e6205467a50fea \
     RUST_SHA256_AARCH64=480fe52727ce7372f0b2597c24e462bb3f25d1dc534a05c3e003cf7254e69153 \
     RUST_STD_MUSL_SHA256_X86_64=077a34ee391534782ff4b33e7d47f9517f694b92ae7c60e2a8526cce043da8ad \

@@ -96,7 +96,7 @@ The same path for everyone, maintainer included:
    for c in er7 er7-core er7-redact serde-er7 er7-cli er7-fake; do
        cargo rustdoc -p "$c" --lib -- -D warnings -D missing-docs
    done
-   cargo +1.98 check --workspace --all-targets
+   cargo +1.99 check --workspace --all-targets
    bin/check-trademarks
    ```
 
