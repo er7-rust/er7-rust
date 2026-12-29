@@ -48,6 +48,13 @@ reject stale 'unexpected source'
 { cat ok.lcov; printf 'SF:/w/er7/src/lib.rs\nDA:1,0\nend_of_record\n'; } >facade.lcov
 reject facade 'executable line in the facade'
 
+# A hit outside the checkout file must not count toward full coverage.
+last=$(awk 'END {print NR}' "$root/er7-core/src/message.rs")
+awk -v last="$last" '/^SF:.*\/er7-core\/src\/message.rs$/ {print; getline; print "DA:" last ",1"; next} {print}' ok.lcov >last.lcov
+check last
+sed "s/^DA:$last,1$/DA:$((last + 1)),1/" last.lcov >past-end.lcov
+reject past-end 'line outside er7-core/src/message.rs'
+
 for bad in 'bogus,1' '0,1' '1,bad' '1,-1' '1,1.2' '1,' '1,1,,extra'; do
     sed "2s/1,1/$bad/" ok.lcov >malformed.lcov
     reject malformed 'invalid DA'
@@ -68,6 +75,12 @@ fi
 check valid
 count=$(awk 'END { print NR }' files)
 grep -Fqx "published source line coverage: $count/$count (100.00%)" out
+cp out totals
+sed 's|/w/|/w/er7/src/er7-core/src/checkout/|' valid.lcov >nested-checkout.lcov
+check nested-checkout
+cmp totals out
+sed '1s|/w/|/w/er7/src/checkout/|' valid.lcov >nested-mixed.lcov
+reject nested-mixed 'mixes source roots'
 sed 's|^SF:/w/|SF:|' valid.lcov >relative.lcov
 check relative
 awk '{ gsub("/", "\\"); printf "%s\r\n", $0 }' valid.lcov >backslashes.lcov

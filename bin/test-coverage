@@ -47,17 +47,26 @@ expected=$(
     done
     find "$@" -type f -name '*.rs'
 )
-EXPECTED_SOURCES="$expected" awk -v names="$crates" '
+WORKSPACE_ROOT="$root" EXPECTED_SOURCES="$expected" awk -v names="$crates" '
 function invalid(reason) {
     print "coverage report line " NR ": " reason > "/dev/stderr"
     malformed = 1
     exit 1
 }
 
+function line_count(path,    file, text, status, last) {
+    file = ENVIRON["WORKSPACE_ROOT"] "/" path
+    while ((status = getline text < file) > 0) last++
+    close(file)
+    if (status < 0) invalid("cannot read " path)
+    return last + 0
+}
+
 BEGIN {
     n = split(names, crates, " ")
     gsub(/ /, "|", names)
-    source_tree = "/(er7|" names ")/src/"
+    # A checkout can itself live below a directory such as er7/src/.
+    crate_tree = "^.*/(er7|" names ")/(src|tests|examples|benches)/"
     count = split(ENVIRON["EXPECTED_SOURCES"], paths, "\n")
     for (i = 1; i <= count; i++) expected[paths[i]] = 1
 }
@@ -71,15 +80,17 @@ BEGIN {
     # Also accept workspace-relative paths and Windows path separators.
     gsub(/\\/, "/", source)
     if (source !~ /^\//) source = "/" source
-    if (match(source, source_tree)) {
-        root = substr(source, 1, RSTART)
-        path = substr(source, RSTART + 1)
+    if (match(source, crate_tree)) {
+        root = substr(source, 1, RLENGTH)
+        if (!sub(/[^\/]+\/src\/$/, "", root)) next
+        path = substr(source, length(root) + 1)
         crate = substr(path, 1, index(path, "/") - 1)
         if (first_root == "") first_root = root
         if (root != first_root) invalid("mixes source roots " first_root " and " root)
         if (crate != "er7" && !(path in expected)) invalid("unexpected source " path)
         if (path in files) invalid("duplicate source " path)
         files[path] = 1
+        if (crate != "er7") last_line = line_count(path)
     }
     next
 }
@@ -99,6 +110,7 @@ BEGIN {
     if ($0 !~ /^DA:[1-9][0-9]*,[0-9]+(,[^,:]+)?$/) invalid("invalid DA for " path)
     split(substr($0, 4), fields, ",")
     line = fields[1]
+    if (line + 0 > last_line) invalid("line outside " path ": " line " > " last_line)
     if ((path, line) in lines) invalid("duplicate line " path ":" line)
     lines[path, line] = 1
     seen[path] = 1

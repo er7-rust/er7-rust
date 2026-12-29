@@ -945,6 +945,12 @@ is declined: family policy §1.4 requires synthetic data only.
       `bin/test-coverage-selftest` passed with both system awk and GNU awk.
       The fixtures also cover missing modules, mixed source roots, an
       uncovered line and executable code appearing in the facade.
+- [x] **Check LCOV line numbers against the checkout.** A hit moved to
+      line 999999 of a 1002-line file still gave 100% before the fix.
+      The checker now rejects it without printing totals. Both LLVM
+      reports still give 7,087/7,087, including copies under nested
+      `er7/src` and `er7-core/src` paths. A temporary checkout without
+      the final newline accepted line 1002 and rejected line 1003.
 - [x] **Exercise offline checks after script changes.** Coverage and
       package self-tests now run for changes to scripts and workflows
       without invoking Cargo. `bin/test-ci-local` checks the selected steps

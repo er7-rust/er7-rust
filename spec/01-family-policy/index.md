@@ -68,7 +68,10 @@ one `DA` entry. The facade in `er7/src` only re-exports items. If it gains
 executable lines, revisit the list of covered source trees.
 
 Count each reported executable line once. Line numbers are positive
-integers and hit counts are nonnegative integers. A zero count fails
+integers within the corresponding checked-out file, even if the report
+uses a different absolute root. A final line without a newline counts.
+Use the innermost crate tree when a parent directory also looks like
+a crate's source tree. Hit counts are nonnegative integers. A zero count fails
 coverage. Reject malformed or orphaned line records, duplicate files or
 lines, stale source files and mixed workspace roots before printing any
 totals. Ignore test and example files outside these trees. The LLVM
