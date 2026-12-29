@@ -148,9 +148,8 @@
         standing anything up.
       </li>
       <li>
-        Getting a message into a bug report. <code>er7-redact --report</code> prints the paths and
-        actions with <strong>no values in the output</strong>, which is the shape a ticket can
-        carry.
+        Reviewing a redaction policy. <code>er7-redact --report</code> lists paths and actions.
+        Reproduce the issue with synthetic input for a bug report.
       </li>
     </ul>
   </div>
@@ -187,22 +186,22 @@
         <tr>
           <td>Validation</td>
           <td>Conformance checking against the standard&rsquo;s tables</td>
-          <td><strong>None</strong>, on purpose</td>
+          <td>Optional <a href="/api/#validation">structural checks</a> on a message tree</td>
         </tr>
         <tr>
           <td>Runtime</td>
           <td>A JVM, a CLR, or a Python interpreter</td>
-          <td>A static binary: no runtime, no GC</td>
+          <td>Native machine code, no garbage collector</td>
         </tr>
         <tr>
           <td>Dependency tree</td>
           <td>Substantial, and audited as such</td>
-          <td>Zero, one, and two crates respectively</td>
+          <td><code>er7-core</code> has none. The default <code>er7</code> build depends only on <code>er7-core</code></td>
         </tr>
         <tr>
           <td>Round trip</td>
           <td>Varies by parser and options</td>
-          <td>Byte for byte, as a tested guarantee</td>
+          <td>Byte for byte for canonical input with matching render options</td>
         </tr>
         <tr>
           <td>Track record</td>
@@ -274,16 +273,16 @@
         unpublished workspace member so that even the development dependencies stay empty.
       </li>
       <li>
-        <strong>A command-line tool, not only a library.</strong> Every label in its output is a
-        valid query you can paste back in.
+        <strong>Queries from the outline.</strong> Use a label as a query unless it starts with
+        <code>!</code>, which marks a malformed segment name.
       </li>
       <li>
-        <strong>Redaction as a first-class, separately published thing.</strong>
-        <code>er7-redact</code> has no equivalent in the list above.
+        <strong>Policy-based redaction.</strong> <a href="/er7-redact/">er7-redact</a> preserves
+        segment order and field numbering. A <code>null</code> rule can collapse repetitions.
       </li>
       <li>
-        <strong>Specification-first development.</strong> Every behaviour is a numbered rule, and
-        each rule names the test that enforces it — checkable by reading the tree.
+        <strong>Specification-first development.</strong> Coverage tables map numbered rules to tests
+        and identify checks that require review.
       </li>
       <li><strong>Seven licenses</strong>, where the alternatives above are Apache-2.0 or MIT.</li>
     </ul>
@@ -295,7 +294,7 @@
   <div class="prose">
     <p>The honest comparison, because it is what most teams actually do and it is sometimes right.</p>
   </div>
-  <pre><code>{`fields = line.split("|")          # this works, until it doesn't`}</code></pre>
+  <pre><code>fields = line.split("|")</code></pre>
   <div class="prose">
     <p>
       <strong>When hand-rolling is right:</strong> you read one field, from one sender, whose
@@ -304,16 +303,17 @@
     <p><strong>When it stops being right</strong>, in roughly the order teams discover it:</p>
     <ol>
       <li>
-        <strong>Escape sequences.</strong> <code>\F\</code> is a literal <code>|</code> in a value.
-        Splitting on <code>|</code> cuts a value in half, silently.
+        <strong>Escape sequences.</strong> With default delimiters, splitting on
+        <code>|</code> leaves <code>A\F\B</code> encoded. Locate the value before decoding
+        it to <code>A|B</code>. Decoding the line first would create an extra field.
       </li>
       <li>
         <strong>The <code>MSH</code> segment is special.</strong> <code>MSH-1</code> <em>is</em> the
         field separator, so the segment does not index like any other.
       </li>
       <li>
-        <strong>A sender who does not use the default delimiters.</strong> They are declared in
-        <code>MSH-2</code> and you are expected to read them, not assume them.
+        <strong>Custom delimiters.</strong> Read the field separator from <code>MSH-1</code>
+        and the encoding characters from <code>MSH-2</code>.
       </li>
       <li>
         <strong>Repeating fields.</strong> <code>PID-13</code> may be one phone number or four, and
@@ -325,14 +325,13 @@
         breaks the message for everyone downstream.
       </li>
       <li>
-        <strong>Round-tripping.</strong> Someone asks why the message that came out is not
-        byte-identical to the one that went in, and the answer is a week.
+        <strong>Round-tripping.</strong> Retain escape spelling and empty positions.
+        Match the segment terminators when writing the message.
       </li>
     </ol>
     <p>
-      The pitch is not &ldquo;your split is wrong&rdquo;. It is that the seven items above are
-      exactly what <code>er7</code> implements, in about the same runtime cost, with a test for each
-      and no third-party dependency to audit.
+      <a href="/paths/#try">Try a path</a> to compare raw and decoded output
+      on the same synthetic message.
     </p>
   </div>
 </section>
@@ -342,7 +341,7 @@
   <div class="prose">
     <p>Stated here so no comparison implies otherwise.</p>
     <ul>
-      <li><strong>No validation or conformance checking.</strong> Structure is parsed; content is not judged.</li>
+      <li><strong>No profile validation.</strong> Structural checks cannot judge clinical content.</li>
       <li><strong>No typed segment model.</strong> No generated class per segment.</li>
       <li><strong>No transport.</strong> No MLLP, no TCP, no SOAP.</li>
       <li><strong>No HL7® FHIR® standard support</strong>, and no v2-to-FHIR® mapping.</li>

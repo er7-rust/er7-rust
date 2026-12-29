@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Exercise the registry dashboard entirely offline."""
+import pathlib
+import runpy
+import unittest
+from unittest.mock import patch
+
+report = runpy.run_path(str(pathlib.Path(__file__).with_name("adoption")))["report"]
+
+
+def page(name, total, *rows):
+    return {
+        "meta": {"total": total},
+        "dependencies": [
+            {"id": ident, "version_id": ident + 10, "crate_id": name} for ident, _ in rows
+        ],
+        # The API returns versions in a different order from the dependencies.
+        "versions": [
+            {"id": ident + 10, "crate": crate} for ident, crate in reversed(rows)
+        ],
+    }
+
+
+class Dashboard(unittest.TestCase):
+    def setUp(self):
+        self.data = {
+            "er7": {"crate": {"id": "er7", "max_stable_version": "0.8.0",
+                              "downloads": 1200, "recent_downloads": 45}},
+            "er7-core": {"crate": {"id": "er7-core", "max_stable_version": "0.1.1",
+                                   "downloads": 90, "recent_downloads": 0}},
+            "er7/reverse_dependencies?page=1&per_page=2": page(
+                "er7", 3, (1, "er7-core"), (2, "outside")
+            ),
+            "er7/reverse_dependencies?page=2&per_page=2": page("er7", 3, (3, "outside")),
+            "er7-core/reverse_dependencies?page=1&per_page=2": page(
+                "er7-core", 2, (4, "outside"), (5, "another")
+            ),
+        }
+
+    def render(self):
+        return report(iter(["er7", "er7-core"]), self.data.__getitem__, page_size=2)
+
+    def test_distinct_names_and_family_exclusion(self):
+        text = self.render()
+        self.assertIn("| 0.8.0 | 1 | 45 | 1,200 |", text)
+        self.assertIn("| 0.1.1 | 2 | 0 | 90 |", text)
+        self.assertIn("**2** distinct", text)
+
+    def test_empty_page_is_a_real_zero(self):
+        self.data["er7/reverse_dependencies?page=1&per_page=2"] = page("er7", 0)
+        self.assertIn("| 0.8.0 | 0 | 45 | 1,200 |", self.render())
+
+    def test_missing_counts_and_wrong_crate_fail(self):
+        for key, value in (("recent_downloads", None), ("downloads", -1),
+                           ("downloads", False), ("id", "unexpected"), ("max_stable_version", None)):
+            with self.subTest(key=key), patch.dict(self.data["er7"]["crate"], {key: value}):
+                with self.assertRaises(ValueError):
+                    self.render()
+
+    def test_incomplete_or_changing_pagination_fails(self):
+        key = "er7/reverse_dependencies?page=2&per_page=2"
+        for bad in (page("er7", 3), page("er7", 4, (3, "x")), page("er7", 3, (1, "x")),
+                    page("wrong", 3, (3, "x")), page("er7", 3, (3, "x")) | {"versions": []}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.data[key] = bad
+                self.render()
+
+    def test_malformed_versions_and_false_zero_fail(self):
+        key = "er7/reverse_dependencies?page=1&per_page=2"
+        bad = page("er7", 1, (1, "outside"))
+        bad["versions"].append({"id": 11, "crate": "er7-core"})
+        for data in (bad, page("er7", 1, (1, " ")), page("er7", 0) | {"dependencies": {}}):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                self.data[key] = data
+                self.render()
+
+
+if __name__ == "__main__":
+    unittest.main()

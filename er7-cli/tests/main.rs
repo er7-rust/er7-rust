@@ -20,6 +20,21 @@ fn cli(args: &[&str], stdin: &str) -> (bool, String, String) {
 }
 
 #[test]
+fn cli_path_tutorial_matches_the_binary() {
+    cli_support::check_tutorial(
+        env!("CARGO_BIN_EXE_er7"),
+        include_str!("../../docs/cli-paths/index.md"),
+        &[
+            &["-q", "OBX[2]-5", "report.er7"],
+            &["report.er7"],
+            &["-q", "OBX[2]-3.2", "-q", "OBX[2]-4", "report.er7"],
+            &["-q", "PID-13[2]", "report.er7"],
+            &["--raw", "-q", "OBX-5", "report.er7"],
+        ],
+    );
+}
+
+#[test]
 fn cli_preserves_utf8_and_output_bytes() {
     cli_support::check_utf8_io(env!("CARGO_BIN_EXE_er7"), &["--normalize"], "ZTX|示例^例文");
 }

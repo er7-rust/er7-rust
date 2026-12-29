@@ -51,6 +51,7 @@ assert_eq!(message.to_er7(), text);`;
   </p>
   <div class="button-row">
     <a class="button button-primary" href="/getting-started/">Getting started</a>
+    <a class="button button-secondary" href="/paths/#try">Try a path</a>
     <a class="button button-secondary" href="/format/">What is ER7?</a>
     <a class="button button-secondary" href={links.docs}>API documentation</a>
     <a class="button button-secondary" href={links.repository}>Source</a>
@@ -185,7 +186,7 @@ cat batch.er7 | er7 --message 2`}</code></pre>
       1-based accessors that match HL7&rsquo;s own numbering.
     </p>
   </div>
-  <p><a href="/api/">Full API surface &rarr;</a></p>
+  <p><a href="/api/">Explore the Rust API for all six crates &rarr;</a></p>
 </section>
 
 <section class="section">
@@ -197,9 +198,9 @@ cat batch.er7 | er7 --message 2`}</code></pre>
     <article class="card">
       <h3 class="card-heading">Fidelity</h3>
       <p class="card-description">
-        Any message the crate reads, it can write back unchanged — unusual delimiters, unknown
-        segments, empty positions, escape sequences and all. Leaf text is stored raw and decoded on
-        demand, which is what makes that possible.
+        Canonical messages round-trip byte for byte, including unusual delimiters, unknown
+        segments, empty positions, and escape sequences. Parsing drops blank lines.
+        <a href="/api/#configuration">Render options</a> control segment endings.
       </p>
       <p class="card-meta">Rule R16</p>
     </article>

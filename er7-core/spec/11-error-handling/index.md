@@ -61,9 +61,25 @@ and so returns `Message` rather than `Result<Message, Error>`.
 ## 11.3 Adding a variant
 
 Adding a variant is a **breaking change** for callers that match
-exhaustively ([§14](../14-compatibility-and-versioning/index.md)), and it
-moves a situation out of the "recovered" column above. Both need justifying
-in the same change, and both need §11.1 and §11.2 updated. The enum is
-deliberately not marked `#[non_exhaustive]`: four variants that are
-unlikely to grow are more useful matched exhaustively than guarded by a
-wildcard arm that hides a future case.
+exhaustively ([§14](../14-compatibility-and-versioning/index.md)). This
+includes splitting `BadHeader` into individual delimiter failures or
+`BadPath` into syntax and index failures, even if the same inputs fail.
+Adding `#[non_exhaustive]` would also break existing exhaustive matches.
+A new failure for previously accepted input would additionally change
+§11.2 and R6.
+
+Keep the four variants. A caller can already distinguish empty input,
+a missing header, an unusable header, and an invalid path. Reconsider a
+split when a consumer needs different recovery actions within one of
+these cases. Document those actions and the migration in §11.1, and
+update §11.2 for any change to accepted input. Keep streaming failures
+in `std::io::Error` ([§9.5](../09-batch-input/index.md)) and opt-in
+tree checks in `ValidationError` ([§5.6](../05-value-tree/index.md)).
+
+## 11.4 Reporting failures
+
+The parser leaves logging to the caller. `MissingHeader` can include
+sender text, `BadHeader` can quote a delimiter, and `BadPath` can quote
+the supplied path. For counters or shared diagnostics, match on the
+variant and use a fixed label. Avoid formatting the payload or branching
+on the wording of a diagnostic.

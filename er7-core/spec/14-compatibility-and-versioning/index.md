@@ -10,10 +10,10 @@ pre-1.0, so under Cargo's rules a `0.1.x` bump is compatible and a `0.2.0`
 bump is not. The intent is to reach `1.0.0` once the API has been exercised
 by a second crate ([§16](../16-roadmap/index.md)).
 
-The **CLI is versioned with the library**
-([§12.5](../12-command-line-interface/index.md)): removing an option,
-changing an exit code, or changing the outline's label format is a breaking
-change.
+The command ships separately as [`er7-cli`](../../../er7-cli/spec/index.md).
+The same compatibility principles apply to its own releases. Removing an
+option, changing an exit code, or changing the outline's label format is
+a breaking change for that crate.
 
 ## 14.2 What counts as breaking
 

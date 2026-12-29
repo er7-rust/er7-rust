@@ -35,7 +35,10 @@ hosted installers ship starting with the next tagged `er7-cli` and
   replaces `.github/workflows/release.yml` with an unpinned workflow holding
   top-level `contents: write`. `.github/workflows/release.yml` installs the
   SHA-256-verified `cargo-dist` binary via `bin/install-cargo-dist`, builds
-  only from SSH-verified tags (`allowed_signers`) under `contents: read`,
+  only from SSH-verified tags under `contents: read` using the
+  [authenticated signer list on main](../trusted-publishing/index.md#77-authorizing-changes-to-the-signing-keys),
+  checks the tag version against `package.version` in the tagged manifest,
+  generates third-party notices from the tagged Cargo dependency graph,
   attests build provenance, and keeps `er7-cli`'s existing
   `er7-<version>-<target>.{tar.gz,zip}` archives for
   [Homebrew](../homebrew/index.md) (H5) and [winget](../winget/index.md) (W4).
@@ -45,7 +48,9 @@ hosted installers ship starting with the next tagged `er7-cli` and
 - **CD5** Because `er7-cli-v0.3.0` and `er7-redact-v0.10.2` were tagged before
   `dist-workspace.toml` existed, local `dist plan` and `dist build` work from
   a checkout today, and hosted installers and `dist-manifest.json` ship
-  starting with the next tagged release of each crate.
+  starting with the next tagged release of each crate. Manual builds of older
+  CLI tags retain their legacy archives. Older redaction tags have no binary
+  release format and the workflow rejects them before building.
 - **CD6** Publishing a tag and GitHub release is a release, so the maintainer
   scopes it ([GOVERNANCE](../../GOVERNANCE.md#release-authority)).
 

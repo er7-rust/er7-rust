@@ -17,6 +17,46 @@ and never lands in a patch
 
 ## Unreleased
 
+- Added a [redaction walkthrough](docs/redaction-review/index.md) with
+  six tested commands. Corrected report excerpts and coverage examples.
+  The packaged consumer runs the redaction tutorial on the shipped samples.
+- Documented [how to check the core dependency tree](docs/core-dependencies/index.md).
+  Packaging checks now reject dependencies in the normalized core manifest,
+  including target-specific entries.
+- Added a [command-line walkthrough](docs/cli-paths/index.md) for a
+  misplaced field. Tests compare its transcript with the binary and run
+  Rust examples from packaged library READMEs and the core tutorial.
+- Clarified structural validation, canonical round trips and the limits
+  of redaction in the core documentation and public project descriptions.
+
+- Crate and binary release checks now verify each change to
+  `allowed_signers` against the previous list. The binary workflow
+  checks the signed tag against the package version in the tagged manifest.
+- The pending `er7` 0.9.0 release requires `er7-cli` 0.3 for the `cli` feature and
+  `er7-redact` 0.10.2 or later in the 0.10 series for `redact`.
+  The default feature set is unchanged.
+- Added `bin/adoption` for a dated snapshot of public downloads and
+  reverse dependencies. No visitor analytics scripts were added.
+- Corrected the installation and batch examples. Package checks now run
+  the downstream guide's recipes and the site's error classification example
+  against both the advertised and pending versions during a release.
+- Added a browser demo on the paths page. It runs `er7-core` locally
+  through WebAssembly and compares raw and decoded values in a synthetic
+  message. The navigation now scrolls away to keep linked headings visible.
+- Expanded the Rust API guide and crate selector to cover all six crates.
+  The packaged examples now exercise bounded batch reading, structural
+  validation, and a synthetic message redacted before a JSON round trip.
+- Enabled release overflow checks for standalone `cargo install` builds of
+  `er7-cli` and `er7-redact`. CI checks the normalized package manifests.
+  The currently published versions, 0.3.0 and 0.10.2, predate this change.
+- Fixed APT staging so unfinished builds cannot add local packages to a
+  later release. Verification checks both architectures and compares each
+  index entry with its archive. Binary releases generate licence notices
+  from the tagged sources.
+- Restored zero Cargo calls for non-Rust changes in `bin/ci-local --changed`.
+  Added VS Code reporting tasks and preserved parser source paths when
+  debugging with compiler caches installed.
+
 - Added `cargo-dist` (`0.33.1`) configuration (`dist-workspace.toml`,
   `[profile.dist]` inheriting `overflow-checks = true`,
   `bin/install-cargo-dist` with pinned SHA-256 digests, `bin/check-dist`, and
@@ -73,7 +113,7 @@ and never lands in a patch
 - CI compares `rust-version` across every workspace member and makes an SBOM
   for each of the six published crates.
 
-## 2026-12-27, `er7-cli` 0.3.0, `er7-redact` 0.10.2 and `er7` 0.9.0
+## 2026-12-27, `er7-cli` 0.3.0 and `er7-redact` 0.10.2
 
 - `er7-cli` limits outline output to 64 MiB by default. Use
   `--max-outline-bytes BYTES` to set a different limit. Oversized outlines
@@ -85,9 +125,6 @@ and never lands in a patch
   when punctuation changes how the surrounding text lowercases. The
   known-value sweep compares `Σ`, `σ` and `ς` alike in notes and local
   segment names (D23).
-- `er7` now requires `er7-cli` 0.3 for the `cli` feature and
-  `er7-redact` 0.10.2 or later in the 0.10 series for `redact`.
-  The default feature set is unchanged.
 
 ## 2026-12-26, `er7-core` 0.1.1 and `serde-er7` 0.7.1
 

@@ -41,7 +41,7 @@
     { name: 'write_a_policy', shows: 'Three ways to say what to redact — in Rust, from a file, or by extending a built-in.' },
     { name: 'reject_by_default', shows: 'The other posture: reject every value, with keep rules accepting what a test needs.' },
     { name: 'pseudonyms_and_linkage', shows: 'Why an identifier becomes a pseudonym rather than a blank, and what that costs.' },
-    { name: 'read_the_report', shows: 'The audit trail: one row per position changed, and no values in it.' },
+    { name: 'read_the_report', shows: 'One row per edit, with the path and action taken.' },
     { name: 'redact_absent_empty_null', shows: 'The three states HL7® keeps apart, and why redaction leaves two of them alone.' },
     { name: 'date_shift_with_a_custom_action', shows: 'A per-patient date shift built entirely on Action::custom — why there is no built-in ninth action for it.' }
   ];
@@ -167,22 +167,21 @@ println!("{}", message.to_er7());`}</code></pre>
       <a href={`${crate.repository}/spec/05-built-in-policies/index.md`}>normative policy table</a>).
     </p>
     <p>
-      <strong>What this covers.</strong> Redaction is positional. It changes the positions a rule
-      names, plus repeats of their values elsewhere while the known-value sweep is on. Everything
-      else passes through unchanged: free text in <code>NTE-3</code> or <code>OBX-5</code>, a site's
-      own <code>Z</code> segments, an identifier in a field no rule names. That holds unless the
-      policy rejects by default. Before relying on a redaction inside your trust boundary, read what
-      is left with <code>er7-redact --uncovered samples/adt_a08.er7</code>.
+      <strong>Check the gaps.</strong> Run <code>er7-redact --uncovered samples/adt_a08.er7</code>
+      to list positions with text that no rule names. A note in <code>NTE-3</code> can appear
+      here even if the known-value sweep changes the entire note because it repeats a name
+      from <code>PID-5</code>. A name found only in the note can survive the default policy.
     </p>
   </div>
 
   <h3>2. Check what it did</h3>
   <pre><code>{`er7-redact --report samples/adt_a08.er7`}</code></pre>
-  <pre><code>{`PID[1]-3[1].1.1  pseudonym
-PID[1]-5[1].1.1  replace REDACTED
-PID[1]-5[1].2.1  replace REDACTED
-PID[1]-5[1].3.1  replace REDACTED
-PID[1]-7[1].1.1  first 4`}</code></pre>
+  <p>First five of 51 edits</p>
+  <pre><code>{`PID[1]-3[1].1.1   pseudonym
+PID[1]-3[2].1.1   pseudonym
+PID[1]-5[1].1.1   replace REDACTED
+PID[1]-5[1].2.1   replace REDACTED
+PID[1]-5[1].3.1   replace REDACTED`}</code></pre>
   <div class="prose">
     <p>
       Each row records one edit. Two edits to the same position can cancel each other out.
@@ -246,10 +245,9 @@ er7-redact --policy de-identify.policy message.er7`}</code></pre>
   <pre><code>{`er7-redact --all-but-the-header message.er7`}</code></pre>
   <div class="prose">
     <p>
-      Invert the posture: <strong>reject by default</strong>, keep the <code>MSH</code> header so the
-      message stays routable, and name what to accept. This is the only thing that covers a local
-      <code>Z</code> segment nobody has documented, and the only honest answer to &ldquo;is there
-      anything else in there?&rdquo;.
+      This policy <strong>rejects by default</strong>, covering unfamiliar fields and local
+      <code>Z</code> segments. It keeps the <code>MSH</code> header, which can contain identifiers.
+      Review the header and any positions you explicitly keep.
     </p>
   </div>
   <pre><code>{`let policy = Policy::all_but_the_header()
@@ -317,18 +315,17 @@ NTE-3    clear              # free text, where identifiers hide
 
 accept                      # ...or "reject ACTION" for the other posture
 unrecognised  refuse        # a payload that is not ER7 fails the run
-known-values on             # sweep every repeat of a value already redacted`}</code></pre>
+known-values on             # look for qualifying repeats in other fields`}</code></pre>
   <div class="prose">
     <p>
-      One rule per line: a path, whitespace, an action. Blank lines are ignored, <code>#</code>
-      starts a comment, and rules apply <strong>in order</strong>. Four reserved first words —
-      <code>accept</code>, <code>reject</code>, <code>unrecognised</code>, and
-      <code>known-values</code> — set what the policy does by default rather than naming a
-      position, and a policy written back out states all of them, so a reader never has to infer
-      which default was the quiet one.
+      Each rule has a path and an action. Rules apply <strong>in order</strong>.
+      In a policy file <code>#</code> starts a comment, even after <code>mask</code>.
+      Use <code>mask X</code> for the same mask in a file and an inline rule.
+      The final three lines select the posture (<code>accept</code> or <code>reject</code>),
+      how to handle unrecognised payloads and whether to check for known values.
     </p>
     <p>
-      <code>known-values on</code> (the default) looks for a named value in other eligible
+      <code>known-values on</code> (the default) looks for values changed by rules in other eligible
       leaves of the same message. After lowercasing, the value must have at least three
       Unicode scalar values and match a whole word. For example, <code>示例甲</code>
       matches inside <code>«示例甲»</code>. A repeat in <code>示例甲後</code> survives
@@ -385,15 +382,12 @@ known-values on             # sweep every repeat of a value already redacted`}</
   </div>
   <div class="callout">
     <p>
-      <strong>A pseudonym is not a cryptographic guarantee.</strong> It is a keyed hash that
-      preserves equality on purpose — that is what makes messages joinable, and it is also what
-      leaks. Anyone holding the key can invert the mapping by trying every candidate identifier, and
-      record numbers come from small spaces.
+      <strong>Pseudonyms preserve equality.</strong> Records with the same identifier can
+      still be linked. The keyed hash offers no cryptographic protection.
     </p>
     <p>
-      Use it inside your own trust boundary — test environments, reproductions, CI fixtures. For
-      data leaving it, use <code>clear</code> or <code>replace</code>, which leak nothing but the
-      fact that a value was there.
+      Use <code>clear</code> or <code>replace</code> where linkage is unnecessary. Other
+      positions can still carry identifying text. Use synthetic data in fixtures and bug reports.
     </p>
   </div>
 </section>

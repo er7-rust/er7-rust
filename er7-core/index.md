@@ -1,8 +1,17 @@
 # er7-core
 
-The logic of the [`er7`](../er7/index.md) crate, which re-exports everything
-here at its root. Code written as `er7::…` means the same items in
-`er7_core::…`.
+Parse, query, edit and write HL7® v2 messages in the ER7 pipe-hat encoding.
+This library has zero dependencies. Run `cargo add er7-core` to use it directly.
+See [how to verify the dependency tree](../docs/core-dependencies/index.md).
+
+```rust
+let message = er7_core::parse("MSH|^~\\&|LAB\rPID|1||||EXAMPLE^ELI")?;
+assert_eq!(message.query("PID-5.1")?.as_deref(), Some("EXAMPLE"));
+```
+
+The [`er7` facade](../er7/index.md) re-exports this API under `er7::`
+and adds optional modules. The [`er7-cli` package](../er7-cli/index.md)
+installs the command.
 
 **[website](https://er7-rust.github.io/)**
 •
@@ -13,20 +22,6 @@ here at its root. Code written as `er7::…` means the same items in
 **[crate](https://crates.io/crates/er7-core)**
 •
 **[email](mailto:joel@joelparkerhenderson.com)**
-
-Parse, query, edit, and write HL7® v2 messages in the **ER7** pipe-hat
-encoding — as a Rust library and a command-line tool, with zero
-dependencies.
-
-```
-MSH|^~\&|LAB|ACME|EHR|CLINIC|20260815081500||ORU^R01^ORU_R01|MSG00042|P|2.5
-PID|1||444333222^^^ACME&1.2.840.114398.1.100&ISO^MR||EVERYWOMAN^EVE^E||19620320|F
-OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F
-```
-
-ER7 is compact, ubiquitous, and unforgiving: a value's meaning comes
-entirely from its position, so one misplaced `|` silently shifts everything
-after it. This crate makes that structure explicit and keeps it intact.
 
 ## Contents
 
@@ -42,7 +37,7 @@ after it. This crate makes that structure explicit and keeps it intact.
 ## Install
 
 ```sh
-cargo add er7
+cargo add er7-core
 ```
 
 The command-line tool is the separate [`er7-cli`](../er7-cli/index.md)
@@ -55,62 +50,31 @@ cargo install er7-cli          # any platform with Rust
 
 ## Command line
 
-```sh
-# Show every value with the HL7 path that names it
-er7 samples/oru_r01.er7
+From the `er7-core` directory, run `er7 samples/oru_r01.er7` to see the
+whole outline. Pick a label and pass it back as a query. For example,
+the second observation has a name and a value.
+
+```console
+$ er7 -q 'OBX[2]-3.2' -q 'OBX[2]-5' samples/oru_r01.er7
+Triglycerides
+102
 ```
 
-```
-MSH-1       |
-MSH-2       ^~\&
-MSH-3       LAB
-MSH-9.1     ORU
-MSH-9.2     R01
-MSH-9.3     ORU_R01
-MSH-10      MSG00042
-MSH-11      P
-MSH-12      2.5
-PID-3.1     444333222
-PID-3.4.1   ACME
-PID-3.4.2   1.2.840.114398.1.100
-PID-5.1     EVERYWOMAN
-PID-5.2     EVE
-PID-13[1]   555-555-1111
-PID-13[2]   555-555-2222
-OBX[1]-3.2  Cholesterol
-OBX[1]-5    187
-OBX[2]-3.2  Triglycerides
-```
-
-Every label in that outline (except one marked `!`, for a malformed segment name) is a valid query, so you can read a path off the
-output and paste it straight back in:
-
-```sh
-# Pull out specific values
-er7 --query PID-5.1 --query OBX-5 samples/oru_r01.er7
-
-# Show text exactly as sent, without decoding escape sequences
-er7 --raw --query OBX-5 samples/oru_r01.er7
-
-# Rewrite as canonical ER7, with line feeds so a terminal can show it
-er7 --normalize --terminator lf samples/oru_r01.er7
-
-# Read a batch file, take its second message, cap input size
-cat samples/batch.er7 | er7 --max-bytes 65536 --message 2
-```
-
-`er7 --help` lists the rest, including `--max-bytes <BYTES>` to refuse
-oversized streams before buffering them. The full contract is
-[spec §12](../er7-cli/spec/index.md).
+Labels starting with `!` mark malformed segment names that a query cannot
+address. See the [path tutorial](../docs/cli-paths/index.md) for an
+example of a value that appears one field earlier than expected.
 
 ## Library
+
+Run these snippets in order inside a function returning
+`Result<(), Box<dyn std::error::Error>>`.
 
 ```rust
 let text = "MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260815081500||ORU^R01|MSG00042|P|2.5\r\
             PID|1||444333222^^^ACME^MR||EVERYWOMAN^EVE^E||19620320|F\r\
             OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|||||F";
 
-let message = er7::parse(text)?;
+let mut message = er7_core::parse(text)?;
 
 assert_eq!(message.control_id().as_deref(), Some("MSG00042"));
 assert_eq!(message.query("PID-5.1")?.as_deref(), Some("EVERYWOMAN"));
@@ -151,7 +115,7 @@ There is a runnable program for each of these in
 - **Delimiters from the message**: MSH-1 and MSH-2 are read, never assumed,
   including the truncation character HL7 v2.7 added. A message that uses
   `#*!?@` parses as happily as one that uses `|^~\&`.
-- **Round trip, byte for byte**: text is stored exactly as it arrived and
+- **Round trip, byte for byte**: canonical input is stored as it arrived and
   decoded only when you ask for a value, so a message survives a trip
   through this crate unchanged — unusual delimiters, unknown segments,
   empty positions, escape sequences and all.
@@ -170,16 +134,19 @@ There is a runnable program for each of these in
   messages come out one at a time, as borrowed slices of the input
   (`split_messages`) or streamed from a `BufRead` without holding the
   whole file in memory (`read_messages`).
-- **Nothing fails except a missing header**: unknown segments, local `Z`
-  segments, ragged field counts, and stray positions are data, not errors.
+- **Parsing** requires a usable header. Unknown segments, local `Z`
+  segments and ragged field counts are preserved.
+- **Structural checks** are optional. After editing or deserializing a
+  tree, call [`Message::validate`](spec/05-value-tree/index.md#56-structural-validation)
+  to check its delimiters, segment names and raw leaf text.
 
 ## What it deliberately does not do
 
 This crate is an **encoding, not a dictionary**. It does not know which
 fields a segment has, what data type each carries, which message structures
 exist, or what any code table means — all of that is version-specific and
-belongs in a layer above. It performs no validation, and no transport
-(MLLP framing is a separate concern).
+belongs in a layer above. Profile validation and transport
+(including MLLP framing) are separate concerns.
 
 The one exception is a handful of `MSH` accessors — `message_code`,
 `trigger_event`, `message_structure`, `control_id`, `version` — because
@@ -189,18 +156,10 @@ moved in any HL7 v2 release. The reasoning, and what was declined, is in
 
 ### The crate family
 
-`er7` is the bottom of a stack; each layer above it is a separate crate, so
-a caller pays only for what they use.
-
-| Crate | Adds |
-| ----- | ---- |
-| [`er7-redact`](https://crates.io/crates/er7-redact) | redaction: remove patient detail without changing the shape of the message |
-| [`serde-er7`](https://crates.io/crates/serde-er7) | Serde support, so a message tree can travel as JSON, YAML, or any other format |
-| [`hl7-2-from-er7-into-xml`](https://crates.io/crates/hl7-2-from-er7-into-xml) / [`hl7-2-from-er7-into-json`](https://crates.io/crates/hl7-2-from-er7-into-json) | the HL7 v2.5 dictionary: data types, message structures, and a renderer |
-
-All four are presented together at
-<https://er7-rust.github.io/ecosystem/>, and the boundary between them is
-[spec §1.3.1](spec/01-purpose-and-scope/index.md).
+The [crate selector](../docs/which-crate/index.md) covers the facade,
+redaction, Serde, synthetic messages and command-line tools. The
+[family table](spec/01-purpose-and-scope/index.md#131-where-the-rest-lives--the-crate-family)
+lists their dependencies.
 
 ## Documentation
 

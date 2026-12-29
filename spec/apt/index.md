@@ -24,6 +24,9 @@ verified in CI.**
   previous `.deb` releases from `origin/main`
   (`dpkg-scanpackages --multiversion`), and generates a flat DEB822 repository
   (`Suites: ./`, `Origin: er7-rust`, `Label: er7-rust`) in `er7-rust/apt`.
+  Start from an empty staging directory or a clean checkout of the same
+  repository. Bring it up to date before building. Reject local changes,
+  including stray packages, so a previous build cannot silently enter the index.
 - **A3** Repository metadata (`Release.gpg` and `InRelease`) is signed with the
   OpenPGP Ed25519 key `82BF111F447042D14B08AF68D2724C1A0E3153FD` (exported as
   `er7.asc` or `er7-redact.asc` for the most recently published package),
@@ -32,7 +35,10 @@ verified in CI.**
 - **A4** `bin/check-apt` and `bin/apt-selftest` verify the Cargo and `dist`
   metadata, multi-package `bin/cargo-dist-apt` execution, GPG signatures,
   SHA-256 package indexes, and absence of private key material in local and
-  hosted CI.
+  hosted CI. Verification uses an isolated GPG home. Every staged package
+  must appear exactly once in the index, with both architectures present for
+  each version. The package name, version, architecture, and dependency fields
+  must agree with the Debian archive.
 - **A5** Publishing is a release, so the maintainer scopes it
   ([GOVERNANCE](../../GOVERNANCE.md#release-authority)).
 

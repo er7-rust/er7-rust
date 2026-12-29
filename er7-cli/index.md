@@ -14,8 +14,11 @@ er7 fake                        # one synthetic ADT^A01, different each time
 er7 fake oru-r01 -c 10 -s 1     # ten results, repeatable
 ```
 
-Each `er7 fake` run has a random seed, and names it on standard error. Give that
-number to `--seed`, with the same kind and `--count`, to repeat the run exactly.
+Without `--seed`, `er7 fake` chooses a random seed and prints it to standard
+error. Use that seed, kind, count and release to repeat the run.
+
+[Find a misplaced field by path](../docs/cli-paths/index.md) walks through
+a synthetic message, including an escaped delimiter and an explicit null.
 
 `er7 -q` prints an explicit null (`""`, which tells the receiver to clear the
 stored value) as an empty line, the same as an empty value. Add `--raw` to see

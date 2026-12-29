@@ -19,7 +19,8 @@ produced by bin/cargo-dist-apt:
   - InRelease clearsigned body matches Release
   - every *.asc public key matches --fingerprint and verifies Release.gpg
     and InRelease via gpgv
-  - every stanza in Packages matches its .deb file size, SHA-256,
+  - every version covers both architectures, every .deb is indexed once,
+    and each stanza matches its .deb file size, SHA-256, version,
     architecture, libc6 dependency, package name, and trademark rules
 
 Usage:
@@ -302,7 +303,7 @@ def verify_repo(repo_dir: str, fingerprint: str, expected_origin: str, errors: l
             decomp = gzip.decompress(pkg_gz_bytes)
             if decomp != pkg_bytes:
                 errors.append("Packages.gz: decompressed content does not match Packages")
-        except OSError as exc:
+        except (EOFError, OSError) as exc:
             errors.append(f"Packages.gz: invalid gzip stream: {exc}")
 
     # Release checks.
@@ -358,6 +359,8 @@ def verify_repo(repo_dir: str, fingerprint: str, expected_origin: str, errors: l
     # Public key(s) and gpgv verification (agent-free).
     rel_gpg_path = os.path.join(repo_abs, "Release.gpg")
     with tempfile.TemporaryDirectory(prefix="er7-check-apt-") as tmpdir:
+        gpg = ["gpg", "--homedir", tmpdir, "--batch", "--no-autostart"]
+        gpgv = ["gpgv", "--homedir", tmpdir]
         for asc_name in asc_files:
             asc_path = os.path.join(repo_abs, asc_name)
             with open(asc_path, "r", encoding="utf-8", errors="replace") as fh:
@@ -367,7 +370,7 @@ def verify_repo(repo_dir: str, fingerprint: str, expected_origin: str, errors: l
                 continue
 
             res_show = subprocess.run(
-                ["gpg", "--batch", "--no-autostart", "--with-colons", "--show-keys", asc_path],
+                [*gpg, "--with-colons", "--show-keys", asc_path],
                 capture_output=True,
                 text=True,
             )
@@ -400,7 +403,7 @@ def verify_repo(repo_dir: str, fingerprint: str, expected_origin: str, errors: l
 
             keyring = os.path.join(tmpdir, f"{asc_name}.gpg")
             res_dearmor = subprocess.run(
-                ["gpg", "--batch", "--yes", "--no-autostart", "--dearmor", "-o", keyring, asc_path],
+                [*gpg, "--yes", "--dearmor", "-o", keyring, asc_path],
                 capture_output=True,
                 text=True,
             )
@@ -410,7 +413,7 @@ def verify_repo(repo_dir: str, fingerprint: str, expected_origin: str, errors: l
 
             if os.path.isfile(rel_gpg_path) and os.path.isfile(rel_path):
                 res_v = subprocess.run(
-                    ["gpgv", "--keyring", keyring, rel_gpg_path, rel_path],
+                    [*gpgv, "--keyring", keyring, rel_gpg_path, rel_path],
                     capture_output=True,
                     text=True,
                 )
@@ -418,7 +421,7 @@ def verify_repo(repo_dir: str, fingerprint: str, expected_origin: str, errors: l
                     errors.append(f"{asc_name}: gpgv failed on Release.gpg: {res_v.stderr.strip()}")
             if os.path.isfile(inrel_path):
                 res_iv = subprocess.run(
-                    ["gpgv", "--keyring", keyring, inrel_path],
+                    [*gpgv, "--keyring", keyring, inrel_path],
                     capture_output=True,
                     text=True,
                 )
@@ -431,6 +434,8 @@ def verify_repo(repo_dir: str, fingerprint: str, expected_origin: str, errors: l
         if not stanzas:
             errors.append("Packages: contains no package stanzas")
         allowed_pkgs = {deb for _, deb in EXPECTED_DEBS}
+        indexed = set()
+        architectures = {}
         for i, st in enumerate(stanzas, start=1):
             label = f"Packages stanza {i} ({st.get('Package', '?')} {st.get('Architecture', '?')})"
             pkg_name = st.get("Package", "")
@@ -445,20 +450,44 @@ def verify_repo(repo_dir: str, fingerprint: str, expected_origin: str, errors: l
             desc = st.get("Description", "")
             check_trademark_t1_t2(f"{label} Description", desc, errors)
 
-            filename = st.get("Filename", "")
-            if not filename:
-                errors.append(f"{label}: missing Filename")
+            version = st.get("Version", "")
+            seen = architectures.setdefault((pkg_name, version), set())
+            if arch in seen:
+                errors.append(f"{label}: duplicate architecture for version {version}")
+            seen.add(arch)
+
+            filename = st.get("Filename", "").removeprefix("./")
+            target_path = os.path.join(repo_abs, filename)
+            if filename not in deb_files or os.path.islink(target_path):
+                errors.append(f"{label}: Filename {filename!r} must name a repository .deb")
                 continue
-            target_path = os.path.normpath(os.path.join(repo_abs, filename))
-            if os.path.commonpath([repo_abs, target_path]) != repo_abs or not os.path.isfile(target_path):
-                errors.append(f"{label}: Filename {filename!r} does not resolve to a file inside repository")
+            if filename in indexed:
+                errors.append(f"{label}: duplicate Filename {filename!r}")
+            indexed.add(filename)
+            fields = ("Package", "Version", "Architecture", "Depends")
+            control = subprocess.run(
+                ["dpkg-deb", "--field", target_path, *fields],
+                capture_output=True, text=True,
+            )
+            records = parse_stanzas(control.stdout)
+            if control.returncode or len(records) != 1:
+                errors.append(f"{label}: cannot read {filename} control fields: {control.stderr.strip()}")
                 continue
+            for field in fields:
+                if not st.get(field) or st[field] != records[0].get(field):
+                    errors.append(f"{label}: {field} mismatch with {filename}")
             with open(target_path, "rb") as fh:
                 deb_raw = fh.read()
             if st.get("Size") != str(len(deb_raw)):
                 errors.append(f"{label}: Size={st.get('Size')!r} != actual {len(deb_raw)}")
             if st.get("SHA256") != sha256_bytes(deb_raw):
                 errors.append(f"{label}: SHA256={st.get('SHA256')!r} != actual {sha256_bytes(deb_raw)}")
+
+        for filename in sorted(set(deb_files) - indexed):
+            errors.append(f"Packages: unindexed file {filename}")
+        for (name, version), seen in architectures.items():
+            for arch in sorted({"amd64", "arm64"} - seen):
+                errors.append(f"Packages: {name} {version} missing {arch}")
 
 
 def main() -> int:

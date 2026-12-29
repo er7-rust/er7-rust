@@ -42,13 +42,19 @@ NTE-3    clear
 | `replace` | `REDACTED` | shorthand for `replace REDACTED` |
 | `replace NOT ON FILE` | `NOT ON FILE` | a name, where a placeholder reads better than a blank |
 | `mask` | `*********` | shorthand for `mask *` |
-| `mask #` | `#########` | a value whose length is wanted and whose content is not |
+| `mask X` | `XXXXXXXXX` | a value whose length is wanted and whose content is not |
 | `first 4` | `PATI` | a birth date reduced to its year |
 | `last 4` | `1234` | an account number reduced to the digits a human matches on |
 | `pseudonym` | `11a9d74f8a6a54a7` | an identifier that must stay linkable |
 
 Action names are case-insensitive; replacement text is taken as written.
 `first 0` and `last 0` are legal, and mean the same as `clear`.
+
+**A policy file and a quoted inline rule treat `#` differently.**
+In a file, `PID-3.1 mask #` starts a comment after `mask` and uses
+the default `*`. With `-r 'PID-3.1 mask #'`, the mask is literally
+`#`. The latter shows up as `<unwritable>` in `--show-policy`. Choose
+a character such as `X` if the policy needs to round-trip through a file.
 
 ### `clear` versus `null`
 
@@ -156,20 +162,19 @@ rule always replaces that field. A note containing the value may survive.
 Name a free-text field explicitly when it must be cleared regardless of
 spelling, length, or surrounding text.
 
-The match takes the **whole leaf**, with the same action the named
-position used — `NTE-3` loses the whole sentence, not just the name
-inside it, the same way every other action in this crate already works on
-a whole value rather than part of one.
+The match affects the **whole leaf**. The sweep normally uses the
+action that changed the named value. For `first N` and `last N`, it
+uses `replace REDACTED` to avoid retaining part of a note.
+
+To disable the sweep, include this line in the policy file.
 
 ```
 known-values off
 ```
 
-turns it off for a policy that should only ever redact by position. It is
-the fourth default line, always written by `--show-policy`, on the same
-"say so even when you mean the quiet answer" logic the other three
-follow. The normative text is D23,
-[spec §2.10](../../spec/02-redaction-model/index.md).
+`--show-policy` prints three default lines covering the posture
+(`accept` or `reject`), unrecognised payloads and known values.
+See [spec §2.10](../../spec/02-redaction-model/index.md).
 
 ## The built-in policies
 
@@ -230,28 +235,28 @@ They are the starting points, not the answers: `accept_all` is what you
 build a policy on top of, and `reject_all` is `all_but_the_header` without
 the one rule that keeps a message usable.
 
-## What the default deliberately leaves alone
+## Positions the default rules leave unnamed
 
-None of this is *named* by the default policy, and that has not changed —
-but "not named" and "untouched" stopped being the same thing once the
-known-values sweep shipped. Free text and `Z` segments are reachable when
-they happen to repeat a value the policy found at a named position; the
-rest are not, because their own values are not the kind a named position
-also holds.
+The sweep can change any eligible unnamed text position, even a set ID.
+If both `PID-3.1` and `OBX-1` contain `123`, the built-in policy
+pseudonymizes both. The position `OBX-1` still appears in `--uncovered`.
+A one-digit value cannot trigger a match.
 
 | Position | Why not named | Reachable by value? |
 | -------- | -------------- | -------------------- |
-| `NTE-3`, `OBX-5`, other free text | identifiers hide there constantly, and no positional rule can find them | yes, if the value repeats one from a named position — see above |
+| `NTE-3`, `OBX-5`, other free text | a rule for the position could discard a whole note or observation | yes, if the value repeats one from a named position — see above |
 | `PID-8`, `PID-10`, `PID-15`–`PID-17`, `PID-22` | sensitive, but not identifiers, and usually the point of the test. Quasi-identifiers in combination: in a small population, redact them too | only by coincidence |
 | `MSH-3`–`MSH-6` | organisational rather than personal, and often what makes a message reproducible | only by coincidence |
 | `Z` segments | local, so no position means anything a list could know | yes, same as free text |
 | `PID-3.2` and other identifier check digits | one derived digit, not an identifier by itself; add a `clear` rule if your senders send it | no — too short |
 | `GT1-47`, `MSH-8` | a coded contact reason, and the security field (some interfaces put a token there) | only by coincidence |
 | other dates (`MSH-7`, `EVN-2`, `OBR-7`, `OBX-14`) | event times, usually the point of the test | only by coincidence |
-| birth year of a patient over 89 | `first 4` keeps every year; add a `clear` rule where that matters | no |
-| set IDs (`PID-1`, `OBX-1`) | ordinal numbers, not data | no — too short to ever pass the minimum length |
+| set IDs (`PID-1`, `OBX-1`) | ordinal numbers, not data | yes, if long enough to match a known value |
 
-## The honest summary
+The default policy **does** name `PID-7`. Its `first 4` rule can leave
+the birth year visible. Use `clear` where the year must also go.
+
+## Reviewing a policy
 
 A policy is a list of positions somebody wrote down. It removes the values
 you name, in the positions you name, and reports what it did. Whether what

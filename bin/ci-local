@@ -244,12 +244,20 @@ if [ "$site" = "true" ] || [ "$docs" = "true" ] || [ "$scripts" = "true" ] || [ 
 fi
 
 if [ "$docs" = "true" ] || [ "$scripts" = "true" ] || [ "$ci" = "true" ] || [ "$rust" = "true" ]; then
-	run_step "dist" "$root/bin/check-dist"
+	# dist plan runs cargo metadata even without compiling anything.
+	if [ "$rust" = "true" ]; then
+		run_step "dist" "$root/bin/check-dist"
+	else
+		run_step "dist" "$root/bin/check-dist" --skip-plan
+	fi
 fi
 
 if [ "$scripts" = "true" ] || [ "$ci" = "true" ]; then
+	run_step "adoption-selftest" "$root/bin/adoption-selftest"
+	run_step "check-release-signers-selftest" "$root/bin/check-release-signers-selftest"
 	run_step "check-containers-selftest" "$root/bin/check-containers-selftest"
-	run_step "check-dist-selftest" "$root/bin/check-dist-selftest"
+	# The real workspace was checked above. Only run static mutations here.
+	run_step "check-dist-selftest" "$root/bin/check-dist-selftest" --skip-plan
 	if [ "${CI_LOCAL_IN_TEST_CI_LOCAL:-0}" != "1" ]; then
 		run_step "test-ci-local" "$root/bin/test-ci-local"
 	fi
@@ -323,7 +331,12 @@ if [ "$mode" = "full" ]; then
 	fi
 
 	if [ "$site" = "true" ]; then
-		run_step "site build" run_site_cmd build
+		if [ "$rust" = "true" ]; then
+			run_step "site build" run_site_cmd build
+		else
+			# The full site build compiles the WebAssembly demo with Cargo.
+			run_step "site prerender" run_site_cmd build:static
+		fi
 	fi
 fi
 

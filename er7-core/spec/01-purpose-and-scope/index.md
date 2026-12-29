@@ -25,6 +25,7 @@ presentation layer that adds no behaviour of its own.
 | Writing the tree back out, byte for byte | [§7](../07-writing/index.md) |
 | Reading values by HL7 path (`PID-5.1`, `OBX[2]-5`) | [§8](../08-paths-and-queries/index.md) |
 | Splitting batch files and concatenated messages | [§9](../09-batch-input/index.md) |
+| Optional structural checks on a message tree | [§5.6](../05-value-tree/index.md) |
 | Five `MSH` routing accessors | [§10](../10-msh-conveniences/index.md) |
 
 ## 1.3 Out of scope
@@ -34,7 +35,7 @@ This crate is an **encoding**, not a dictionary. **[R24]** It does not know:
 - which fields a given segment has, or what data type each one carries;
 - which message structures exist, or how segments group into them;
 - what any code-table value means;
-- whether a message is valid, complete, or acceptable;
+- whether a message meets a clinical or implementation profile;
 - how a message is framed on the wire (MLLP), or acknowledged.
 
 All of that is version-specific and belongs in a layer above. §10 is the
@@ -43,28 +44,26 @@ considered, are in [§18.1](../18-open-questions-and-divergences/index.md).
 
 ### 1.3.1 Where the rest lives — the crate family
 
-This crate is the bottom of a stack, and the layers above it are separate
-crates by design (R24, R25). **This subsection is the single source of
-truth for the family**; other documents in this repository link here rather
-than repeat it.
+The six published workspace crates share the same tree. `er7-core` owns
+the implementation. Its siblings can refer to that crate by the local
+name `er7` in their manifests. The public `er7` package is the facade.
 
-| Crate | Adds | Depends on |
-| ----- | ---- | ---------- |
-| [`er7-redact`](https://crates.io/crates/er7-redact) | removing patient detail from a message without changing its shape: a policy of HL7 paths and actions, stable pseudonyms, an audit report | `er7` |
-| [`serde-er7`](https://crates.io/crates/serde-er7) | `Serialize`/`Deserialize` for every type in the tree, so a message can flow through any Serde format | `er7`, `serde` |
-| [`hl7-2-from-er7-into-xml`](https://crates.io/crates/hl7-2-from-er7-into-xml), [`hl7-2-from-er7-into-json`](https://crates.io/crates/hl7-2-from-er7-into-json) | the HL7 v2.5 dictionary — data types, message structures, and a renderer | `er7` |
+| Crate | Role | Direct workspace dependencies |
+| ----- | ---- | ----------------------------- |
+| [`er7-core`](https://crates.io/crates/er7-core) | Parse, query, edit, check structure and write ER7 | None |
+| [`er7`](https://crates.io/crates/er7) | Re-export the core API and enable optional modules | `er7-core` by default, the four packages below via features |
+| [`er7-redact`](https://crates.io/crates/er7-redact) | Apply a redaction policy and report the changes | `er7-core` |
+| [`serde-er7`](https://crates.io/crates/serde-er7) | Provide Serde wrappers for the tree | `er7-core` |
+| [`er7-fake`](https://crates.io/crates/er7-fake) | Generate synthetic messages | `er7-core` |
+| [`er7-cli`](https://crates.io/crates/er7-cli) | Install the `er7` command | `er7-core`, `er7-fake` |
 
-The first two are maintained alongside this crate as sibling members of
-the same Cargo workspace, in the same repository; the dictionary crates
-are separate repositories in the
-[`er7-rust`](https://github.com/er7-rust) organisation, and their port
-onto `er7` is what [§16.3](../16-roadmap/index.md) records.
-
-Each of these is a crate rather than a feature of this one for the same
-reason: a caller who only routes messages should pay for nothing they do
-not use, and every optional dependency here would be an audit surface for
-everyone ([§15.3](../15-dependencies-and-build/index.md)). The family is
-presented together at <https://er7-rust.github.io/ecosystem/>.
+The dictionary and renderer crates
+[`hl7-2-from-er7-into-xml`](https://crates.io/crates/hl7-2-from-er7-into-xml)
+and [`hl7-2-from-er7-into-json`](https://crates.io/crates/hl7-2-from-er7-into-json)
+live in separate repositories. See [§16.3](../16-roadmap/index.md)
+and the [ecosystem guide](https://er7-rust.github.io/ecosystem/).
+Keeping these layers separate preserves the core's empty dependency
+table ([§15.3](../15-dependencies-and-build/index.md)).
 
 ## 1.4 Rule index (R1–R27)
 
@@ -98,7 +97,7 @@ test that enforces it.
 | R21 | `split_messages` starts a message at each `MSH` and drops batch envelope segments. | [§9](../09-batch-input/index.md) |
 | R22 | The MSH conveniences return `None` when the position is absent or empty. | [§10](../10-msh-conveniences/index.md) |
 | R23 | Exactly four error variants exist, arising from exactly two situations. | [§11](../11-error-handling/index.md) |
-| R24 | No dictionary, no validation, no transport. | [§1.3](index.md) |
+| R24 | No dictionary, profile validation or transport. | [§1.3](index.md) |
 | R25 | Zero runtime dependencies. | [§15](../15-dependencies-and-build/index.md) |
 | R26 | `Segment::first_value` decodes the first repetition and subcomponent of a field, treating an empty result as absent. | [§5.4](../05-value-tree/index.md) |
 | R27 | `read_messages` applies the same batch rules as `split_messages`, reading from a `BufRead` one message at a time rather than holding the whole input. | [§9.5](../09-batch-input/index.md) |

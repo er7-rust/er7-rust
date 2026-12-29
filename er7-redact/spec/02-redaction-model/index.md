@@ -281,9 +281,9 @@ was dropped is itself worth hiding.
 
 ## 2.9 What no rule names [D22]
 
-`Redactor::uncovered` reports every leaf that carries text and is named by
-no rule in the policy — the inverse of redaction: not what changed, but
-what a rule never looked at.
+`Redactor::uncovered` reports each eligible text leaf that no rule names.
+The known-value sweep can edit a leaf on this list. A named leaf can
+also stay unchanged, for example under a `keep` rule.
 
 ```rust
 pub fn uncovered(&self, message: &er7::Message) -> Vec<er7::Path>

@@ -4,31 +4,29 @@
 
 A walk-through using synthetic fixtures. The
 normative rules are in [`spec/`](../../spec/index.md); this page explains
-and illustrates them.
+and illustrates them. Run the Rust blocks in order inside a function
+returning `Result<(), Box<dyn std::error::Error>>` from the `er7-redact`
+directory. The examples use the files under `samples/`.
 
 ## 1. The shortest useful thing
 
 ```rust
 use er7_redact::{Policy, Redactor};
 
-let mut message = er7::parse(text)?;
+let text = std::fs::read_to_string("samples/adt_a08.er7")?;
+let mut message = er7::parse(&text)?;
 let report = Redactor::new(Policy::patient_identifiers()).redact(&mut message)?;
 
-println!("{}", message.to_er7());
-println!("{report}");
+assert_eq!(message.query("PID-5.1")?.as_deref(), Some("REDACTED"));
+assert_eq!(message.query("PID-7")?.as_deref(), Some("1961"));
 ```
 
-Three lines, and the two things you get back are the redacted message and
-a record of what changed. `Redactor::default()` is the same policy with the
-default pseudonym key, for when there is nothing to configure.
+The redactor edits the message in place and returns a record of its
+edits. `Redactor::default()` uses this policy and the default pseudonym key.
 
-**What this covers.** Redaction is positional. It changes the positions a
-rule names, plus repeats of their values elsewhere while the known-value
-sweep is on (§8). Everything else passes through unchanged: free text in
-`NTE-3` or `OBX-5`, a site's own `Z` segments, an identifier in a field no
-rule names. That holds unless the policy rejects by default (§5). Before
-relying on a redaction inside your trust boundary, read what is left with
-`er7-redact --uncovered samples/adt_a08.er7` (§7).
+Compare `--report` (§7) with `--uncovered` (§5) on the original fixture.
+An unnamed position may still change when the known-value sweep (§8)
+matches text there or when the policy rejects unnamed values.
 
 On the command line, start with a synthetic fixture:
 
@@ -46,24 +44,23 @@ never attach or commit a redacted real message.
 
 ## 2. What just happened
 
-The [built-in policy](../policies/index.md#the-built-in-policies) named
-seventy-seven positions across `PID`, `NK1`, `PV1`, `GT1`, `IN1`, `IN2`, and
-`MRG`, and
-applied an action to each:
+The [built-in policy](../policies/index.md#the-built-in-policies) names
+77 positions across `PID`, `NK1`, `PV1`, `GT1`, `IN1`, `IN2` and `MRG`.
+Here are four examples from `samples/adt_a08.er7`.
 
 | Went in | Came out | Action |
 | ------- | -------- | ------ |
-| `PID-3.1` `PATID1234` | `11a9d74f8a6a54a7` | `pseudonym` |
-| `PID-5` `EVERYWOMAN^EVE^E` | `REDACTED^REDACTED^REDACTED` | `replace` |
+| `PID-3[1].1` `PATID1234` | `11a9d74f8a6a54a7` | `pseudonym` |
+| `PID-5` `JONES^WILLIAM^A^III` | `REDACTED^REDACTED^REDACTED^REDACTED` | `replace` |
 | `PID-7` `19610615` | `1961` | `first 4` |
-| `PID-11` `12 ELM ST^^BOSTON^MA^02101` | `^^^^` | `clear` |
+| `PID-11` `1200 N ELM STREET^^GREENSBORO^NC^27401-1020` | `^^^^` | `clear` |
 
 What did **not** happen matters as much:
 
 - the message still parses, and every field still counts to the same
   place — `PID-3.4` is still the assigning authority;
-- `PID-8` (sex) and the `OBX` results are untouched, because they are not
-  identifiers and they are usually the reason the message is being shared;
+- `PID-8` stays `M` in this fixture. The policy leaves this position
+  unnamed. A sender can use other fields in ways the policy cannot predict.
 - nothing was added: a rule for a field the message does not carry did
   nothing at all.
 
@@ -72,7 +69,7 @@ What did **not** happen matters as much:
 A policy is an ordered list of rules. Build one in Rust:
 
 ```rust
-use er7_redact::{Action, Policy};
+use er7_redact::Action;
 
 let policy = Policy::accept_all()
     .with("PID-3.1", Action::Pseudonym)?
@@ -81,17 +78,12 @@ let policy = Policy::accept_all()
     .with("NTE-3", Action::Clear)?;
 ```
 
-…or read one from a file, which is what a team reviews in a pull request:
-
-```
-PID-3.1  pseudonym    # keep linkage, lose the record number
-PID-5    replace REDACTED
-PID-7    first 4
-NTE-3    clear        # free text, where identifiers hide
-```
+To load rules from a file, read the supplied sample. It includes
+additional rules and covers a different set of positions.
 
 ```rust
-let policy = Policy::parse(&std::fs::read_to_string("de-identify.policy")?)?;
+let file_policy = Policy::parse(&std::fs::read_to_string("samples/de-identify.policy")?)?;
+assert!(file_policy.rules.len() > policy.rules.len());
 ```
 
 The paths are `er7`'s, so everything that notation does works here: `OBX-5`
@@ -119,12 +111,14 @@ minor release
 repository that needs the exact same redaction next year should check the
 file in.
 
-In Rust, the same thing without the file:
+In Rust, extend the current built-in list directly. This follows changes
+to the list when you upgrade the crate.
 
 ```rust
-let policy = Policy::patient_identifiers()
+let extended = Policy::patient_identifiers()
     .with("NTE-3", Action::Clear)?
     .with("OBX-5", Action::Clear)?;
+assert_eq!(extended.rules.len(), Policy::patient_identifiers().rules.len() + 2);
 ```
 
 ## 5. When you do not trust the list
@@ -133,18 +127,22 @@ If the message is unfamiliar, invert the posture: **reject by default**,
 and name what to accept.
 
 ```rust
-let policy = Policy::all_but_the_header()   // MSH kept; everything else rejected
+let restricted = Policy::all_but_the_header()   // MSH kept; everything else rejected
     .with("OBX-2", Action::Keep)?
     .with("OBX-3", Action::Keep)?
     .with("OBX-5", Action::Keep)?;
+let mut copy = er7::parse(&text)?;
+Redactor::new(restricted).redact(&mut copy)?;
+assert_eq!(copy.query("ZPD-1")?.as_deref(), Some("REDACTED"));
 ```
 
 ```sh
 er7-redact --all-but-the-header message.er7
 ```
 
-This is the only way to cover a `Z` segment nobody has documented, and the
-only honest answer to "is there anything else in there?".
+This covers unfamiliar fields in local `Z` segments. Review the retained
+header separately. Keep `OBX-5` only if you intend to preserve observation
+values, which can include free text.
 
 A `keep` rule **accepts** the position it names; any other action
 **rejects** it. Where a position is named by both, the reject wins,
@@ -155,11 +153,9 @@ somebody got wrong, and redacting it is the direction that fails safely.
 leaves the message unroutable; it is rarely what you want on a message,
 and is the posture to reach for when nothing about the input is trusted.
 
-Either way, `--uncovered` (or `Redactor::uncovered` in Rust,
-[spec §2.9](../../spec/02-redaction-model/index.md)) answers the question
-this section is really asking: it lists every leaf a rule never named, so
-you can check a policy against a real message before trusting it, instead
-of trusting the list on faith. It also lists a non-standard segment name
+Under either posture, `--uncovered` (or `Redactor::uncovered` in Rust,
+[spec §2.9](../../spec/02-redaction-model/index.md)) lists unnamed text
+positions in the input. It also lists a non-standard segment name
 that no rule names, as a row with no field (`<segment-label-1>[1]`): the
 name itself may be sender text, such as a line broken off a note.
 
@@ -169,12 +165,12 @@ er7-redact --uncovered message.er7
 
 ## 6. Keeping the message joinable
 
-Clearing an identifier destroys the message as test data: nothing ties the
-patient here to the same patient in the next message. `pseudonym` replaces
-the identifier with a stable stand-in instead:
+If a test needs two occurrences of an identifier to remain linkable,
+`pseudonym` supplies a stable stand-in.
 
 ```rust
 let redactor = Redactor::new(Policy::patient_identifiers()).with_key(20260815);
+assert_eq!(redactor.key(), 20260815);
 ```
 
 Every message redacted with that key maps `PATID1234` to the same token.
@@ -183,11 +179,9 @@ different key changes every pseudonym, but that gives no assurance that two
 data sets cannot be linked: the fields left in place, such as dates,
 codes, and free text, can still join them.
 
-The cost is real and is worth reading before relying on it
-([spec §7.3](../../spec/07-pseudonyms/index.md)): a pseudonym preserves
-equality on purpose, and anyone who has the key can invert the mapping by
-trying every candidate identifier. Use it inside your own trust boundary;
-for data leaving it, `clear` or `replace`.
+The [pseudonym](../../spec/07-pseudonyms/index.md) exposes equality
+and offers no cryptographic protection. Use `clear` or `replace` when
+you do not need linkage.
 
 ## 7. Checking the work
 
@@ -195,9 +189,6 @@ for data leaving it, `clear` or `replace`.
 for change in &report.changes {
     println!("{} {}", change.path, change.action);
 }
-// PID[1]-3[1].1.1 pseudonym
-// PID[1]-5[1].1.1 replace REDACTED
-// PID[1]-7[1].1.1 first 4
 ```
 
 Each row records one edit. Two edits to the same position can cancel
@@ -220,14 +211,11 @@ no warning. Check the report even when standard error is empty.
 
 ## 8. What this does not do
 
-- It does not find an identifier written into free text **on first
-  mention**. `search_known_values` (on by default,
-  [spec §2.10](../../spec/02-redaction-model/index.md)) redacts a value
-  found at a named position wherever else it repeats, so `NTE-3` saying
-  "spoke with Mrs Everywoman" is caught once `EVERYWOMAN` has shown up
-  somewhere named — but a name that appears **only** in free text still
-  survives every positional policy, and the only current answers are
-  naming that position or rejecting by default.
+- The [known-value sweep](../../spec/02-redaction-model/index.md#210-known-values-wherever-they-appear-d23)
+  looks for whole-word matches of qualifying values changed by rules.
+  It can replace a whole note containing a repeated name. A name found
+  only in a note can survive the built-in policy. Name that position
+  explicitly or reject unnamed values by default.
 - It does not tell you the result is de-identified. That is a judgement
   about a whole data set, made by a person who is accountable for it.
 - It does not go back. There is no mapping table and no undo.

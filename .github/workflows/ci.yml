@@ -94,6 +94,10 @@ jobs:
       - run: cargo +stable rustdoc --locked -p er7-fake --lib -- -D warnings -D missing-docs
       - name: self-test the local CI scripts and pre-push hook
         run: bin/test-ci-local
+      - name: test the registry snapshot with offline fixtures
+        run: bin/adoption-selftest
+      - name: check release signer rotation with disposable keys
+        run: bin/check-release-signers-selftest
       - name: self-test the Homebrew formula generator
         run: bin/homebrew-formula-selftest
       - name: self-test the winget manifest generator
@@ -169,12 +173,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
-      # One invocation, not three: the siblings require the workspace's own
-      # er7 version, which crates.io does not have until it is published.
-      # Packaging them together lets Cargo verify each sibling against the
-      # packaged er7 instead (family-policy §1.6).
+      # Package all six together so siblings can resolve unpublished
+      # workspace dependencies from their archives (family policy §1.6).
       - run: cargo +stable package --locked -p er7 -p er7-core -p er7-redact -p serde-er7 -p er7-fake -p er7-cli
-      - name: test registry and archive source checks
+      - name: test package source and release profile checks
         run: python3 bin/check-packaged-consumer-selftest
       - name: build a consumer against the packaged crates
         run: bin/check-packaged-consumer
@@ -450,6 +452,11 @@ jobs:
           cache-dependency-path: er7-rust.github.io/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - name: Install the WebAssembly target
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.100.1
+          targets: wasm32-wasip1
       - run: pnpm build
 
   # Rootless Podman container build, offline rebuild, Trivy scan (non-Google DB),

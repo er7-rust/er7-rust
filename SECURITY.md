@@ -29,11 +29,9 @@ It is enabled as of 2026-08-26 — an earlier revision of this file offered
 it while the repository setting was still off, which was exactly the kind
 of unverified claim this project tries not to make. Enabled the same day,
 and verifiable from the repository's settings: dependency alerts,
-automated security fixes (Dependabot security PRs only —
-`.github/dependabot.yml` keeps routine version bumps off, mirroring the
-sibling repositories' security-only posture), and secret scanning — the
-policy behind that posture is
-[`spec/dependabot/index.md`](spec/dependabot/index.md).
+automated security fixes, and secret scanning. [Dependabot](spec/dependabot/index.md)
+also proposes weekly GitHub Actions updates. Cargo and npm entries suppress
+routine version bumps. The weekly container audit checks Fedora directly.
 
 A useful report contains:
 

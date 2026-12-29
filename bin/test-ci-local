@@ -47,6 +47,13 @@ assert_eq "$rust" "false" "docs-only rust"
 assert_eq "$docs" "true" "docs-only docs"
 assert_eq "$crates" "" "docs-only crates"
 
+for crate in er7 er7-core er7-redact serde-er7 er7-cli er7-fake; do
+	out=$(echo "$crate/SECURITY.md" | "$root/bin/ci-changes" --stdin --format=env)
+	eval "$out"
+	assert_eq "$rust" "false" "$crate security policy rust"
+	assert_eq "$docs" "true" "$crate security policy docs"
+done
+
 out=$(printf '%s\n' "er7-rust.github.io/src/routes/+page.svelte" | "$root/bin/ci-changes" --stdin --format=env)
 eval "$out"
 assert_eq "$rust" "false" "site-only rust"
@@ -88,6 +95,11 @@ out=$(printf '%s\n' "dist-workspace.toml" | "$root/bin/ci-changes" --stdin --for
 eval "$out"
 assert_eq "$ci" "true" "dist-workspace ci flag"
 assert_eq "$rust" "false" "dist-workspace rust"
+
+out=$(printf '%s\n' "allowed_signers" | "$root/bin/ci-changes" --stdin --format=env)
+eval "$out"
+assert_eq "$ci" "true" "allowed_signers triggers release checks"
+assert_eq "$rust" "false" "allowed_signers rust"
 
 out=$(printf '%s\n' "Containerfile" ".containerignore" "container-vuln-exceptions.json" | "$root/bin/ci-changes" --stdin --format=env)
 eval "$out"
@@ -137,6 +149,8 @@ list_smoke=$(CARGO_NEXTEST=0 "$root/bin/ci-local" --list)
 assert_contains "$list_smoke" "[trademarks]" "list smoke trademarks"
 assert_contains "$list_smoke" "[apt]" "list smoke apt"
 assert_contains "$list_smoke" "[dist]" "list smoke dist"
+assert_contains "$list_smoke" "[adoption-selftest]" "list smoke registry fixtures"
+assert_contains "$list_smoke" "[check-release-signers-selftest]" "list smoke signer rotation"
 assert_contains "$list_smoke" "[cargo fmt]" "list smoke fmt"
 assert_contains "$list_smoke" "[cargo clippy]" "list smoke clippy"
 assert_contains "$list_smoke" "smoke --lib" "list smoke unit tests"
@@ -148,6 +162,8 @@ list_fast=$(CARGO_NEXTEST=0 "$root/bin/ci-local" --fast --list)
 assert_contains "$list_fast" "[cargo doctests]" "list fast doctests"
 assert_contains "$list_fast" "[cargo rustdoc (er7)]" "list fast rustdoc"
 assert_contains "$list_fast" "[site check]" "list fast site check"
+list_full=$(CARGO_NEXTEST=0 "$root/bin/ci-local" --full --list)
+assert_contains "$list_full" "[site build]" "full run builds the WebAssembly demo"
 
 # 3. Docs-only zero-Cargo skip and kache sanitization in an isolated temp repo.
 doc_repo="$tmpdir/doc-repo"
@@ -174,14 +190,16 @@ cat >"$doc_repo/bin/check-apt" <<'EOF'
 #!/bin/sh
 exit 0
 EOF
+# An installed dist runs Cargo probes even when it only plans a build.
 cat >"$doc_repo/bin/check-dist" <<'EOF'
 #!/bin/sh
-exit 0
+if [ "${1:-}" != --skip-plan ]; then
+	cargo metadata --format-version 1 --all-features
+fi
 EOF
-cat >"$doc_repo/bin/check-dist-selftest" <<'EOF'
-#!/bin/sh
-exit 0
-EOF
+cp "$doc_repo/bin/check-dist" "$doc_repo/bin/check-dist-selftest"
+cp "$doc_repo/bin/check-apt" "$doc_repo/bin/adoption-selftest"
+cp "$doc_repo/bin/check-apt" "$doc_repo/bin/check-release-signers-selftest"
 cat >"$doc_repo/bin/check-containers-selftest" <<'EOF'
 #!/bin/sh
 exit 0
@@ -206,6 +224,14 @@ exit 0
 EOF
 chmod +x "$tmpdir/fake-bin/cargo"
 cp "$tmpdir/fake-bin/cargo" "$tmpdir/fake-bin/cargo-nextest"
+cat >"$tmpdir/fake-bin/pnpm" <<'EOF'
+#!/bin/sh
+echo "$1" >>"$PNPM_LOG"
+if [ "$1" = build ]; then
+	cargo build --target wasm32-wasip1
+fi
+EOF
+chmod +x "$tmpdir/fake-bin/pnpm"
 
 (
 	cd "$doc_repo"
@@ -217,7 +243,7 @@ cp "$tmpdir/fake-bin/cargo" "$tmpdir/fake-bin/cargo-nextest"
 	mkdir -p er7-fake
 	touch er7/src/lib.rs er7-bench/src/lib.rs er7-core/src/lib.rs docs/notes.md er7-fake/index.md er7-fake/README.md
 	git add er7-fake
-	git add er7 er7-bench er7-core docs README.md bin/ci-changes bin/ci-local bin/check-trademarks bin/check-links bin/check-cryptography bin/check-containers bin/check-apt bin/check-dist bin/check-dist-selftest bin/check-containers-selftest bin/test-ci-local
+	git add er7 er7-bench er7-core docs README.md bin/
 	git -c commit.gpgsign=false commit -q -m "baseline"
 
 	printf '# Updated docs\n' >docs/notes.md
@@ -226,6 +252,16 @@ cp "$tmpdir/fake-bin/cargo" "$tmpdir/fake-bin/cargo-nextest"
 	export PATH="$tmpdir/fake-bin:$PATH" CI_LOCAL_IN_TEST_CI_LOCAL=1 CARGO_NEXTEST=1 CARGO_LOG="$tmpdir/calls"
 	bin/ci-local --changed HEAD >/dev/null
 	[ ! -s "$CARGO_LOG" ] || fail "docs invoked Cargo: $(cat "$CARGO_LOG")"
+	echo change >dist-workspace.toml
+	bin/ci-local --changed HEAD >/dev/null
+	[ ! -s "$CARGO_LOG" ] || fail "config invoked Cargo: $(cat "$CARGO_LOG")"
+
+	mkdir -p er7-rust.github.io
+	echo change >er7-rust.github.io/index.md
+	export PNPM_LOG="$tmpdir/pnpm"
+	bin/ci-local --changed HEAD --full >/dev/null
+	grep -qx 'build:static' "$PNPM_LOG" || fail "missing site prerender"
+	[ ! -s "$CARGO_LOG" ] || fail "site invoked Cargo: $(cat "$CARGO_LOG")"
 
 	empty_run() {
 		status=0
@@ -236,6 +272,7 @@ cp "$tmpdir/fake-bin/cargo" "$tmpdir/fake-bin/cargo-nextest"
 	}
 	echo change >er7-bench/src/lib.rs
 	empty_run --fast 0
+	grep -q '^metadata ' "$CARGO_LOG" || fail "Rust changes skipped dist plan"
 	echo change >er7/src/lib.rs
 	empty_run --smoke 0
 	empty_run --fast 4
@@ -268,6 +305,8 @@ cp "$doc_repo/bin/check-links" "$kache_repo/bin/check-links"
 cp "$doc_repo/bin/check-cryptography" "$kache_repo/bin/check-cryptography"
 cp "$doc_repo/bin/check-containers" "$kache_repo/bin/check-containers"
 cp "$doc_repo/bin/check-apt" "$kache_repo/bin/check-apt"
+cp "$doc_repo/bin/adoption-selftest" "$kache_repo/bin/adoption-selftest"
+cp "$doc_repo/bin/check-release-signers-selftest" "$kache_repo/bin/check-release-signers-selftest"
 cp "$doc_repo/bin/check-dist" "$kache_repo/bin/check-dist"
 cp "$doc_repo/bin/check-dist-selftest" "$kache_repo/bin/check-dist-selftest"
 cp "$doc_repo/bin/check-containers-selftest" "$kache_repo/bin/check-containers-selftest"

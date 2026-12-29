@@ -60,20 +60,30 @@ jobs:
             binary=er7-redact
           fi
           git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
-          git -c gpg.ssh.allowedSignersFile=allowed_signers verify-tag "$TAG"
+          python3 -I bin/check-release-signers HEAD --tag "$TAG"
           commit=$(git rev-parse "$TAG^{commit}")
           git merge-base --is-ancestor "$commit" HEAD
-          git show "$commit:$package/Cargo.toml" | grep -qx "version = \"$version\""
+          manifest_version=$(git show "$commit:$package/Cargo.toml" |
+            python3 -c 'import sys, tomllib; print(tomllib.load(sys.stdin.buffer)["package"]["version"])')
+          if [[ "$manifest_version" != "$version" ]]; then
+            echo "::error::$TAG names $package $manifest_version, expected $version"
+            exit 1
+          fi
           if git cat-file -e "$commit:dist-workspace.toml" 2>/dev/null; then
             has_dist=true
+          elif [[ "$package" == er7-redact ]]; then
+            echo "::error::$TAG predates cargo-dist and has no legacy archives"
+            exit 1
           else
             has_dist=false
           fi
-          echo "commit=$commit" >>"$GITHUB_OUTPUT"
-          echo "package=$package" >>"$GITHUB_OUTPUT"
-          echo "binary=$binary" >>"$GITHUB_OUTPUT"
-          echo "version=$version" >>"$GITHUB_OUTPUT"
-          echo "has_dist=$has_dist" >>"$GITHUB_OUTPUT"
+          {
+            echo "commit=$commit"
+            echo "package=$package"
+            echo "binary=$binary"
+            echo "version=$version"
+            echo "has_dist=$has_dist"
+          } >>"$GITHUB_OUTPUT"
 
   build:
     name: build ${{ matrix.target }}
@@ -220,7 +230,9 @@ jobs:
           mkdir -p dist-global
           cp "source/target/distrib/$PACKAGE-installer."* source/target/distrib/sha256.sum \
             "$RUNNER_TEMP/dist-manifest.json" dist-global/
-          (cd source && python3 ../tools/bin/third-party-notices "$PACKAGE") >"dist-global/$PACKAGE-THIRD-PARTY-NOTICES.txt"
+          # The generator locates Cargo.toml relative to its own path.
+          cp tools/bin/third-party-notices source/bin/
+          python3 source/bin/third-party-notices "$PACKAGE" >"dist-global/$PACKAGE-THIRD-PARTY-NOTICES.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: cargo-dist-global
@@ -260,7 +272,12 @@ jobs:
           BINARY: ${{ needs.verify.outputs.binary }}
           PACKAGE: ${{ needs.verify.outputs.package }}
           VERSION: ${{ needs.verify.outputs.version }}
-        run: >
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag
-          --title "$BINARY $VERSION"
-          --notes "The $BINARY command ($PACKAGE $VERSION). Includes prebuilt archives, cargo-dist installers, and licence notices."
+          HAS_DIST: ${{ needs.verify.outputs.has_dist }}
+        run: |
+          set -euo pipefail
+          notes="The $BINARY command ($PACKAGE $VERSION). Includes prebuilt archives and licence notices."
+          if [[ "$HAS_DIST" == true ]]; then
+            notes+=" Includes cargo-dist installers and the release manifest."
+          fi
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$BINARY $VERSION" --notes "$notes"

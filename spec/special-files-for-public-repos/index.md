@@ -33,6 +33,11 @@ and the canonical copy does not.
 
 ## Status in this repository
 
+Each published crate has a short `SECURITY.md` that links to the
+[workspace reporting policy](../../SECURITY.md#reporting-a-vulnerability)
+and identifies the synthetic details useful for that crate. The workspace
+policy defines reporting channels, supported versions, and disclosure timing.
+
 All of the above exist as of 2026-08-26. Two notes:
 
 - The root code of conduct uses Contributor Covenant 3.0. It includes

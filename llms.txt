@@ -9,7 +9,7 @@ addressed by absolute URL, so it resolves from anywhere, see the
 published site's own map at <https://er7-rust.github.io/llms.txt>.
 
 None of the crates include a data-type dictionary, message-structure
-grammars, or validation — that is a deliberate layer above, built by the
+grammars, or profile validation — that is a deliberate layer above, built by the
 sibling `hl7-rust` project. Absent, empty, and explicit null are three
 different facts a field can carry, and collapsing them is the most common
 way integration code corrupts a clinical record — read `er7/index.md`
@@ -67,7 +67,7 @@ endorsement by HL7.
 
 - [docs/index.md](docs/index.md): Index of onboarding guides for new Rust and HL7 v2 users.
 - [docs/getting-started/index.md](docs/getting-started/index.md): Five-minute walkthrough — pick a crate, parse, query, edit, and round-trip a message.
-- [docs/which-crate/index.md](docs/which-crate/index.md): Crate selector covering `er7`, `er7-redact`, `serde-er7`, and sibling dictionary crates.
+- [docs/which-crate/index.md](docs/which-crate/index.md): Choose among the six crates, combine Cargo features, or install the command.
 - [docs/hl7-v2-for-rust-developers/index.md](docs/hl7-v2-for-rust-developers/index.md): HL7 v2 and ER7 encoding concepts explained for Rust engineers.
 - [docs/glossary/index.md](docs/glossary/index.md): Glossary of HL7 v2, ER7, and crate-family terms.
 
@@ -96,4 +96,4 @@ endorsement by HL7.
 
 ## Optional
 
-- [https://github.com/hl7-rust/hl7-rust](https://github.com/hl7-rust/hl7-rust): The sibling repository holding the HL7 v2.5 dictionary layer built on top of er7 — a different repository, not this one.
+- [hl7-rust](https://github.com/hl7-rust/hl7-rust): The sibling repository holding the HL7 v2.5 dictionary layer built on top of er7 — a different repository, not this one.

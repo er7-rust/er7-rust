@@ -9,9 +9,62 @@ import unittest
 from unittest.mock import patch
 
 check = runpy.run_path(str(pathlib.Path(__file__).with_name("check-packaged-consumer")))
+site = runpy.run_path(str(pathlib.Path(__file__).with_name("check-site-examples")))
+
+
+class SiteVersions(unittest.TestCase):
+    def check_versions(self, released, pending):
+        source = f"""
+export const versions = {{ {released} 'er7-redact': '0.10.2', 'serde-er7': '0.7.1' }} as const;
+export const pendingVersions = {{ {pending} }} as const;
+export const cliVersion = '0.3.0';
+"""
+        workspace = {"er7": "0.9.0", "er7-redact": "0.10.2", "serde-er7": "0.7.1", "er7-cli": "0.3.0"}
+        validate = site["check_site_versions"]
+        with patch.dict(validate.__globals__, read_cargo_version=workspace.__getitem__):
+            return validate(source)
+
+    def test_before_and_after_publication(self):
+        archive, released = self.check_versions("er7: '0.8.0',", "er7: '0.9.0'")
+        self.assertEqual((archive["er7"], released["er7"]), ("0.9.0", "0.8.0"))
+        self.assertEqual(self.check_versions("er7: '0.9.0',", ""), (archive, archive))
+
+    def test_missing_or_inconsistent_versions_fail(self):
+        for released, pending in [
+            ("", "er7: '0.9.0'"),
+            ("er7: '0.8.0',", ""),
+            ("er7: '0.8.0',", "er7: '0.9.1'"),
+            ("er7: '0.9.0',", "er7: '0.9.0'"),
+            ("er7: '0.9.0',", "unknown: '1.0.0'"),
+        ]:
+            with self.subTest(released=released, pending=pending), self.assertRaises(SystemExit):
+                self.check_versions(released, pending)
+
+    def test_advertised_and_pending_sources_cannot_be_swapped(self):
+        packages = {"er7": "0.9.0"}
+        registry = {"source": "registry+https://github.com/rust-lang/crates.io-index"}
+        for version, correct, wrong in [("0.8.0", registry, {}), ("0.9.0", {}, registry)]:
+            entry = {"name": "er7", "version": version}
+            validate = site["check_example_sources"]
+            validate({"package": [entry | correct]}, {"er7": version}, packages)
+            with self.assertRaises(SystemExit):
+                validate({"package": [entry | wrong]}, {"er7": version}, packages)
 
 
 class PackageSource(unittest.TestCase):
+    def test_normalized_binary_manifest_requires_overflow_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = pathlib.Path(tmp) / "Cargo.toml"
+            enabled = "[profile.release]\noverflow-checks = true\n"
+            manifest.with_suffix(".toml.orig").write_text(enabled)
+            for invalid in ("", enabled.replace("true", "false"), enabled.replace("release", "dev")):
+                with self.subTest(manifest=invalid):
+                    manifest.write_text(invalid)
+                    with self.assertRaisesRegex(SystemExit, "overflow-checks"):
+                        check["assert_binary_profile"](manifest)
+            manifest.write_text(enabled)
+            check["assert_binary_profile"](manifest)
+
     def test_only_an_absent_version_allows_the_local_patch(self):
         index = (
             b'{"name":"er7-core","vers":"0.5.0","yanked":true}\n'

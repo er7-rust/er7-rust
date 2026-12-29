@@ -34,8 +34,8 @@
 #   PKG_NAME            Fallback package name if --pkg-name is omitted.
 #   DIST_TAG            Fallback release tag if --tag is omitted.
 #   APT_DIR             Directory where `.deb` files are built and staged
-#                       (default: `target/apt`). It becomes a Git repository of
-#                       its own, so never point it at your project.
+#                       (default: `target/apt`). Use an empty directory or
+#                       a clean main checkout of REPO_URL.
 #   GIT_HOST            Git hosting domain (default: parsed from Cargo.toml's
 #                       `repository` field, falling back to `github.com`).
 #   REPO_URL            Full Git remote URL to push the APT repository to
@@ -59,13 +59,12 @@
 #   1. Checks that every prerequisite is installed, and that the GPG secret key
 #      exists, then lists everything missing before doing any work.
 #   2. Reads the package name and version from `cargo dist plan`.
-#   3. Runs `cargo dist build` for amd64 and arm64 Linux, then packages those
+#   3. Checks the staging directory and restores published files from origin/main.
+#   4. Runs `cargo dist build` for amd64 and arm64 Linux, then packages those
 #      same binaries into `.deb` files in `$APT_DIR` with `cargo deb --no-build`.
 #      Library dependencies are detected only where dpkg-shlibdeps can find
 #      the target's libraries, so check `Depends` for cross-compiled packages,
 #      and for every package built on macOS.
-#   4. Fetches the existing `origin/main` history (if present) and restores older
-#      `.deb` files so previous releases remain installable.
 #   5. Exports `<deb>.asc` and generates `README.md` and `index.html` with
 #      DEB822 `.sources` install instructions and a list of all `.deb` files.
 #      <deb> is the Debian package name, which also names the `.deb` files: it
@@ -431,42 +430,43 @@ verify_deb_files() {
     die "Error: no .deb files found in $APT_DIR"
 }
 
-# Initialize Git on 'main', preserve commit history, and restore older .deb files
-restore_git_history() {
-    git init -b main
-
-    # An earlier run leaves the remote configured, so update it in that case
-    if git remote get-url origin >/dev/null 2>&1; then
-        git remote set-url origin "$REPO_URL"
-    else
+# Start with the published tree, including earlier public key URLs. Never
+# sign files left behind by an interrupted build or discard local edits.
+restore_git_history() (
+    cd "$APT_DIR"
+    if [ ! -d .git ]; then
+        contents=$(ls -A)
+        [ -z "$contents" ] || die "APT_DIR must be empty or a clean checkout: $APT_DIR"
+        git init -b main
         git remote add origin "$REPO_URL"
     fi
+    [ "$(git config --get remote.origin.url)" = "$REPO_URL" ] ||
+        die "APT_DIR origin does not match REPO_URL"
+    [ "$(git symbolic-ref --short HEAD)" = main ] || die "APT_DIR must be on main"
+    changes=$(git status --porcelain --untracked-files=all --ignored)
+    [ -z "$changes" ] || die "APT_DIR must be clean before publishing: $APT_DIR"
 
-    # Status 2 means the remote has no 'main' yet. Any other failure must stop
-    # the run; otherwise older releases could be left out of the index.
     status=0
     git ls-remote --exit-code --heads origin main >/dev/null || status=$?
     case $status in
-        0) ;;
-        2) return 0 ;;
+        0)
+            git fetch origin refs/heads/main:refs/remotes/origin/main
+            if git rev-parse --verify -q HEAD >/dev/null; then
+                git merge-base --is-ancestor HEAD origin/main ||
+                    die "APT_DIR has unpublished commits"
+                git merge --ff-only origin/main
+            else
+                git checkout -B main origin/main
+            fi
+            ;;
+        2)
+            if git rev-parse --verify -q HEAD >/dev/null; then
+                die "APT_DIR has history but origin has no main branch"
+            fi
+            ;;
         *) die "Cannot read $REPO_URL; check that it exists and you have access" ;;
     esac
-
-    # Move HEAD to the published history without touching the new files
-    git fetch origin main
-    git reset --soft origin/main
-
-    # Restore every published .deb that isn't already here. Filter by name,
-    # because `git ls-tree` doesn't expand wildcards.
-    git ls-tree -r --name-only origin/main | while IFS= read -r deb; do
-        case $deb in
-            *.deb) [ -e "$deb" ] || git checkout origin/main -- "$deb" ;;
-        esac
-    done
-
-    # Unstage everything, so the index matches the published commit
-    git reset
-}
+)
 
 # Export the GPG public key and generate README.md and index.html
 generate_docs() {
@@ -635,12 +635,12 @@ main() {
     preflight
     resolve_config
     mkdir -p "$APT_DIR"
+    restore_git_history
     build_packages
 
     # Everything from here on works inside the APT repository
     cd "$APT_DIR"
     verify_deb_files
-    restore_git_history
     drop_crate_named_debs
     generate_docs
     generate_apt_metadata

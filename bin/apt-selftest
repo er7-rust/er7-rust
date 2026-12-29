@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tests bin/check-apt and bin/cargo-dist-apt end-to-end across two sequential
+# Tests bin/check-apt and bin/cargo-dist-apt end-to-end across sequential
 # package releases (er7-cli -> er7, er7-redact -> er7-redact) in an isolated
 # temporary directory with an ephemeral OpenPGP Ed25519 key and local bare Git
 # remote.
@@ -273,15 +273,21 @@ chmod 0755 "$tmp/shim-bin/rustc" "$tmp/shim-bin/zig" "$tmp/shim-bin/cargo"
 command -v dpkg-deb >/dev/null 2>&1 || fail "dpkg-deb not installed"
 command -v dpkg-scanpackages >/dev/null 2>&1 || fail "dpkg-scanpackages not installed"
 
-# Run 1: er7-cli (Debian package name: er7).
-(
+# Use the same versions as the manifests read by the Cargo shim.
+cli_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' er7-cli/Cargo.toml)
+redact_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' er7-redact/Cargo.toml)
+
+publish_fixture() (
     cd "$tmp/proj"
     PATH="$tmp/shim-bin:$PATH" \
     GIT_CONFIG_GLOBAL="$tmp/home/.gitconfig" \
     APT_DIR="$tmp/apt" \
     REPO_URL="$tmp/remote-apt.git" \
-        "$root/bin/cargo-dist-apt" --gpg-key-id "$fpr" --tag er7-cli-v0.3.0 >/dev/null 2>&1
-) || fail "cargo-dist-apt failed for er7-cli-v0.3.0"
+        "$root/bin/cargo-dist-apt" --gpg-key-id "$fpr" --tag "$1"
+)
+
+# Run 1: er7-cli (Debian package name: er7).
+publish_fixture "er7-cli-v$cli_version" >/dev/null || fail "cargo-dist-apt failed for er7-cli"
 
 grep -q 'sudo apt install er7$' "$tmp/apt/README.md" || fail "README.md missing 'sudo apt install er7'"
 grep -q 'sudo apt install er7<' "$tmp/apt/index.html" || fail "index.html missing 'sudo apt install er7'"
@@ -289,24 +295,25 @@ grep -q 'https://er7-rust.github.io/apt/er7.asc' "$tmp/apt/README.md" || fail "R
 "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "$fpr" >/dev/null ||
     fail "check-apt --verify-repo failed after er7-cli release"
 
-# Run 2: wipe APT_DIR so older er7-cli .debs MUST be restored from origin/main.
-rm -rf "$tmp/apt"
-(
-    cd "$tmp/proj"
-    PATH="$tmp/shim-bin:$PATH" \
-    GIT_CONFIG_GLOBAL="$tmp/home/.gitconfig" \
-    APT_DIR="$tmp/apt" \
-    REPO_URL="$tmp/remote-apt.git" \
-        "$root/bin/cargo-dist-apt" --gpg-key-id "$fpr" --tag er7-redact-v0.10.2 >/dev/null 2>&1
-) || fail "cargo-dist-apt failed for er7-redact-v0.10.2"
+# A leftover package must never get indexed on a later run.
+cp "$tmp/apt/er7_${cli_version}_amd64.deb" "$tmp/apt/stray.deb"
+if publish_fixture "er7-redact-v$redact_version" >"$tmp/log" 2>&1; then
+    fail "published leftover staging files"
+fi
+grep -q 'clean' "$tmp/log" || fail "unexpected staging failure"
+[ "$(git -C "$tmp/remote-apt.git" rev-list --count main)" = 1 ] || fail "dirty stage changed remote"
+rm "$tmp/apt/stray.deb"
 
-for deb in \
-    er7_0.3.0_amd64.deb \
-    er7_0.3.0_arm64.deb \
-    er7-redact_0.10.2_amd64.deb \
-    er7-redact_0.10.2_arm64.deb; do
-    [ -f "$tmp/apt/$deb" ] || fail "missing $deb after second release"
+# Run 2: start fresh so all er7 files must come from origin/main.
+mv "$tmp/apt" "$tmp/first"
+publish_fixture "er7-redact-v$redact_version" >/dev/null || fail "cargo-dist-apt failed for er7-redact"
+
+for arch in amd64 arm64; do
+    deb="er7_${cli_version}_$arch.deb"
+    cmp "$tmp/first/$deb" "$tmp/apt/$deb" || fail "changed $deb during second release"
+    [ -f "$tmp/apt/er7-redact_${redact_version}_$arch.deb" ] || fail "missing er7-redact for $arch"
 done
+cmp "$tmp/first/er7.asc" "$tmp/apt/er7.asc" || fail "lost the er7 public key"
 grep -qx 'Package: er7' "$tmp/apt/Packages" || fail "Packages missing Package: er7"
 grep -qx 'Package: er7-redact' "$tmp/apt/Packages" || fail "Packages missing Package: er7-redact"
 commits=$(git -C "$tmp/remote-apt.git" rev-list --count main)
@@ -315,7 +322,28 @@ commits=$(git -C "$tmp/remote-apt.git" rev-list --count main)
 "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "$fpr" >/dev/null ||
     fail "check-apt --verify-repo failed after er7-redact release"
 
+# Verification must work without the caller's GPG home.
+GNUPGHOME="$tmp/nonexistent/home" "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "$fpr" >/dev/null ||
+    fail "check-apt used the caller's GPG home"
+
 # Negative --verify-repo tests.
+cp "$tmp/apt/er7_${cli_version}_amd64.deb" "$tmp/apt/stray.deb"
+if "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "$fpr" >"$tmp/log" 2>&1; then
+    fail "check-apt accepted an unindexed package"
+fi
+grep -q 'stray.deb' "$tmp/log" || fail "unindexed file not identified"
+rm "$tmp/apt/stray.deb"
+
+# Check the stanza diagnostics independently of the Release checksum failure.
+cp -R "$tmp/apt" "$tmp/apt-bad-arch"
+sed 's/^Architecture: arm64$/Architecture: amd64/' "$tmp/apt/Packages" >"$tmp/apt-bad-arch/Packages"
+if "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt-bad-arch" --fingerprint "$fpr" >"$tmp/log" 2>&1; then
+    fail "check-apt accepted conflicting architectures"
+fi
+for reason in 'duplicate' 'missing arm64' 'Architecture mismatch'; do
+    grep -q "$reason" "$tmp/log" || fail "missing diagnostic: $reason"
+done
+
 cp -R "$tmp/apt" "$tmp/apt-bad-pkg"
 printf '\n# tamper\n' >>"$tmp/apt-bad-pkg/Packages"
 if "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt-bad-pkg" --fingerprint "$fpr" >/dev/null 2>&1; then
@@ -331,5 +359,19 @@ printf '%s\n' '-----BEGIN PGP PRIVATE KEY BLOCK-----' >>"$tmp/apt-privkey/er7-re
 if "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt-privkey" --fingerprint "$fpr" >/dev/null 2>&1; then
     fail "check-apt accepted private key marker"
 fi
+
+# Run 3: reuse the clean but behind checkout and publish another CLI version.
+# Both earlier releases must survive the fast-forward and multiversion scan.
+mv "$tmp/apt" "$tmp/second"
+mv "$tmp/first" "$tmp/apt"
+next_version=$(echo "$cli_version" | awk -F. '{ print $1 "." $2 "." ($3 + 1) }')
+sed -i.bak "s/^version = .*/version = \"$next_version\"/" "$tmp/proj/er7-cli/Cargo.toml"
+publish_fixture "er7-cli-v$next_version" >/dev/null || fail "reusing clean APT_DIR failed"
+for deb in "$tmp/second/"*.deb; do
+    cmp "$deb" "$tmp/apt/${deb##*/}" || fail "changed an earlier release"
+done
+[ "$(grep -c '^Package: ' "$tmp/apt/Packages")" = 6 ] || fail "expected three pairs of packages"
+"$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "$fpr" >/dev/null ||
+    fail "multi-version repository verification failed"
 
 echo "apt-selftest: ok"

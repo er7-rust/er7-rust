@@ -6,6 +6,7 @@
       "type": "lldb",
       "request": "launch",
       "cargo": {
+        "env": { "RUSTC_WRAPPER": "", "RUSTC_WORKSPACE_WRAPPER": "" },
         "args": ["build", "--locked", "-p", "er7-cli", "--bin", "er7",
                  "--config", "profile.dev.debug=\"full\""],
         "filter": { "name": "er7", "kind": "bin" }

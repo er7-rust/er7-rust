@@ -29,14 +29,13 @@ on it — to four audiences, in this order of priority:
 
 Audience 3 is why `/format/` and `/escapes/` are written to stand alone,
 without assuming the reader will install anything. Audience 4 is why every
-subproject has a page of its own (§3.3) rather than a card on
-`/ecosystem/`.
+subproject has a direct link to its rustdoc in the API guide (§3.1).
 
 ### 1.1 What a subproject is
 
 A **subproject** is a crate in the [`er7-rust`](https://github.com/er7-rust)
-organisation: today `er7`, `er7-redact`, and `serde-er7`. Each is
-documented here in full.
+organisation. The six published crates share a workspace. The API guide
+connects each to its feature, entry point, and reference documentation.
 
 A crate built on `er7` by somebody else — the HL7 v2.5 dictionary crates —
 is a **neighbour**. `/ecosystem/` explains the boundary and links to it,
@@ -45,15 +44,16 @@ maintainer's documentation current.
 
 ## 2. Derived, not normative
 
-**Every crate repository is the source of truth for its own behaviour**,
-and each carries a specification with numbered rules, each backed by a
-test:
+Each crate owns its specification. Each numbered rule has a test.
 
-| Crate | Spec | Rules |
-| ----- | ---- | ----- |
-| `er7` | 19 sections | `R1`–`R27` |
-| `er7-redact` | 17 sections | `D1`–`D28` |
-| `serde-er7` | 11 sections | `S1`–`S14` |
+| Crate | Responsibility | Rules |
+| ----- | -------------- | ----- |
+| `er7` | Re-exports and features | `W1`–`W3` |
+| `er7-core` | ER7 encoding | `R1`–`R27` |
+| `er7-cli` | Command line | `C1`–`C6` |
+| `er7-fake` | Synthetic messages | `F1`–`F5` |
+| `er7-redact` | Redaction | `D1`–`D28` |
+| `serde-er7` | Serde wrappers | `S1`–`S14` |
 
 **This site explains and illustrates those specifications.** It never
 defines behaviour, for any crate.
@@ -79,29 +79,34 @@ Consequences:
 
 | Route | Covers | Traces to |
 | ----- | ------ | --------- |
-| `/` | What ER7 is, the positional problem, the three design properties, install | crate §1.5, §2 |
-| `/getting-started/` | Onboarding: 5-minute guide, crate selector, HL7 v2 for Rust developers, and glossary | workspace `docs/` |
-| `/format/` | Hierarchy, delimiters, empty/null, escapes overview, batch files, MLLP, why ER7 persists | crate §2 |
-| `/paths/` | Path grammar, the four levels, occurrence indices, repetition special case, the four query methods | crate §8 |
-| `/escapes/` | The full sequence table, why half stay literal, decoding, encoding, the tokenizer, the scoping divergence | crate §6, §18.2 |
-| `/cli/` | Synopsis, options, the outline format, recipes, exit codes | crate §12 |
-| `/api/` | Entry points, the value tree, accessors, configuration, errors | `er7` §5, §11, `docs/api/` |
+| `/` | What ER7 is, the positional problem, the three design properties, install | `er7-core` §1.5, §2 |
+| `/getting-started/` | Onboarding: 5-minute guide, selector for all six crates, HL7 v2 for Rust developers, and glossary | workspace `docs/` |
+| `/format/` | Hierarchy, delimiters, empty/null, escapes overview, batch files, MLLP, why ER7 persists | `er7-core` §2 |
+| `/paths/` | Interactive query demo, path grammar, the four levels, occurrence indices, repetition special case, the four query methods | `er7-core` §8 |
+| `/escapes/` | The full sequence table, why half stay literal, decoding, encoding, the tokenizer, the scoping divergence | `er7-core` §6, §18.2 |
+| `/cli/` | Synopsis, options, the outline format, recipes, exit codes | `er7-cli` §12 |
+| `/api/` | Crate and feature guide, entry points, streaming, the value tree, structural validation, configuration, errors | `er7` W1–W3, `er7-core` §5–§9 and §11, crate specs in §2 above |
 | `/er7-redact/` | What redaction preserves, policies and actions, the policy file, pseudonyms, the report, the command | `er7-redact` §2–§10 |
 | `/serde-er7/` | Why a wrapper crate, the wire shape per level, the round trip, `Deref` ergonomics | `serde-er7` §1–§6 |
-| `/ecosystem/` | The encoding/dictionary split, the crate family and the two kinds of layer, building your own | `er7` §1.3, §18.1 |
-| `/about/` | Metadata, spec-driven development, patient safety, contributing, license, citation | `er7` §14, §15 |
+| `/ecosystem/` | The encoding/dictionary split, the crate family and the two kinds of layer, building your own | `er7-core` §1.3, §18.1 |
+| `/about/` | Metadata, spec-driven development, patient safety, contributing, license, citation | `er7-core` §14, §15 |
 | `/install/` | Installing the command-line tools and libraries, building from source, verifying the install | workspace `INSTALL.md` |
 | `/comparison/` | How `er7` compares to interface engines, HAPI, other Rust HL7 crates, and hand-rolled parsing, and when to choose one of those instead | workspace `COMPARISONS.md` |
 | `/benchmarks/` | Measured parsing, writing, escaping, and querying figures: machine, toolchain, confidence intervals, and how not to read them | workspace `BENCHMARKS.md` |
 
-The first six rows after `/getting-started/` are `er7`'s own documentation; `er7` is the one
-subproject whose material is spread over several routes, because it is the
-one every other page assumes. Every other subproject gets one route, shaped
-by §3.3. The `/getting-started/` and last three rows are workspace-level content with no single
-owning crate, added after `/about/` covered a version of "install" that a
-dedicated route later superseded (§3.1.1 covers what §3.1 does not: the
-governance and outreach routes that trace to a root document rather than
-a crate spec at all).
+The API guide maps each task to a crate, its rustdoc, and the corresponding
+path through `er7`. It distinguishes the CLI feature from installing the
+binary. The site example check runs the batch limit, structural
+validation, and error handling examples against packaged crates with
+default features. The error example matches all four variants and returns
+fixed labels without formatting input ([core §11](../../er7-core/spec/11-error-handling/index.md)). A
+separate program combines `fake`, `redact`, and `serde` to generate a
+synthetic message, redact it, and round-trip the result through JSON.
+Run it with just those three features enabled on `er7`.
+
+The format, paths, and escapes pages explain `er7-core`. The command-line
+page covers `er7-cli` including `er7 fake`. Redaction and Serde have
+dedicated guides (§3.3).
 
 #### 3.1.1 Governance, outreach, and agent-facing routes
 
@@ -149,10 +154,9 @@ the mechanism keeping this table honest, not a second thing to check.
 
 ### 3.3 What a subproject page covers
 
-Every subproject in the `er7-rust` organisation is documented **in full**,
-on one route, in this order. A reader arriving cold should be able to
-install the crate, run it, and look up what they need without leaving the
-page.
+A dedicated subproject guide covers the following material in order.
+A reader arriving cold should be able to install the crate, run it, and
+look up what they need without leaving the page.
 
 | Section | Answers | Required |
 | ------- | ------- | -------- |
@@ -176,8 +180,8 @@ Rules:
   `/paths/` for background, but a reader who never follows those links can
   still get the crate working.
 
-Adding a subproject is the four edits in [`AGENTS.md`](../AGENTS.md) for a
-route, plus a `crates` entry in `src/lib/site.ts` and a card on
+Add each workspace crate to `crates` in `src/lib/site.ts` with an `api` entry
+for its task, guide, item, and optional feature. Include a card on
 `/ecosystem/`.
 
 ## 4. Content model
@@ -197,9 +201,13 @@ Every page is one `+page.svelte` with this shape, in order:
 3. `<section class="hero">` — eyebrow, `<h1>`, tagline, and on the home
    page a `.button-row`.
 4. Optionally `<nav class="toc">` for pages long enough to need it
-   (`/format/`, `/paths/`, `/escapes/`).
+   (`/format/`, `/paths/`, `/escapes/`, `/api/`).
 5. `<section class="section">` per topic, each opening with an
    `<h2 class="section-heading">`.
+
+Section links must leave the destination heading visible. The navigation
+wraps onto several lines and scrolls with the page so it cannot cover
+the destination at narrow widths or larger text sizes.
 
 ### 4.2 Prose rules
 
@@ -254,6 +262,27 @@ block at the end of the file.
 | `static/.nojekyll` | Stops Pages running Jekyll over SvelteKit's `_app` directory |
 | No third-party requests | No analytics, no fonts, no scripts; the site makes no outbound requests at runtime |
 
+### 6.1 Browser path demo
+
+At `/paths/#try` a reader can type a path or select an example. Show the
+fixed synthetic source message, the canonical path and every match in order,
+with the raw and decoded values side by side. Distinguish no matches from
+an empty value and an explicit null. A malformed path clears old results
+and explains how to correct the input. Keep the reference and sample
+readable without JavaScript or if the module fails to load.
+
+Use the published `er7-core` parser, `Path::parse`, `query_path_raw`, and
+`query_path` in a same-origin WebAssembly module. The only user input is
+a path of at most 96 UTF-8 bytes. Never send it to a server, log it, or
+include it in storage, history, or shared links. A fresh instance has
+only standard input and output for the query. No uploads or message editor.
+
+The site subtree builds independently. `demo/` is a private, locked Cargo
+workspace with only `er7-core` as a dependency. Build for `wasm32-wasip1`
+with unsafe code forbidden and overflow checks enabled. Test the compiled
+module with the browser adapter in Node before including it in the site.
+Keep generated WebAssembly out of Git. Recheck the pin on core releases.
+
 ## 7. Patient safety
 
 Every ER7 message shown on this site is synthetic, with obviously fictional
@@ -263,9 +292,17 @@ formats. See the crate's `AGENTS/safety.md` for the full reasoning.
 
 ## 8. Maintenance
 
+Keep published versions in `versions` in `src/lib/site.ts`. A signed tag
+or a passing build alone does not make a crate installable. While a library
+release awaits publication, list the workspace version in `pendingVersions`
+and retain the last published version in the site's copy and structured
+data. The example check verifies the workspace versions and runs the
+examples against both the packaged build and the advertised versions
+when they differ. Announce releases after verifying registry availability.
+
 When **`er7`** releases:
 
-1. Update `version` in `src/lib/site.ts`.
+1. Update `versions.er7` in `src/lib/site.ts` and remove its pending entry.
 2. Re-check every page against its crate spec section (the mapping in
    `AGENTS.md`), and fix anything the release changed.
 3. Update the counts on `/about/` — rules, tests, examples — if they moved.

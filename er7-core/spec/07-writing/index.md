@@ -27,7 +27,8 @@ than values encoded with them.
 A consequence worth stating: `to_text` output is **not** re-parseable in
 general. A decoded `\F\` becomes a literal `|`, which a parser would read
 as a field separator. Use `to_er7` for anything that will be sent, stored,
-or parsed again; use `to_text` for display, logging, and database writes.
+or parsed again. Use `to_text` for display. Both forms may contain
+sender data and should stay out of logs.
 
 ## 7.2 Whole messages, and the round trip [R16]
 
@@ -61,9 +62,9 @@ write errors from the destination.
 For any message this crate parsed, writing it back reproduces the input
 **byte for byte**, except where the input was not already canonical.
 
-Text is **canonical** when it has no blank lines and every segment is
-terminated by the character `RenderOptions` chose. Parsing normalizes
-exactly those two things ([§4.1](../04-parsing/index.md)) and nothing else.
+Text is **canonical** for the selected `RenderOptions` when it has no
+leading byte-order mark or blank lines and uses the selected segment
+terminator and trailing-terminator setting ([§4.1](../04-parsing/index.md)).
 Canonical text round-trips exactly:
 
 ```

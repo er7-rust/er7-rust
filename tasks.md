@@ -5,7 +5,7 @@ A `[x]` here means the work is **verified done**, not intended — check items
 off in the same change that completes them, with the evidence named.
 
 Per-crate engineering tasks stay in the crate specs
-(`er7/spec/17-open-tasks/`, `er7-redact/spec/15-open-tasks/`,
+(`er7-core/spec/17-open-tasks/`, `er7-redact/spec/15-open-tasks/`,
 `serde-er7/spec/09-roadmap-and-open-questions/`); this file holds the
 workspace-level professionalization work only.
 
@@ -32,6 +32,29 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Packaging review, 2026-12-28 (commit `287160f`)
+
+- [x] **Preserve published Debian packages on subsequent builds.**
+      A stray package reached the local test remote before the fix.
+      `bin/apt-selftest` now rejects a dirty checkout and exercises a fresh
+      checkout and a fast-forward across three releases. All earlier packages
+      stayed byte-identical. The checker verifies index coverage, both
+      architectures, and archive control fields with an isolated GPG home.
+      `bin/check-apt --verify-repo target/apt` passed for all four real packages.
+- [x] **Generate notices from the signed source.** The release workflow now
+      runs the generator inside the tagged tree. Checked notices for both
+      crates, both distribution plans, and a local macOS arm64 `er7-redact`
+      archive, report, checksum, and global installer build. Hosted installers
+      still await the next binary tags.
+- [x] **Keep non-Rust local checks free of Cargo calls.** A wrapper recorded
+      ten Cargo calls across two `dist plan` invocations. `bin/test-ci-local`
+      reproduced the regression with a metadata probe. The test now passes
+      for docs, configuration, and Rust changes. A separate instrumented
+      `bin/ci-local --changed HEAD` run with `dist` installed recorded zero
+      calls for this non-Rust change set. Hosted CI still checks both plans.
+- [x] **Verify the workspace.** All 511 tests, all-target all-feature Clippy,
+      formatting, and strict rustdoc for the six published crates passed.
+
 ### Release handoff, 2026-12-27
 
 - [x] Signed `1b5276b` and the tags `er7-cli-v0.3.0`, `er7-redact-v0.10.2`
@@ -44,18 +67,44 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       were found in the main repository.
 - [x] [Pages deployment](https://github.com/er7-rust/er7-rust.github.io/actions/runs/52036353707)
       published `66c3bf6`. Verified the home, CLI, news and benchmark pages live.
-- [ ] **Maintainer review for crates.io.** Approve the protected `release`
-      jobs for [er7-cli 0.3.0](https://github.com/er7-rust/er7-rust/actions/runs/52036574707)
-      and [er7-redact 0.10.2](https://github.com/er7-rust/er7-rust/actions/runs/52036578901).
-      Verify the versions on crates.io and docs.rs.
-- [ ] **Publish the facade after its optional dependencies are available.**
-      Once crates.io resolves both versions above, dispatch the exact
-      signed commit below, review the protected job, and verify
-      `er7 0.9.0` on crates.io and docs.rs.
-
-      ```sh
-      gh workflow run publish.yml --ref main -f operation=publish -f crate=er7 -f version=0.9.0 -f commit=1b5276bd4d0eda29c96c577073fd1ebd188521a9 -f confirmation='publish er7 0.9.0'
-      ```
+- [x] **Verify dependency releases.** The protected jobs for
+      [er7-cli 0.3.0](https://github.com/er7-rust/er7-rust/actions/runs/52036574707)
+      and [er7-redact 0.10.2](https://github.com/er7-rust/er7-rust/actions/runs/52036578901)
+      succeeded. Both versions were available and unyanked on crates.io on
+      2026-12-28. The [CLI](https://docs.rs/er7-cli/0.3.0/er7_cli/) and
+      [redaction](https://docs.rs/er7-redact/0.10.2/er7_redact/) docs returned HTTP 200.
+- [x] **Verify the facade locally.** Checked the commit and tag signatures
+      against `allowed_signers`, package contents, and all four checks on the
+      tagged source, including seven all-feature tests. For `cargo package --locked -p er7`
+      only, used `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow` to resolve
+      the two dependencies within the local two-day cooldown. The unpacked
+      archive built and passed its doctest with all features against crates.io.
+- [x] **Start the protected facade release.** Dispatched
+      [run 52374705768](https://github.com/er7-rust/er7-rust/actions/runs/52374705768)
+      for `er7 0.9.0` from `1b5276bd4d0eda29c96c577073fd1ebd188521a9`
+      on 2026-12-28. The build passed.
+- [x] **Keep install instructions usable during review.** The site advertises
+      the published `er7` 0.8.0 and records the staged 0.9.0 in
+      `pendingVersions`. The package check verifies both dependency sources
+      and runs the website examples and the eight downstream guide recipes
+      against each version. The recipes cover absent, empty and null fields,
+      bounded batches and a redacted JSON round trip.
+- [ ] **Maintainer review for er7 0.9.0.** Review the pending `release`
+      job in that run. After publication, verify crates.io and docs.rs.
+      Set `versions.er7` to `0.9.0` and remove the entry from
+      `pendingVersions` in `er7-rust.github.io/src/lib/site.ts`. Update
+      the changelog, both news pages and the registry snapshot.
+- [x] **Verify overflow checks for standalone commands** (Claude handoff
+      `edafc1b`). On 2026-12-28, packaged each binary crate separately from
+      the checkout and ran `cargo install --locked --offline --path` on
+      the unpacked archives outside the workspace. Both binary compiler
+      invocations included `-C overflow-checks=on`. All three packaged
+      consumers passed. The CI check now rejects missing or disabled
+      overflow checks in either normalized binary manifest.
+- [ ] **Maintainer scope for the next er7-cli and er7-redact releases.**
+      The registry archives for `er7-cli 0.3.0` and `er7-redact 0.10.2`
+      predate the standalone release profiles added in `287160f`.
+      Choose new versions and release both to ship those profiles.
 
 - [ ] **OCI distribution.** Both [CI transfer bundles](https://github.com/er7-rust/er7-rust/actions/runs/52036036848)
       verified with their ephemeral test keys. Configure the release registry
@@ -65,8 +114,17 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       Run `52036064792` completed `success` on 2026-12-27 (`01:31:31Z`);
       verified [GitHub Release `er7-cli-v0.3.0`](https://github.com/er7-rust/er7-rust/releases/tag/er7-cli-v0.3.0)
       serves all six platform archives and `SHA256SUMS`.
-- [ ] **Homebrew and WinGet for 0.3.0.** From a checkout of the release tag,
-      download the public archives and verify them. Use a fresh directory
+- [x] **Prepare Homebrew and WinGet for 0.3.0 locally.** Verified all six
+      archives against `SHA256SUMS`, generated the matching formula and four
+      bottles from the release tag, and checked the formula syntax and bottle
+      hashes. Parsed all three generated manifests and verified both ZIP hashes.
+- [x] **Verify WinGet 0.3.0 on Windows x64.** On 2026-12-28,
+      [run 52374668035](https://github.com/er7-rust/er7-rust/actions/runs/52374668035)
+      validated the manifests, installed the released ZIP, checked the
+      version, generated and queried a synthetic message, and uninstalled it.
+- [ ] **Publish Homebrew and submit WinGet for 0.3.0.**
+      To regenerate the files, check out the release tag, download the public
+      archives, and verify them. Use a fresh directory
       for the bottles and keep the matching formula from the same invocation.
 
       ```sh
@@ -75,12 +133,11 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       bin/homebrew-formula dist bottles > er7.rb
       gh release create er7-0.3.0 bottles/* -R er7-rust/homebrew-tap --title "er7 0.3.0" --notes "Homebrew bottles for er7 0.3.0"
       bin/winget-manifest dist winget
-      gh workflow run winget-test.yml --ref main
       ```
 
       Commit `er7.rb` as `Formula/er7.rb` in the tap, push and verify
       all four [Homebrew tests](https://github.com/er7-rust/homebrew-tap/actions).
-      After the Windows install test passes, submit the three manifests to
+      Submit the three tested manifests to
       `microsoft/winget-pkgs` under `manifests/e/er7-rust/er7/0.3.0/`.
       Follow [the WinGet checklist](spec/winget/index.md) through approval.
 
@@ -263,18 +320,13 @@ The P0 miss also reproduced on `8abbb05`, before the December 22 crate split.
       (`spec/containerization-with-podman/images/`).** Needs a maintainer-chosen
       replaceable OCI registry (such as self-hosted `zot`) and an independently
       controlled `CONTAINER_SIGNING_KEY`.
-- [ ] **Confirm Monday's scheduled Dependabot `docker` run succeeds against
-      `registry.fedoraproject.org`.** Run `51932678795` on `61fbbe0` failed
-      with `403 * egress not allowlisted registry.fedoraproject.org`; commit
-      `c44708e` added anonymous `registries.fedora` (`type: docker-registry`,
-      `url: https://registry.fedoraproject.org`) in `.github/dependabot.yml`
-      ([`spec/dependabot/`](spec/dependabot/index.md)). Check the next
-      scheduled Monday `Dependabot Updates` run (`gh run list -R
-      er7-rust/er7-rust --workflow="Dependabot Updates"`); if GitHub's proxy
-      still rejects anonymous non-default OCI registries without credentials,
-      remove the `docker` entry from `.github/dependabot.yml` and rely on
-      `.github/workflows/audit.yml`'s weekly
-      `bin/container-update-digests --check`.
+- [x] **Check Monday's scheduled Dependabot run and apply the fallback.**
+      On 2026-12-28 [run 52345446441](https://github.com/er7-rust/er7-rust/actions/runs/52345446441)
+      still reported `403 * egress not allowlisted registry.fedoraproject.org`
+      after `c44708e`. Removed the Docker job and anonymous registry entry.
+      The [weekly container audit](https://github.com/er7-rust/er7-rust/actions/runs/52331332240)
+      passed the rescan and `bin/container-update-digests --check`.
+      Both container policy checks passed locally.
 
 ### Audit, 2026-12-25 (commit `61a20ac`)
 
@@ -398,9 +450,9 @@ when", in the crate's own spec.
       `er7-cli` `0.2.0` passed `winget-test.yml` and was submitted on
       2026-12-23 (`microsoft/winget-pkgs#515470`); `er7-cli` `0.2.2` passed
       `winget-test.yml` (`51987862705`) and was submitted on 2026-12-26
-      (`microsoft/winget-pkgs#518247`). Needs a Microsoft moderator's approval;
-      then verify `winget install er7` and remove the "not available yet"
-      wording (`spec/winget/`, step 6).
+      (`microsoft/winget-pkgs#518247`). Both PRs were still open on 2026-12-29.
+      After moderator approval, verify `winget install er7` and remove
+      the "not available yet" wording (`spec/winget/`, step 6).
 - [x] **Maintainer: configure Trusted Publishing for `er7-cli`, then run the
       0.2.0 publish job again.** Done 2026-12-24.
 - [x] **Maintainer: configure Trusted Publishing and `trustpub_only` for
@@ -408,7 +460,7 @@ when", in the crate's own spec.
       run `52004294247`); `trustpub_only: true` enabled and verified on
       crates.io on 2026-12-27.
 - [ ] **Maintainer: configure Trusted Publishing and `trustpub_only` for
-      `er7-fake`** before its next release; the 2026-12-27 registry check
+      `er7-fake`** before its next release; the 2026-12-29 registry check
       still reports `trustpub_only: false` on `er7-fake`
       ([`spec/trusted-publishing` §7.5](spec/trusted-publishing/index.md)).
 - [x] **Release 2026-12-22.** `er7` became a facade over `er7-core`; versions
@@ -765,10 +817,13 @@ Guidance: [`spec/post-quantum-cryptography`](spec/post-quantum-cryptography/inde
 - [x] **Write down how to rotate the signing key** while older signed tags
       still verify (2026-12-05: `MAINTAINERS.md`, "Rotating the signing key";
       tested with throwaway keys).
-- [ ] **`publish.yml` trusts the release commit's own `allowed_signers`.**
-      GitHub must also report the commit verified, but a change to the file is
-      not checked against the previous version. Decide whether to enforce that;
-      until then it is a manual check, stated in `MAINTAINERS.md`.
+- [x] **Authenticate changes to `allowed_signers`.** Verified locally
+      2026-12-29. Both release workflows apply [§7.7](spec/trusted-publishing/index.md#77-authorizing-changes-to-the-signing-keys).
+      `bin/check-release-signers-selftest` exercises authorization by the
+      previous list, including merges, reversions and expiry. In isolated
+      clones the workflow checks accepted the signed `er7-v0.9.0` and
+      `er7-cli-v0.3.0` tags using local GitHub API fixtures. Hosted
+      verification awaits a new run with the updated workflows.
 - [ ] **Review the inventory by 2027-12-04.**
 
 ### Production readiness review, 2026-11-19
@@ -854,11 +909,10 @@ is declined: family policy §1.4 requires synthetic data only.
 
 #### VS Code contributor audit (gpt-6-2-astra-high)
 
-- [x] **Protect wire-format fixtures during editor saves.** Root
-      `.vscode/settings.json` marks `er7/samples/*.er7` and
-      `er7-redact/samples/*.er7` read-only. Verified only by inspection;
-      confirm in VS Code that each crate's `adt_a08.er7` shows the read-only
-      indicator and a scratch fixture elsewhere is editable.
+- [x] **Protect wire-format fixtures during editor saves.** On 2026-12-28,
+      VS Code 1.150.0 in a fresh clone refused typing in the `adt_a08.er7`
+      samples under both `er7-core` and `er7-redact`. The same command
+      edited a scratch `.er7` outside the sample directories.
 - [x] **One reproduction recipe.** `CONTRIBUTING.md` and the bug template
       now ask for a named synthetic fixture, the one change that shows the
       problem, and the command, and no redacted real records.
@@ -873,10 +927,14 @@ is declined: family policy §1.4 requires synthetic data only.
 - [x] **Build the site on pull requests.** `site` job in
       `.github/workflows/ci.yml` runs frozen install, `pnpm check`,
       `pnpm build`. Site `AGENTS.md` now says SvelteKit 3. Hosted run pending.
-- [ ] **Verify the parser debug launch (F5).** "Debug parser with synthetic
-      message" in `.vscode/launch.json` (CodeLLDB, macOS/Linux) must stop in
-      `parse`, show `first`, and print the outline on continue. Record the OS
-      and debugger used.
+- [x] **Verify the parser debug launch (F5).** On macOS 27.2.1 arm64,
+      VS Code 1.150.0 launched the named configuration through its debug API
+      with CodeLLDB 1.11.4 and Xcode LLDB 2103.0.37.1. It stopped at
+      `er7-core/src/parse.rs:63`, exposed `first` with the synthetic MSH
+      header, and printed the multilingual outline on continue (exit 0).
+      Clearing compiler wrappers fixed the remapped breakpoint path.
+      Bundled LLDB crashed loading symbols. The [workspace guide](.vscode/README.md)
+      records the tested Xcode workaround.
 - [ ] **Windows MSVC debug launch.** Document and verify on Windows before
       advertising it.
 - [x] **Strict docs check was a no-op; fixed 2026-11-25.** Each library's
@@ -884,19 +942,51 @@ is declined: family policy §1.4 requires synthetic data only.
       undocumented `pub fn` passed. All three now `#![deny(missing_docs)]`;
       a probe `pub fn` fails `cargo rustdoc --lib -- -D missing-docs` in
       each crate, and the real trees pass. Family policy §1.2 updated.
-- [ ] **Negative tests for the new checks.** A Clippy task must navigate to the
-      source. The other half is done: a type error in a page failed the `site` job
-      at `pnpm check` on 2026-12-24 (run 51572617580).
-- [ ] **Walkthrough from a fresh checkout.** A first-time contributor
-      completes a bug report using only the checkout and the VS Code tasks.
-      The commands in `CONTRIBUTING.md` were run from a fresh clone on
-      2026-12-24, and one that failed was fixed. The VS Code half remains.
+- [x] **Negative tests for the new checks.** In an isolated clone on
+      2026-12-28, the VS Code Clippy task failed with exit 101 for `1 == 1`.
+      The rust-analyzer 0.3.3162 problem matcher and Next Problem command
+      navigated to the injected line in `er7-fake/src/lib.rs`. A type error in
+      a page failed the site job at `pnpm check` on 2026-12-24 (run 51572617580).
+- [x] **Exercise the VS Code bug report tasks in a fresh clone.** On 2026-12-28,
+      the parser round-trip test, synthetic outline, and compiler and host
+      tasks all exited 0. The [walkthrough](.vscode/README.md) points to the
+      fixture, expected field value, version, and issue template.
+- [ ] **First-time contributor walkthrough.** Have a new contributor
+      independently complete a sample bug report using the checkout and the
+      VS Code tasks.
 
 #### Workspace audit (mistral-medium-3-5-high), synthetic-data-compatible items
 
 Open, unprioritized beyond the order given; many overlap tasks elsewhere in
 this file, so check before starting one.
 
+- [x] **Refresh the outreach prerequisites.** On 2026-12-29, checked
+      [all six current docs.rs builds](help/outreach/index.md), registry
+      records, the latest audit and the most recent 100 CI runs. The
+      checklist distinguishes local README fixes from published copies.
+- [x] **Write the week 3 CLI article locally.** The [path tutorial](docs/cli-paths/index.md)
+      reproduces a shifted field with six synthetic lines. Captured five
+      transcripts from the checksum-verified macOS arm64 CLI 0.3.0.
+      `cli_path_tutorial_matches_the_binary` checks the commands, blank
+      lines and absence of output. The package check also runs 31 Rust
+      blocks from five READMEs and the core tutorial.
+      All 512 workspace tests, formatting, all-feature Clippy, strict
+      rustdoc, three packaged consumers, site examples, Svelte checks
+      and the static build passed locally.
+- [x] **Prepare the week 6 redaction article locally.** Captured six
+      [commands](docs/redaction-review/index.md) with er7-redact 0.10.2
+      from crates.io. `redaction_tutorial_matches_the_binary` checks both
+      reports and the policy file round trip. Corrected the sample report,
+      set ID and mask examples. Added tests for the sweep length threshold
+      and how policy files and inline rules handle `#`.
+      All 515 workspace tests passed. The three
+      packaged consumers passed, including 38 Rust examples in the combined
+      consumer. Svelte checks, the site build and site examples passed.
+- [x] **Prepare the week 9 dependency article locally.** Verified the
+      [core and facade trees](docs/core-dependencies/index.md) and R25
+      test. The archive check accepted the actual core manifest and
+      rejected six local mutations covering normal, development and build
+      dependencies at the top level and under a Windows target.
 - [ ] Promotion: execute the 90-day sequence in `spec/promote`; Crate of the
       Week nomination; awesome-list PRs (`awesome-rust`, healthcare, and lists for the HL7® FHIR® standard).
 - [x] Onboarding docs, done 2026-11-26 in the workspace `docs/`:
@@ -926,25 +1016,53 @@ this file, so check before starting one.
       `er7-redact` done the same day (its spec §11.6: 9 gaps closed, 9
       equivalent mutants left), and `serde-er7` too (its spec §7.6: 3 gaps
       closed, none left).
-- [ ] Errors and API: more granular error variants; streaming parser for
-      very large batches; opt-in parse logging. Note the VS Code audit found
-      full debug symbols already expose parser state, so logging is low
-      priority.
-- [ ] Security: ~~documented review of parsing for allocation/DoS vectors~~
+- [x] **Stream large batches.** Verified 2026-12-28. The existing
+      `er7::read_messages` iterator (`er7-core` §9.5, R27) supports parsing
+      one message at a time. The new `/api/#streaming` example sets a
+      per-message limit, parses and validates two messages in an envelope,
+      and runs in `bin/check-site-examples`. The core test
+      `max_message_bytes_bounds_lines_and_messages` covers the limit.
+- [x] **Errors and API.** Reviewed 2026-12-28. Keep the four variants
+      under [core §11.3](er7-core/spec/11-error-handling/index.md#113-adding-a-variant).
+      Splitting header or path failures would break exhaustive matches.
+      Callers control logging. The `/api/#errors` example exercises each
+      variant and returns fixed labels without including sender text.
+- [x] Security: ~~documented review of parsing for allocation/DoS vectors~~
       done 2026-12-15 in `SECURITY.md` (`## Allocation and complexity bounds`;
       quadratic known-value sweep fixed 2026-11-26 and improved 2026-12-15 —
       values with identical words but different punctuation can still cause
       quadratic work, see `BENCHMARKS.md`), ~~input-size limits in the CLIs~~
       done 2026-12-15 (`--max-bytes <BYTES>` in `er7` §12 and `er7-redact` §10);
-      still open: per-crate `SECURITY.md`.
-- [ ] Site: in-browser demo (WASM), unified API hub. Documentation search is
-      declined: client-side search is a site non-goal
-      (`er7-rust.github.io/AGENTS.md`).
-- [ ] Measurement: download and site analytics, adoption dashboard.
+      completed 2026-12-28 with a `SECURITY.md` for each published crate.
+      Each points to the shared private reporting policy and explains what
+      synthetic details to include. `bin/test-ci-local` verifies docs-only
+      classification for all six paths.
+- [x] **Unified API guide.** Done locally 2026-12-28. `/api/` maps six
+      crates to their docs.rs references, Cargo features, and Rust paths.
+      The getting-started and workspace selectors cover the same six.
+      `bin/check-site-examples` runs the structural validation example
+      with defaults and the synthetic admission → redaction → JSON
+      round trip with just `fake`, `redact`, and `serde` enabled on `er7`.
+- [x] **Browser demo.** Verified locally 2026-12-28. `/paths/#try` runs
+      the published `er7-core` on a fixed synthetic message. The input
+      accepts paths only. `pnpm demo` compiles WebAssembly and runs three
+      Node tests covering raw and decoded values, null, empty, absent,
+      occurrence indices, repetitions, malformed paths, and the input limit.
+      Headless Chrome verified the desktop and mobile layouts, no requests
+      on query changes, and the fallbacks with JavaScript disabled and with
+      the module missing. The site build runs these Node tests before
+      prerendering. Client-side search stays outside the site's scope.
+- [x] **Registry measurement.** `bin/adoption` reports recent and total
+      downloads and distinct reverse dependents for six published crates.
+      The [first snapshot](NEWS.md#registry-snapshots) on 2026-12-28
+      counted 11 distinct dependent crates outside the workspace.
+      CI runs `bin/adoption-selftest` offline. Visitor tracking is excluded
+      by [site policy](er7-rust.github.io/spec/index.md) §6.
 - [x] Roadmap IDs from crate specs: D24, D25, S10, R26, R27 (implemented and enforced in each crate's spec and test suite).
 - Not adopted: SOC 2 / HIPAA whitepapers (overclaims for this project's
-  scope; see `PHI.md`), opt-in error telemetry, an `er7` `serde` feature
-  (the independent `serde-er7` adapter covers it), and a real-message corpus.
+  scope; see `PHI.md`), opt-in error telemetry, and a real-message corpus.
+  The earlier decision on Serde was superseded by the `er7` wrapper.
+  Its `serde` feature re-exports the independent `serde-er7` adapter (W3).
 
 #### Project audit (gpt-6-2-astra, 2026-11-25, commit 9ad74d8)
 
@@ -1842,9 +1960,3 @@ pass:
 HL7®, and FHIR® are the registered trademarks of Health Level Seven
 International and their use of these trademarks does not constitute an
 endorsement by HL7.
-
-## Handoff from Claude (2026-12-28)
-
-Codex was editing this repository at handoff; its uncommitted changes were left as they were.
-
-- [ ] Release new `er7-cli` and `er7-redact` versions. `287160f` repeats the release profile in both, so `cargo install` keeps overflow checks only once they are published.

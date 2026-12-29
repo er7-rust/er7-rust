@@ -30,7 +30,10 @@ The retained CI artifact contains:
 2. one SBOM for `er7-core/fuzz`, which is its own Cargo workspace and is not
    published.
 
-Both workspaces track their own `Cargo.lock`: the root lock for the root
+The site's separate WebAssembly demo runs only in the static documentation.
+It has its own lockfile and falls outside these Linux release inventories.
+
+Both workspaces above track their own `Cargo.lock`: the root lock for the root
 members, and `er7-core/fuzz/Cargo.lock` for the isolated fuzz workspace.
 Without the latter, a hosted run could resolve a newer build dependency
 than a maintainer's checkout and produce two internally valid but different

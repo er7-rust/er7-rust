@@ -2,17 +2,17 @@
 
 The public site for the [`er7`](https://github.com/er7-rust/er7-rust) Rust
 crate family — parse, query, edit, and write HL7® v2 messages in the ER7
-pipe-hat encoding, and the subprojects built on it: `er7-redact` and
-`serde-er7`. Every subproject is documented here in full — tutorial, help,
-and examples — not merely linked to.
+pipe-hat encoding. The API guide covers `er7`, `er7-core`, `er7-cli`,
+`er7-fake`, `er7-redact`, and `serde-er7`.
 
 Live at **<https://er7-rust.github.io/>**.
 
 Built with [SvelteKit](https://svelte.dev/docs/kit) and the
 [Lily Design System](https://github.com/LilyDesignSystem)™, prerendered to
 static HTML by `@sveltejs/adapter-static`, and deployed to GitHub Pages by
-GitHub Actions on every push to `main`. There is no server and no
-client-side data fetching: every page is a file.
+GitHub Actions on every push to `main`. Every page is a static file.
+The paths page loads a same-origin WebAssembly module for its interactive
+example. Queries run in the browser against a fixed synthetic message.
 
 ## Contents
 
@@ -27,10 +27,12 @@ client-side data fetching: every page is a file.
 ## Quick start
 
 ```sh
+rustup target add wasm32-wasip1   # for the Rust path demo
 pnpm install     # install dependencies
 pnpm dev         # dev server with hot reload, http://localhost:5173
 pnpm check       # svelte-check: types and accessibility
-pnpm build       # prerender to build/
+pnpm demo        # compile, test and copy just the WebAssembly module
+pnpm build       # run pnpm demo and prerender to build/
 pnpm preview     # serve build/ locally, exactly as Pages will
 ```
 
@@ -45,10 +47,10 @@ clean.
 | `/getting-started/` | Onboarding: 5-minute guide, crate selector, HL7 v2 for Rust developers, and glossary |
 | `/install/` | Installing the crates and both binaries, building from source, verifying the install |
 | `/format/` | The ER7 format itself: hierarchy, delimiters, the explicit null, batch files |
-| `/paths/` | HL7 path notation — `PID-5.1`, `OBX[2]-5`, `PID-13[2].1` |
+| `/paths/` | Try HL7 paths in the browser, then look up the notation for `PID-5.1`, `OBX[2]-5`, and `PID-13[2].1` |
 | `/escapes/` | Escape sequences: the full table, what decodes, what stays literal |
 | `/cli/` | The `er7` command-line tool, with recipes |
-| `/api/` | The complete public API surface |
+| `/api/` | Crates and features, streaming batches, the value tree, validation, and errors |
 | `/er7-redact/` | The `er7-redact` subproject: tutorial, help, examples |
 | `/serde-er7/` | The `serde-er7` subproject: tutorial, help, examples |
 | `/ecosystem/` | The crate family, and the two kinds of layer built on the encoding |
@@ -78,6 +80,9 @@ without a redirect.
 ```
 src/app.html              Document shell; loads the stylesheet
 src/lib/site.ts           Navigation, external links, the crate family
+src/lib/PathDemo.svelte   Live path input and raw/decoded results
+src/lib/query.ts          In-memory standard input and output for WebAssembly
+demo/                     Locked Rust command, synthetic fixture and module tests
 src/routes/+layout.svelte Header, nav, footer
 src/routes/+layout.ts     prerender = true, trailingSlash = 'always'
 src/routes/*/+page.svelte One page per route
@@ -89,6 +94,13 @@ static/.nojekyll          Tells Pages not to run Jekyll over the output
 static/sitemap.xml        Kept in step with the routes table above
 .github/workflows/        Build, type-check, deploy
 ```
+
+The demo uses the published `er7-core` pinned in `demo/Cargo.lock` so
+the exported site can build independently. After editing Rust or the
+fixture, rerun `pnpm demo` and reload the page. The module URL carries
+the interface version. Bump it in both the build and the component if
+the protocol changes. `pnpm build:static` skips compiling the demo for
+documentation checks. Use `pnpm build` for a complete site.
 
 The content is the web face of the crate's own documentation. The crate
 repository holds the normative version in `spec/` and `docs/`; these pages

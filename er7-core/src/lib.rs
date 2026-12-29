@@ -66,8 +66,9 @@
 //! This crate is an encoding, not a dictionary. It does not know which
 //! fields a segment should have, what data type each one carries, which
 //! message structures exist, or what any code table means — all of that is
-//! version-specific and belongs in a layer above. It performs no
-//! validation and no transport.
+//! version-specific and belongs in a layer above. [`Message::validate`]
+//! checks the structure of a tree after editing or deserialization.
+//! Profile validation and transport are outside this crate's scope.
 //!
 //! The one exception is a handful of `MSH` accessors such as
 //! [`Message::control_id`], because routing a message requires reading
@@ -80,6 +81,9 @@
 //!
 //! | Crate | Adds |
 //! |-------|------|
+//! | [`er7`](https://crates.io/crates/er7) | re-exports the core API and optional modules |
+//! | [`er7-cli`](https://crates.io/crates/er7-cli) | the `er7` command |
+//! | [`er7-fake`](https://crates.io/crates/er7-fake) | synthetic messages |
 //! | [`er7-redact`](https://crates.io/crates/er7-redact) | redaction: remove patient detail without changing the shape of the message |
 //! | [`serde-er7`](https://crates.io/crates/serde-er7) | Serde support for every type in this tree |
 //! | [`hl7-2-from-er7-into-xml`](https://crates.io/crates/hl7-2-from-er7-into-xml), [`hl7-2-from-er7-into-json`](https://crates.io/crates/hl7-2-from-er7-into-json) | the HL7 v2.5 dictionary |

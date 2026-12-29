@@ -39,7 +39,7 @@ specific crate does.
 | [§16 Cryptography inventory](post-quantum-cryptography/inventory/index.md) | Where this workspace relies on cryptography, which connections negotiated a post-quantum hybrid when measured, and the check on lockfiles, following the [post-quantum cryptography guidance](post-quantum-cryptography/index.md) |
 | [§17 Test and local CI optimizations](tests/optimizations/index.md) | Tiered local CI (`bin/ci-local`), changed-file scoping (`bin/ci-changes`), `nextest` `smoke` profile, wrapper sanitization, multi-mirror `pre-push` stamp deduplication, measured timings, and what stays deferred to hosted CI |
 | [§18 Homebrew](homebrew/index.md) | The `er7` formula: tap, generator, publishing steps, and why plain `brew install er7` is not yet possible |
-| [§19 apt](apt/index.md) | The `er7` Debian package: static binaries, signed repository, publishing steps, and why a fresh system needs the repository added first |
+| [§19 apt](apt/index.md) | Debian packages for `er7` and `er7-redact`, their `libc6` dependency, and the signed repository |
 | [§20 winget](winget/index.md) | The `er7` package for Windows: archives, manifest generator, and publishing steps |
 | [§21 Podman containers](containerization-with-podman/images/index.md) | The `er7` and `er7-redact` `FROM scratch` OCI images, rootless Podman scripts, supply-chain inventory, and independence verification, following the [Podman containerization guidance](containerization-with-podman/index.md) |
 | [§22 `cargo-dist`](cargo-dist/index.md) | Prebuilt archives, shell and PowerShell installers, and `cargo-binstall` metadata for `er7-cli` and `er7-redact`, built inside the hardened release workflow |

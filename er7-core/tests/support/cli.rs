@@ -62,6 +62,43 @@ impl Drop for TestDirectory {
     }
 }
 
+/// Check each prompt and its exact stdout in the same working directory.
+/// Only run arguments supplied by the test, never shell code from Markdown.
+pub fn check_tutorial(binary: &str, article: &str, commands: &[&[&str]]) {
+    let name = Path::new(binary).file_stem().unwrap().to_str().unwrap();
+    let article = article.replace("\r\n", "\n");
+    let (_, fixture) = article.split_once("```text\n").unwrap();
+    let (message, _) = fixture.split_once("```").unwrap();
+    let dir = TestDirectory::new();
+    fs::write(dir.path().join("report.er7"), message).unwrap();
+
+    let mut blocks = article.split("```console\n").skip(1);
+    for &args in commands {
+        let (transcript, _) = blocks.next().unwrap().split_once("```").unwrap();
+        let (command, expected) = transcript.split_once('\n').unwrap();
+        let mut prompt = format!("$ {name}");
+        for arg in args {
+            prompt.push(' ');
+            if arg.contains(['[', ' ']) {
+                prompt.push('\'');
+                prompt.push_str(arg);
+                prompt.push('\'');
+            } else {
+                prompt.push_str(arg);
+            }
+        }
+        assert_eq!(command, prompt);
+        let run = Command::new(binary)
+            .current_dir(dir.path())
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(run.status.success() && run.stderr.is_empty(), "{run:?}");
+        assert_eq!(run.stdout, expected.as_bytes(), "{command}");
+    }
+    assert!(blocks.next().is_none(), "untested tutorial command");
+}
+
 pub fn check_utf8_io(binary: &str, args: &[&str], expected_segment: &str) {
     let directory = TestDirectory::new();
     let source = directory.path().join("読み込み α.er7");

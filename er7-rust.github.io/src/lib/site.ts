@@ -24,9 +24,14 @@ export const links = {
  * with a consumer crate that depends on them, not on the workspace).
  */
 export const versions = {
-  er7: '0.9.0',
+  er7: '0.8.0',
   'er7-redact': '0.10.2',
   'serde-er7': '0.7.1'
+} as const;
+
+/** Workspace packages awaiting publication. Used only by bin/check-site-examples. */
+export const pendingVersions = {
+  er7: '0.9.0'
 } as const;
 
 /** The `er7` version, kept for pages that predate per-crate versions. */
@@ -111,12 +116,20 @@ export type Crate = {
   crate: string;
   docs: string;
   layer: string;
+  /** Workspace crates have an entry point in the API guide. */
+  api?: {
+    task: string;
+    guide: string;
+    item: string;
+    feature?: 'cli' | 'fake' | 'redact' | 'serde';
+  };
 };
 
 /** The crates in the family, and the dictionary layers above them. */
 export const crates: Crate[] = [
   {
     name: 'er7',
+    api: { task: 'Parse and query a message', guide: '/paths/', item: 'parse' },
     description:
       'The front door: re-exports er7-core, with redaction, Serde, fake data, and the command line behind feature flags.',
     repository: 'https://github.com/er7-rust/er7-rust/tree/main/er7',
@@ -126,6 +139,7 @@ export const crates: Crate[] = [
   },
   {
     name: 'er7-core',
+    api: { task: 'Stream a batch', guide: '#streaming', item: 'read_messages' },
     description:
       'The ER7 encoding: parse, query, edit, and write HL7® v2 messages, with a byte-for-byte round trip and no dependencies.',
     repository: 'https://github.com/er7-rust/er7-rust/tree/main/er7-core',
@@ -135,6 +149,7 @@ export const crates: Crate[] = [
   },
   {
     name: 'er7-cli',
+    api: { task: 'Run the command from Rust', guide: '/cli/', item: 'run', feature: 'cli' },
     description: 'The er7 command: outline, query, and normalize messages, and write synthetic ones.',
     repository: 'https://github.com/er7-rust/er7-rust/tree/main/er7-cli',
     crate: 'https://crates.io/crates/er7-cli',
@@ -143,6 +158,12 @@ export const crates: Crate[] = [
   },
   {
     name: 'er7-fake',
+    api: {
+      task: 'Generate synthetic messages',
+      guide: '/cli/#fake',
+      item: 'Faker::with_seed',
+      feature: 'fake'
+    },
     description: 'Synthetic HL7® v2 messages for tests and demonstrations; every value is invented.',
     repository: 'https://github.com/er7-rust/er7-rust/tree/main/er7-fake',
     crate: 'https://crates.io/crates/er7-fake',
@@ -151,6 +172,7 @@ export const crates: Crate[] = [
   },
   {
     name: 'er7-redact',
+    api: { task: 'Redact patient details', guide: '/er7-redact/', item: 'Redactor', feature: 'redact' },
     description:
       'Removes patient detail from a message without moving its shape: a policy of HL7 paths and actions, stable pseudonyms, and a report of every position it changed.',
     repository: 'https://github.com/er7-rust/er7-rust/tree/main/er7-redact',
@@ -160,6 +182,7 @@ export const crates: Crate[] = [
   },
   {
     name: 'serde-er7',
+    api: { task: 'Serialize a message tree', guide: '/serde-er7/', item: 'Message', feature: 'serde' },
     description:
       'Gives every er7 type a Serialize and Deserialize implementation, so a message tree can flow through JSON, YAML, or any other Serde data format.',
     repository: 'https://github.com/er7-rust/er7-rust/tree/main/serde-er7',

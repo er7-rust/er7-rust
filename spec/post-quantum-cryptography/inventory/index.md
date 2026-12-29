@@ -72,7 +72,8 @@ No lockfile in the published crates' trees holds a cryptographic library.
 | `getrandom` | `er7-core/fuzz/Cargo.lock` only | Reads operating system randomness, reached through the fuzzing build tools. Not published |
 
 [`bin/check-cryptography`](../../../bin/check-cryptography) reads
-`Cargo.lock`, `er7-core/fuzz/Cargo.lock`, and the site's `pnpm-lock.yaml`, and
+`Cargo.lock`, `er7-core/fuzz/Cargo.lock`, and the site's `demo/Cargo.lock`
+and `pnpm-lock.yaml`, and
 fails if one of them holds a package on its list that this table does not
 name. CI runs it. It knows only the names on its list, so a library that is
 not on the list passes: add the name when one is found.
@@ -90,7 +91,7 @@ pinned key exchange groups.
 | Remove pinned curve lists | None found |
 | Measure | §16.3; not CI, not repeated automatically |
 | Re-wrap long-lived keys and backups | Not assessed |
-| Make signatures replaceable | SSH signatures name their algorithm; key rotation for `allowed_signers` is written down in [`MAINTAINERS.md`](../../../MAINTAINERS.md#rotating-the-signing-key) |
+| Make signatures replaceable | [Rotation instructions](../../../MAINTAINERS.md#rotating-the-signing-key) and [release checks](../../trusted-publishing/index.md#77-authorizing-changes-to-the-signing-keys) require the preceding signer list to authorize each change. |
 | Move signatures | Waits for Git, the forges, and crates.io |
 | Review | Yearly, next by 2027-12-27, or when a dependency or a signing tool changes |
 

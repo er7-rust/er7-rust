@@ -97,17 +97,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }`;
 
-  const decisionTree = `Do you need HL7® v2 messages with patient detail stripped for internal
-troubleshooting, staging feeds, or structural checks?
-├── yes → er7-redact   (and er7, to parse)
-└── no
-    Do you need a message as JSON, YAML, postcard, or
-    another Serde format (an API, a queue, a document store)?
-    ├── yes → serde-er7  (and er7, to parse)
-    └── no
-        Do you need to parse, query, edit, or write a message?
-        ├── yes → er7
-        └── no  → none of these: see "Not here" below`;
+  const decisionTree = `What do you want to do with HL7® v2 messages?
+├── Inspect a file from a terminal  → er7-cli
+├── Generate synthetic test data    → er7-fake (or er7 fake in a terminal)
+├── Parse, query, edit, or stream   → er7 (or er7-core for zero dependencies)
+├── Remove patient details         → er7-redact
+└── Serialize a tree as JSON        → serde-er7`;
 
   const treeShape = `Message      { separators: Separators, segments: Vec<Segment> }
 Segment      { name: String,           fields: Vec<Field> }
@@ -262,11 +257,10 @@ er7-redact message.er7
 er7-redact --report message.er7`}</code></pre>
   <div class="prose">
     <p>
-      The built-in policy is a starting point, not a compliance certification. It changes only the
-      positions it names and leaves free text or local segments alone, so read the
-      <a href="/er7-redact/"><code>er7-redact</code> guide</a> before relying on it inside your
-      trust boundary. Public issues and committed tests still require synthetic fixtures rather than
-      redacted real records.
+      The built-in policy can change an entire note if it repeats a name replaced elsewhere.
+      A name found only in the note can survive. See the
+      <a href="/er7-redact/"><code>er7-redact</code> guide</a> to compare edits with the
+      positions no rule names. Use synthetic fixtures for public issues and committed tests.
     </p>
   </div>
 </section>
@@ -274,7 +268,7 @@ er7-redact --report message.er7`}</code></pre>
 <section class="section" id="which-crate">
   <h2 class="section-heading">Which crate do I need?</h2>
   <div class="prose">
-    <p>One layer per crate. Start at the top and stop at the first &ldquo;yes&rdquo;.</p>
+    <p>Pick the tasks you need. You can combine them in one program.</p>
   </div>
   <pre><code>{decisionTree}</code></pre>
   <div class="table-wrap">
@@ -282,7 +276,7 @@ er7-redact --report message.er7`}</code></pre>
       <thead>
         <tr>
           <th>Crate</th>
-          <th>Add it with</th>
+          <th>Command</th>
           <th>Depends on</th>
           <th>Gives you</th>
         </tr>
@@ -298,7 +292,7 @@ er7-redact --report message.er7`}</code></pre>
           <td><a href="/er7-redact/"><code>er7-redact</code></a></td>
           <td><code>cargo add er7 er7-redact</code></td>
           <td><code>er7-core</code></td>
-          <td><code>Policy</code>, <code>Redactor</code>, <code>Report</code>, pseudonyms, and the <code>er7-redact</code> CLI</td>
+          <td><code>Policy</code>, <code>Redactor</code>, <code>Report</code>, and pseudonyms. Install the CLI with <code>cargo install er7-redact</code></td>
         </tr>
         <tr>
           <td><a href="/serde-er7/"><code>serde-er7</code></a></td>
@@ -306,15 +300,33 @@ er7-redact --report message.er7`}</code></pre>
           <td><code>er7-core</code>, <code>serde</code></td>
           <td><code>Serialize</code> and <code>Deserialize</code> wrappers for every <code>er7</code> type, plus <code>Strict&lt;T&gt;</code></td>
         </tr>
+        <tr>
+          <td><a href="/api/#streaming"><code>er7-core</code></a></td>
+          <td><code>cargo add er7-core</code></td>
+          <td>Nothing</td>
+          <td>The same encoding API under <code>er7_core</code>, including <code>read_messages</code> for large batches</td>
+        </tr>
+        <tr>
+          <td><a href="/api/#combine"><code>er7-fake</code></a></td>
+          <td><code>cargo add --dev er7-fake</code></td>
+          <td><code>er7-core</code>, <code>fastrand</code></td>
+          <td>Synthetic messages in tests and examples</td>
+        </tr>
+        <tr>
+          <td><a href="/cli/"><code>er7-cli</code></a></td>
+          <td><code>cargo install er7-cli</code></td>
+          <td><code>er7-core</code>, <code>er7-fake</code>, <code>clap</code></td>
+          <td>The <code>er7</code> command, including <code>er7 fake</code></td>
+        </tr>
       </tbody>
     </table>
   </div>
   <div class="prose">
     <p>
-      Add <code>er7</code> directly as well whenever your own code calls <code>er7::parse</code> or
-      names an <code>er7</code> type. <code>serde-er7</code> also re-exports it as
-      <code>serde_er7::er7</code>. Combining them is normal: a service that receives HL7 v2, redacts
-      it, and stores it as JSON uses all three — redact first, then serialize.
+      To use one crate name in your code, run <code>cargo add er7 --features redact,serde</code>
+      and refer to <code>er7::redact::Redactor</code> and <code>er7::serde::Message</code>.
+      Apply the policy before serializing. Check which positions the policy covers for your
+      senders. See the <a href="/api/#combine">worked example with a synthetic message</a>.
     </p>
     <p>
       <strong>Not here:</strong> no dictionary, no conformance validation, no MLLP transport, and no

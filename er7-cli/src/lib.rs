@@ -1,6 +1,12 @@
 //! The `er7` command: read HL7® v2 messages in ER7 encoding and show what
 //! is in them.
 //!
+//! Install with `cargo install er7-cli`. Try a query on a synthetic message.
+//!
+//! ```sh
+//! er7 fake --seed 7 | er7 -q PID-5.1
+//! ```
+//!
 //! The default output is an outline — one line per value, labelled with the
 //! HL7 path that names it — because the hardest thing about a pipe-hat
 //! message is working out which position a value is actually in. Every

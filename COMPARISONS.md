@@ -74,10 +74,10 @@ Where this workspace differs, stated as trade-offs rather than wins:
 | | The mature libraries | Here |
 |---|---|---|
 | Typed model | Complete generated model: every segment, every release | **None.** `er7` is a structural tree; a value's meaning comes from its path, not from a generated class |
-| Validation | Conformance checking against the standard's tables | **None**, on purpose. `er7` parses structure and does not judge content |
-| Runtime | A JVM, a CLR, or a Python interpreter | A static binary: no runtime, no GC |
-| Dependency tree | Substantial, and audited as such | Zero, one, and two crates respectively |
-| Round trip | Varies by parser and options | Byte for byte, as a tested guarantee |
+| Validation | Conformance checking against the standard's tables | Optional [tree checks](er7-core/spec/05-value-tree/index.md#56-structural-validation) after editing or deserialization |
+| Runtime | A JVM, a CLR, or a Python interpreter | Native machine code, no garbage collector |
+| Dependency tree | Substantial, and audited as such | `er7-core` has none. The default `er7` build depends only on `er7-core` |
+| Round trip | Varies by parser and options | Byte for byte for [canonical input](er7-core/spec/07-writing/index.md#72-whole-messages-and-the-round-trip-r16) |
 | Track record | Two decades of production traffic | First published 2026-08-15. New. |
 | License | MPL 1.1 or GPL 2.0 for HAPI | MIT, Apache-2.0, BSD-3-Clause, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or CC-BY-SA-4.0, at your option |
 
@@ -121,17 +121,17 @@ hedges:
   `the_crate_has_no_runtime_dependencies` fails if that changes. Criterion
   lives in a separate unpublished workspace member so that even
   `[dev-dependencies]` stays empty.
-- **A command-line tool, not only a library.** `er7 message.er7` prints
-  every value with the HL7 path that names it, and every label in that
-  output is a valid query you can paste back in.
-- **Redaction as a first-class, separately published thing.**
-  `er7-redact` is the crate that has no equivalent in the list above: it
-  removes patient detail while keeping segments, fields, components,
-  delimiters, and escape sequences intact, so every path that resolved to a
-  value still resolves to one.
-- **Specification-first development.** Every behaviour is a numbered rule
-  in `spec/`, and each rule names the test that enforces it. That is a
-  claim you can check by reading the tree rather than trusting a README.
+- **The CLI shows positions.** [Read an outline](docs/cli-paths/index.md)
+  and use a label as a query. A leading `!` marks a malformed segment name
+  that a query cannot address.
+- **Policy-based redaction.** `er7-redact` preserves segment order and
+  field numbering. A `null` rule can collapse a field's repetitions.
+  Review the [preservation rules](er7-redact/spec/04-what-redaction-preserves/index.md)
+  and use synthetic examples in tickets.
+- **Compiler support.** [The minimum Rust version](INSTALL.md) tracks
+  stable minus two releases.
+- **Specification-first development.** The [core coverage table](er7-core/spec/13-testing-strategy/index.md)
+  links rules to tests and identifies the scope rule checked by review.
 - **Seven licenses.** The alternatives above are Apache-2.0 or MIT.
 
 ## The sibling projects
@@ -165,32 +165,32 @@ week.
 **When it stops being the right answer**, in roughly the order teams
 discover it:
 
-1. **Escape sequences.** `\F\` is a literal `|` in a value. Splitting on
-   `|` cuts a value in half, silently.
+1. **Escape sequences.** With default delimiters, splitting on `|` leaves
+   `A\F\B` encoded. Decode it to `A|B` only after locating the value.
+   Decoding the whole line before splitting would create an extra field.
 2. **The `MSH` segment is special.** `MSH-1` *is* the field separator and
    `MSH-2` *is* the encoding characters, so the segment does not index like
    any other, and off-by-one errors here are subtle and permanent.
-3. **A sender who does not use the default delimiters.** They are declared
-   in `MSH-2` and you are expected to read them, not assume them.
+3. **Custom delimiters.** Read the field separator from `MSH-1` and
+   the encoding characters from `MSH-2` before processing the body.
 4. **Repeating fields.** `~` separates repetitions, so `PID-13` may be one
    phone number or four, and the code that assumed one is now wrong.
 5. **Components and subcomponents.** `^` and `&` go two levels deeper.
 6. **Writing.** Now you need to escape on the way out, and a value
    containing a delimiter that is not escaped breaks the message for
    everyone downstream.
-7. **Round-tripping.** Someone asks why the message that came out is not
-   byte-identical to the one that went in, and the answer is a week.
+7. **Round-tripping.** Retain the original escape spelling and empty
+   positions. Match the segment terminators when writing the message.
 
-The pitch is not "your split is wrong." It is that the seven items above
-are exactly what `er7` implements, in about the same runtime cost, with a
-test for each and no dependency to audit.
+Try the [worked example](docs/cli-paths/index.md) to see the difference
+between raw and decoded output on the same message.
 
 ## What none of these crates do
 
 Stated here so no comparison implies otherwise:
 
-- **No validation or conformance checking.** Structure is parsed; content
-  is not judged.
+- **No profile validation.** Structural checks cannot determine whether
+  an observation belongs in a particular message.
 - **No typed segment model.** No generated class per segment.
 - **No transport.** No MLLP, no TCP, no SOAP — see `hl7-mllp-codec` or the
   `hl7-2-mllp` sibling.

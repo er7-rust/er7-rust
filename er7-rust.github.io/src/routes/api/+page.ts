@@ -4,5 +4,5 @@ import type { PageLoad } from './$types';
 // via page.data, so the share title and the tab title (in +page.svelte's
 // <svelte:head>) are one string, not two that can drift.
 export const load: PageLoad = () => ({
-  title: 'API surface — er7'
+  title: 'Rust API guide — er7'
 });

@@ -20,12 +20,15 @@ feature, not an accident:
 - Nothing in ER7 needs one. The whole format is delimiters and escape
   sequences over `&str`.
 
-There are no dev-dependencies and no build-dependencies either, so
-`cargo test` needs nothing but `std`.
+There are no dev-dependencies or build-dependencies either. The workspace
+lockfile also describes other crates, so Cargo can still need the registry
+when resolving the workspace.
 
-`the_crate_has_no_runtime_dependencies` in `tests/main.rs` reads
-`Cargo.toml` and asserts this, so the rule fails loudly rather than
-drifting.
+`the_crate_has_no_runtime_dependencies` in `tests/main.rs` checks the
+manifest and the core package entry in the shared lockfile. The
+[package check](../../../spec/01-family-policy/index.md#16-release-artifacts-are-built-in-ci)
+also checks the normalized manifest as a TOML document, including
+dependencies specific to another target or an optional feature.
 
 ## 15.2 Adding a dependency
 
@@ -57,17 +60,17 @@ and R25 exists to stop exactly that. Task T6 closed on this basis.
 
 | Field | Value |
 | ----- | ----- |
-| name | `er7` |
-| version | `0.1.0` |
+| name | `er7-core` |
+| version | See the [specification header](../index.md) and [manifest](../../Cargo.toml) |
 | edition | `2024` |
 | rust-version | `1.98` (the N-2 MSRV — see [§14.4](../14-compatibility-and-versioning/index.md)) |
 | license | `MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0` |
 | repository | <https://github.com/er7-rust/er7-rust> |
-| crate | <https://crates.io/crates/er7> |
-| docs | <https://docs.rs/er7> |
+| crate | <https://crates.io/crates/er7-core> |
+| docs | <https://docs.rs/er7-core> |
 | website | <https://er7-rust.github.io> |
 | keywords | `hl7`, `er7`, `healthcare`, `parser`, `pipe-delimited` |
-| categories | `parser-implementations`, `encoding`, `command-line-utilities` |
+| categories | `parser-implementations`, `encoding` |
 
 The multi-license expression matches the rest of this author's crates, and
 lets a downstream project pick whichever of the seven fits its own licensing.

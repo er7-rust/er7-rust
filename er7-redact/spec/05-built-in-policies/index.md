@@ -186,11 +186,10 @@ reject        replace REDACTED
 unrecognised  refuse
 ```
 
-Use it when the message is unfamiliar, when it is full of `Z` segments
-nobody has documented, or when the answer to "is there anything else in
-here?" has to be "no" rather than "not that I listed". The cost is that the
-result is no longer clinically meaningful: every code, every value, and
-every timestamp below `MSH` reads `REDACTED`.
+Use it to cover unfamiliar fields, including local `Z` segments. It
+replaces text below the header, including codes and timestamps. Empty
+and null positions stay intact. Review the retained header separately
+because it can carry identifiers too.
 
 Add `keep` rules for the positions a test actually needs:
 
@@ -229,29 +228,24 @@ the capability it exists to add. The table is:
 
 ## 5.4 What the default policy does not name — and what still reaches it
 
-No position below is a rule's target, and none of that changed. What
-changed is that a positional gap is no longer the same thing as an
-untouched one: since [§2.10](../02-redaction-model/index.md) shipped, a
-value the table *did* find at a named position is redacted wherever else
-it repeats, `NTE-3` included. That reach is by exact, repeated **value**
-— it catches `SMITH` in a note because `PID-5` already said `SMITH`
-elsewhere in the same message. It does not catch an identifier that never
-appears anywhere the table names, which is most of what free text still
-carries: a phone number typed into a note, a relative's name that is
-nowhere in `PID` or `NK1`, a diagnosis. The row below is honest about
-that difference now.
+The built-in rules leave these positions unnamed. The
+[known-value sweep](../02-redaction-model/index.md#210-known-values-wherever-they-appear-d23)
+can still change an entire leaf that contains a qualifying whole-word
+match for a value changed by a rule. For example, changing `SMITH` in
+`PID-5` can replace a sentence containing `Smith` in `NTE-3`. A name
+found only in that sentence cannot trigger the sweep on its own.
 
 | Position | Why not named | Still reachable by value? |
 | -------- | -------------- | -------------------------- |
-| `NTE-3`, `OBX-5` and other free text | identifiers hide in free text constantly, and no positional rule can find them | yes — a value repeated from a named position is caught ([§2.10](../02-redaction-model/index.md)); anything else in the note is not |
+| `NTE-3`, `OBX-5` and other free text | a rule targeting the field could discard a whole observation or note | yes, a qualifying match can change the whole leaf, including unrelated text |
 | `PID-8` (sex), `PID-10` (race), `PID-15` (language), `PID-16` (marital status), `PID-17` (religion), `PID-22` (ethnic group) | sensitive, but not identifiers, and the values a clinical test is usually about. They are also quasi-identifiers in combination: in a small population, redact them too | only by coincidence — these are short codes, not the kind of text a named position also holds |
 | `MSH-3` to `MSH-6` (sending and receiving application and facility) | organisational, not personal — and a facility name is often what makes the message reproducible. It is also, in a small enough system, a quasi-identifier | only by coincidence |
-| `Z` segments | local extensions, so no position means anything the crate could know. Rejecting by default is the answer here | yes, on the same terms as free text — a `Z` segment is still a leaf the sweep can reach |
+| `Z` segments | local extensions, so no position means anything the crate could know. Rejecting by default is the answer here | yes, on the same terms as free text — the sweep can reach the leaves of a `Z` segment |
 | `PID-3.2`, and the check digit of every other identifier | one digit computed from the number, not an identifier by itself. It does narrow which numbers could have produced it, so add a `clear` rule where your senders populate it | no — too short |
 | `GT1-47` (contact reason) | a coded reason for contacting that person, not who they are | only by coincidence |
 | `MSH-8` (security) | a header field with no patient meaning in the standard. Some interfaces put a password, token, or user ID there; add a rule if yours does | only by coincidence |
 | Dates and times not listed in [§5.1](#51-policypatient_identifiers), such as `MSH-7`, `EVN-2`, `OBR-7`, `OBX-14` | event times of the interface and the clinical record, and usually what a test is about. They are still dates tied to a patient | only by coincidence |
-| `PID-1`, `OBX-1` and other set IDs | ordinal numbers, not data | no — too short to ever pass the three-character minimum ([§2.10](../02-redaction-model/index.md)) |
+| `PID-1`, `OBX-1` and other set IDs | ordinal numbers, not data | yes, for example when both the set ID and a changed `PID-3.1` are `123` ([§2.10](../02-redaction-model/index.md)) |
 
 Redact free text explicitly where a policy needs more than the sweep
 gives it, or reject by default ([§5.2](#52-policyall_but_the_header)),

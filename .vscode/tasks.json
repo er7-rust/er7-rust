@@ -22,6 +22,7 @@
       "label": "check: clippy (warnings denied)",
       "type": "process",
       "command": "cargo",
+      "options": { "env": { "CARGO_TERM_PROGRESS_WHEN": "never" } },
       "args": ["clippy", "--locked", "--workspace", "--all-targets", "--", "-D", "warnings"],
       "group": "build",
       "problemMatcher": ["$rustc"]
@@ -88,6 +89,20 @@
       ],
       "dependsOrder": "sequence",
       "problemMatcher": []
+    },
+    {
+      "label": "report: compiler and host",
+      "type": "process",
+      "command": "rustc",
+      "args": ["-vV"],
+      "problemMatcher": []
+    },
+    {
+      "label": "report: synthetic outline",
+      "type": "process",
+      "command": "cargo",
+      "args": ["run", "--locked", "-p", "er7-cli", "--", "er7-core/samples/multilingual.er7"],
+      "problemMatcher": ["$rustc"]
     },
     {
       "label": "site: type-check",

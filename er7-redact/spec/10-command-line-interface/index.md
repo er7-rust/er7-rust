@@ -110,6 +110,12 @@ er7-redact --show-policy > base.policy   # the built-in default, as a file
 er7-redact -p base.policy -r "NTE-3 clear" message.er7
 ```
 
+The [redaction walkthrough](../../../docs/redaction-review/index.md)
+exercises both cases. `redaction_tutorial_matches_the_binary` runs the
+commands in order on the synthetic input, including writing the policy
+file and reading it back. Compare both reports with the rendered message
+to see why a path can occur in both reports (§2.9 and §2.10).
+
 `--all` was removed in 0.2 and is an error naming its replacement, rather
 than an unknown option:
 

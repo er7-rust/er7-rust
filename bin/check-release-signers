@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Authenticate allowed_signers changes and release signatures. See spec §7.7."""
+
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+# First reviewed signer list. Never take the starting point from the release input.
+ANCHOR = "ed5b284c3ff3ba30a370ee3558f17bd714512a9a"
+
+
+def git(*args):
+    return subprocess.check_output(["git", "--no-replace-objects", *args])
+
+
+def signer_list(commit):
+    entry = git("ls-tree", commit, "--", "allowed_signers")
+    if not entry.startswith(b"100644 blob "):
+        raise ValueError(f"{commit}: expected a regular allowed_signers file")
+    return git("cat-file", "blob", f"{commit}:allowed_signers")
+
+
+def verify(path, kind, ref):
+    # Git determines the signature format from the object. Accept SSH only.
+    git(
+        "-c", "gpg.program=false",
+        "-c", "gpg.x509.program=false",
+        "-c", "gpg.minTrustLevel=fully",
+        "-c", f"gpg.ssh.allowedSignersFile={path}",
+        f"verify-{kind}", ref,
+    )
+
+
+def check(anchor, revision, *, verify_commit=False, tag=None):
+    commit = git("rev-parse", "--verify", "--end-of-options", revision + "^{commit}").decode().strip()
+    # A merge accepting a different list must itself be signed by an
+    # existing signer on the receiving branch. Do not follow side branches.
+    changes = git("rev-list", "--first-parent", commit, "--", "allowed_signers").decode().splitlines()
+    if anchor not in changes:
+        raise ValueError(f"{commit}: signer history does not reach {anchor} (fetch full history)")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        trusted = Path(tmp) / "allowed_signers"
+        trusted.write_bytes(signer_list(anchor))
+        for change in reversed(changes[:changes.index(anchor)]):
+            verify(trusted, "commit", change)
+            trusted.write_bytes(signer_list(change))
+        if signer_list(commit) != trusted.read_bytes():
+            raise ValueError(f"{commit}: unexpected signer list at end of history")
+        if verify_commit:
+            verify(trusted, "commit", commit)
+        if tag is not None:
+            verify(trusted, "tag", f"refs/tags/{tag}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("revision", help="commit whose signer list to authenticate")
+    parser.add_argument("--verify-commit", action="store_true", help="also verify the commit itself")
+    parser.add_argument("--tag", help="also verify this tag with the authenticated list")
+    args = parser.parse_args()
+    try:
+        check(ANCHOR, args.revision, verify_commit=args.verify_commit, tag=args.tag)
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"check-release-signers: {exc}")
+    print(f"Release signer checks passed for {args.revision}")

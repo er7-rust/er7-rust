@@ -2,11 +2,8 @@
 
 Parse, query, edit, and write HL7® v2 messages in the ER7 pipe-hat encoding.
 
-```toml
-[dependencies]
-er7 = "0.9"                                   # parsing only, no third-party code
-er7 = { version = "0.9", features = ["full"] } # everything
-```
+Run `cargo add er7` for parsing without third-party dependencies.
+Use `cargo add er7 --features full` for all four optional modules.
 
 ```rust
 let message = er7::parse("MSH|^~\\&|LAB|ACME\rPID|1||9||SMITH^JOHN")?;

@@ -53,6 +53,12 @@ directory gets a line in both.
   see its own opening paragraph, which says so — so a change to the
   spec-driven-development workflow, the four checks, or a safety rule
   needs no matching edit here, only in the `AGENTS.md` it points at.
+- **The downstream Rust recipes run in order.** `bin/check-site-examples`
+  compiles the Rust fences in `er7-skill/SKILL.md` together as a consumer
+  of the same packages as the site. The recipes use synthetic data,
+  exercise missing, empty and explicit-null fields, and keep sender text
+  out of error logs. Use install instructions that work on crates.io while
+  the next release is pending.
 - Both are surfaced from `AGENTS.md`, `index.md`, and the site's
   `/agent-skill/` route; adding, renaming, or removing either skill
   updates all three in the same change, the same discipline every other

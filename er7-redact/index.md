@@ -24,10 +24,12 @@ becomes
 PID|1||11a9d74f8a6a54a7^5^M11^ADT1^MR^MCM||REDACTED^REDACTED^REDACTED^REDACTED||1961|M||C|^^^^
 ```
 
-Same segments, same fields, same components, same delimiters. Every path
-that resolved to a value still resolves to one, so the interface engine,
-the test harness, and the message viewer downstream all behave the way they
-did on the original.
+This example preserves the positions of the masked values. A policy can
+leave identifiers elsewhere, including in free text. Use synthetic input
+for tickets and fixtures. A `null` rule targeting a field collapses its contents.
+
+Install the command with `cargo install er7-redact` or use the
+[library example](#library).
 
 ## Contents
 
@@ -43,7 +45,7 @@ did on the original.
 ## Install
 
 ```sh
-cargo add er7-redact
+cargo add er7 er7-redact
 ```
 
 Or for the command-line tool:
@@ -76,22 +78,29 @@ ZPD|1|LOCAL^EXTENSION^SEGMENT
 er7-redact --report samples/adt_a08.er7
 ```
 
+The first five of 51 edits are shown here.
+
 ```
 PID[1]-3[1].1.1   pseudonym
+PID[1]-3[2].1.1   pseudonym
 PID[1]-5[1].1.1   replace REDACTED
 PID[1]-5[1].2.1   replace REDACTED
-PID[1]-7[1].1.1   first 4
-PID[1]-11[1].1.1  clear
+PID[1]-5[1].3.1   replace REDACTED
 ```
 
-The report carries paths and actions and **no values**. The CLI also
-replaces any non-standard segment ID with a placeholder, since that ID is
-sender text. So `--report` output can go straight into a ticket.
+The CLI lists paths and actions, omitting original leaf values and
+substituting numbered labels for non-standard segment IDs. Actions can
+include replacement text from your policy. The ordinary Rust `Report`
+retains the original segment IDs.
+
+**A rule supplied with `-r` alone replaces the built-in list.** To extend
+the list, save it and load it alongside your rule. The
+[redaction walkthrough](../docs/redaction-review/index.md) shows how a
+note can appear in both `--report` and `--uncovered`.
 
 ```sh
-er7-redact --show-policy > de-identify.policy   # the built-in list, as a file to edit
-er7-redact -p de-identify.policy message.er7    # apply it
-er7-redact -r "NTE-3 clear" message.er7         # or one rule, inline
+er7-redact --show-policy --output base.policy
+er7-redact -p base.policy -r "NTE-3 clear" message.er7
 
 # The two postures, as flags
 er7-redact --all-but-the-header message.er7     # reject every value but keep MSH
@@ -100,27 +109,32 @@ er7-redact --accept-all -p strict.policy m.er7  # run its rules, not its reject
 
 ## Library
 
-```rust
-use er7_redact::{Policy, Redactor};
+Run the Rust examples in order inside a function returning
+`Result<(), Box<dyn std::error::Error>>`.
 
+```rust
+use er7_redact::{Action, Policy, Redactor};
+
+let text = "MSH|^~\\&|TEST\rPID|1||FAKE123||EXAMPLE^ELI";
 let mut message = er7::parse(text)?;
 let report = Redactor::new(Policy::patient_identifiers()).redact(&mut message)?;
 
-println!("{}", message.to_er7());
-println!("{report}");
+assert_eq!(message.query("PID-5.1")?.as_deref(), Some("REDACTED"));
+assert!(!report.changes.is_empty());
 ```
 
 A policy is an ordered list of rules — an HL7 path and an action:
 
 ```rust
-use er7_redact::{Action, Policy};
-
 let policy = Policy::accept_all()
     .with("PID-3.1", Action::Pseudonym)?   // stable stand-in, so messages still join
-    .with("PID-5", Action::redacted())?    // REDACTED^REDACTED^REDACTED
+    .with("PID-5", Action::redacted())?    // REDACTED^REDACTED
     .with("PID-7", Action::First(4))?      // 19610615 → 1961
     .with("PID-11", Action::Clear)?        // ^^^^
     .with("PID-19", Action::Null)?;        // "" — tell the receiver to clear its copy
+let mut example = er7::parse(text)?;
+Redactor::new(policy).redact(&mut example)?;
+assert_eq!(example.query("PID-5.1")?.as_deref(), Some("REDACTED"));
 ```
 
 …or the same thing as a file, which is what a team reviews in a pull
@@ -141,6 +155,9 @@ the message is unfamiliar:
 let policy = Policy::all_but_the_header()
     .with("OBX-3", Action::Keep)?
     .with("OBX-5", Action::Keep)?;
+let mut example = er7::parse(text)?;
+Redactor::new(policy).redact(&mut example)?;
+assert_eq!(example.query("PID-3")?.as_deref(), Some("REDACTED"));
 ```
 
 The same thing as a file ends with the two lines that say what the policy
@@ -163,11 +180,11 @@ unrecognised  refuse
 | **Never creates a position** | A rule for a field the message does not carry does nothing, rather than padding the segment out to reach it. |
 | **Cannot corrupt the message** | Replacement text goes in escaped, so a `\|` in a placeholder can never split a field. |
 | **Eight built-in actions, plus a caller-supplied ninth** | `keep`, `clear`, `null`, `replace`, `mask`, `first`, `last`, `pseudonym` — or `Action::custom` for a real MAC, a lookup table, or a date shift. |
-| **Sweeps for repeated known values** | By default, a qualifying whole-word match in a note receives the same action as the named field. Short values, adjacent letters, and different Unicode spellings can leave a note untouched. See the [worked examples](docs/policies/index.md#values-found-elsewhere). |
-| **Finds what a policy is missing** | `--uncovered` (or `Redactor::uncovered`) lists every leaf a rule never named, so you can check a policy against a real message before trusting it. |
+| **Sweeps for repeated known values** | By default, a qualifying whole-word match can change an entire note. The sweep uses `replace REDACTED` for `first` and `last` rules. Short values, adjacent letters, and different Unicode spellings can leave a note untouched. See the [worked examples](docs/policies/index.md#values-found-elsewhere). |
+| **Finds what a policy is missing** | `--uncovered` (or `Redactor::uncovered`) lists unnamed text positions in the input, including those a sweep or rejecting default can change. |
 | **Stable pseudonyms** | The same identifier maps the same way in every message redacted with the same key, so a redacted export is still joinable. |
-| **Reports what it did** | One row per position changed, fully qualified, with no values in it. |
-| **One dependency** | [`er7`](https://crates.io/crates/er7), which has none of its own. |
+| **Reports what it did** | One row per edit with a path and action. A position can appear more than once. |
+| **One dependency** | [`er7-core`](https://crates.io/crates/er7-core), imported as `er7`, has no dependencies of its own. |
 
 ## What it deliberately does not do
 
@@ -178,14 +195,10 @@ This is a **positional editor, not a compliance tool**.
   hold — made by a person who is accountable for it.
 - It does not know which positions *your* senders use. Run
   `er7 message.er7` and read what is actually in there.
-- It does not find an identifier written into free text **unless that
-  exact value already turned up at a named position** — the known-values
-  sweep catches a repeat, not a first mention. A name that appears in an
-  `NTE-3` comment and nowhere else still survives every positional policy;
-  name that position explicitly, or reject by default.
-- `pseudonym` is **not** cryptographic. It is a keyed hash that preserves
-  equality on purpose, and anyone with the key can invert it. Use it inside
-  your own trust boundary; for data leaving it, `clear` or `replace`.
+- A name found only in a note can survive the default policy. Name the
+  note explicitly or reject unnamed values by default.
+- `pseudonym` preserves equality and offers no cryptographic protection.
+  Use `clear` or `replace` for positions where linkage is unnecessary.
 - There is no way back: no mapping table, no key escrow, no undo.
 
 A message this crate has redacted is a message with less in it, which is

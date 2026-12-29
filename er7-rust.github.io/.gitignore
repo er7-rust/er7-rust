@@ -6,3 +6,5 @@ node_modules
 .env.*
 !.env.example
 .DS_Store
+/demo/target/
+/static/assets/er7-paths-v1.wasm

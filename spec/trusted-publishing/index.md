@@ -200,3 +200,32 @@ entry in the repackaged `Cargo.lock`, tripping the same-bytes check before any
 token exchange. A fresh dispatch ([`52018110304`](https://github.com/er7-rust/er7-rust/actions/runs/52018110304))
 after `er7-core` 0.1.1 was indexed passed both jobs and published `serde-er7`
 0.7.1.
+
+## §7.7 Authorizing changes to the signing keys
+
+Use the first committed `allowed_signers` at
+`ed5b284c3ff3ba30a370ee3558f17bd714512a9a` as the reviewed starting
+point. Its signing key matches the fingerprint in
+[MAINTAINERS.md](../../MAINTAINERS.md#rotating-the-signing-key).
+Changing this starting point requires independent maintainer review.
+
+Before trusting a signer list, [the checker](../../bin/check-release-signers)
+walks changes to that path along the selected revision's first-parent
+history. Each change must have an SSH signature accepted by the preceding
+list. For a merge, the merge commit authorizes any difference from its
+first parent. Reject missing history, deletion, symlinks and unsigned
+changes, even if a later commit restores the file. Read the regular file
+from Git objects throughout. Use Git's signature verification and its
+support for time limits on keys.
+
+For both operations, `publish.yml` uses the checker from the workflow's
+revision on `main`. Verify the selected release commit against its
+authenticated list. For publication, also verify the tag against that
+list and require it to name the selected commit. Keep GitHub verification,
+CI and protected approval as separate requirements. For prebuilt binaries,
+`release.yml` authenticates the list at its checkout of `main` before
+using it for the signed tag, including rebuilds of older tags.
+
+Run `bin/check-release-signers-selftest` offline with disposable keys.
+Exercise the two-step rotation, rejected changes, merge history and
+commit and tag checks without using a maintainer key.

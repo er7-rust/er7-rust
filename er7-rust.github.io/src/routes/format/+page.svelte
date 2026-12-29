@@ -234,7 +234,8 @@ FTS   file trailer`}</code></pre>
     <p>
       The envelope segments describe the <em>file</em>, not any message in it: who sent the batch,
       how many messages it holds, when it was written. A reader that wants the messages drops them
-      and starts a new message at each <code>MSH</code>.
+      and starts a new message at each <code>MSH</code>. See how to
+      <a href="/api/#streaming">stream a batch in Rust</a> with a size limit per message.
     </p>
   </div>
 </section>

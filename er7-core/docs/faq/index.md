@@ -21,12 +21,14 @@ separately if you need to reproduce the source encoding exactly.
 
 ## Does this crate validate messages?
 
-No, and that is deliberate. It does not check cardinality, required fields,
-lengths, data types, or code-table membership.
+[`Message::validate`](../../spec/05-value-tree/index.md#56-structural-validation)
+checks the structure of a tree on request. For instance, it catches a
+field separator embedded in raw leaf text after an edit. Parsing alone
+can preserve input that fails this check.
 
-A *partial* validator is worse than none, because it implies the messages it
-passes are correct. Real validation needs the HL7 dictionary for the
-message's version, which is exactly what this crate does not carry.
+A profile or dictionary is needed to check required fields, cardinality,
+lengths, data types and code-table membership. This crate does none of
+those checks.
 
 ## Why doesn't it know what `PID-5` means?
 

@@ -35,7 +35,7 @@ outreach below names which audience it is for.
 
 | Audience | Where they already are | What they care about | What makes them click |
 | -------- | ---------------------- | -------------------- | --------------------- |
-| **A. HL7 interface analysts and integration engineers** | Mirth/NextGen Connect discussions, InterSystems Developer Community, employer Slack, LinkedIn | Getting a feed live this week; not breaking a production interface | A CLI that shows them every value with the path that names it, and a redactor that lets them paste a real-looking message into a ticket |
+| **A. HL7 interface analysts and integration engineers** | Mirth/NextGen Connect discussions, InterSystems Developer Community, employer Slack, LinkedIn | Getting a feed live this week; not breaking a production interface | A CLI that shows them every value with the path that names it, and synthetic examples they can reproduce in a ticket |
 | **B. Platform and infrastructure engineers at health-tech vendors** | Hacker News, r/rust, lobste.rs, docs.rs | Supply chain, audit surface, memory safety, throughput | "Zero dependencies" and a benchmark number |
 | **C. Rust developers who have landed in healthcare** | This Week in Rust, r/rust, users.rust-lang.org, Rust conferences | Whether a crate is real and maintained | Spec-driven development, a visible test-to-rule mapping, an MSRV policy |
 | **D. Standards, research, and public-sector people** | HL7 work groups, chat.fhir.org, INTEROPen, NHS England digital, academic informatics | Correctness against the standard; citability; licence compatibility | `CITATION.cff` with an ORCID, the seven-licence choice, and the spec directory |
@@ -54,10 +54,10 @@ travel:
 
 | Hook | Audience | Why it travels |
 | ---- | -------- | --------------- |
-| **`er7-redact`: de-identify an HL7 message without changing its shape** | A, B, D | It solves a problem every interface team has and most solve with a hand-rolled script: getting a message into a bug report, a test fixture, or a vendor ticket without shipping patient detail |
+| **`er7-redact` replaces selected identifiers while preserving structure** | A, B, D | Show a policy on synthetic input and review what remains, including free text. Use synthetic reproductions in tickets and fixtures |
 | **`er7` CLI: every value with the HL7 path that names it** | A | It is a demo that fits in one terminal screenshot, and the output is copy-pasteable back in as a query |
 | **Zero runtime dependencies in `er7-core`** | B, C | A `[dependencies]` table that is empty on purpose, with a test that enforces it, is unusual enough to be the headline for the Rust audience |
-| **Byte-for-byte round-trip** | A, B | "What went in comes back out" is the property an interface engineer actually needs and rarely gets |
+| **Byte-for-byte round trip of canonical input** | A, B | "What went in comes back out" is the property an interface engineer actually needs and rarely gets |
 | **Spec-driven development, rules bound to tests** | C, D | The `spec/` tree, the rule IDs, and the coverage table are the credibility argument |
 | **Seven-licence choice** (`MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0`) | D | Removes a procurement conversation before it starts |
 | **MSRV of stable minus two** | A, B | Speaks directly to organisations on quarterly toolchain approvals |
@@ -76,8 +76,8 @@ message.
 
 1. **The tool story (audience A).**
    "A single small binary that reads an HL7 v2 message and tells you what
-   is in every field, by path — and a second one that strips the patient
-   detail out so you can paste it into a ticket."
+   is in each populated position by path. Use a synthetic example to show a
+   misplaced field in a ticket."
 
 2. **The supply-chain story (audiences B and D).**
    "HL7 v2 parsing with an empty dependency table, enforced by a test.
@@ -89,7 +89,7 @@ message.
    code disagree."
 
 The one thing to avoid claiming: that this is an interface engine, a
-validator, or an HL7® FHIR® standard tool. It is deliberately none of
+profile validator, or an HL7® FHIR® standard tool. It is deliberately none of
 those, and the crates' own specs say so. Claiming otherwise gets a
 correction from exactly the experts we most want reading.
 
@@ -221,14 +221,14 @@ Weeks are relative to whenever this starts, not to any calendar date.
 | ----- | -- | -------- |
 | 1–2 | Get the owned surfaces right: landing page, crate-level docs, `NEWS.md`, `COMPARISONS.md`, `BENCHMARKS.md`, `INSTALL.md`. Nothing outbound | — |
 | 1–8 | Join chat.fhir.org, the Mirth discussions, and the InterSystems community. Answer other people's HL7 questions. Mention nothing of your own | A, D |
-| 3 | Write the first real post: "Showing every value in an HL7 v2 message, by path" — a tool post, with terminal output | A, B |
+| 3 | Prepare [Showing every value in an HL7 v2 message by path](../../docs/cli-paths/index.md) with a synthetic input and terminal output checked against the released CLI | A, B |
 | 4 | Show HN and r/rust the same day, on the post. Be in both threads all day | B, C |
 | 5 | TWiR PR pointing at the post. PR to `awesome-healthcare` | C |
-| 6 | Write the second post: "De-identifying an HL7 message without changing its shape". This is the one with the widest reach | A, B, D |
-| 7 | Post the second piece where de-identification is on topic in the HL7 communities — now that you have eight weeks of participation behind you. LinkedIn post with one screenshot | A, D |
+| 6 | Prepare [Redacting an HL7 v2 message without changing its shape](../../docs/redaction-review/index.md). Show a missed identifier and test both policy selection and coverage on synthetic input | A, B, D |
+| 7 | Prepare one synthetic screenshot for LinkedIn. Wait until after week 8 to share the second piece in communities where redaction is on topic and the rules permit it | A, D |
 | 8 | Email the adjacent maintainers, one at a time | — |
-| 9 | Write the third post: "Why this crate's dependency table is empty, and the test that keeps it that way" | B, C |
-| 10 | Pitch HISTalk and one trade outlet on the de-identification angle only | Press |
+| 9 | Prepare [Why er7-core has no dependencies](../../docs/core-dependencies/index.md) with the source and package checks readers can reproduce | B, C |
+| 10 | Pitch HISTalk and one trade outlet on the limits of positional redaction | Press |
 | 11–12 | Submit a conference proposal to whichever Rust or HL7 CFP is open. Review what worked against §3.13 | — |
 
 ## §3.11 Templates
@@ -238,7 +238,7 @@ written reads as one.
 
 ### This Week in Rust submission
 
-> **er7 0.2.0: showing every value in an HL7 v2 message, by path**
+> **Showing every value in an HL7 v2 message by path**
 > <link to the post>
 
 Nothing more. The PR adds one line to the draft's "Project/Tooling
@@ -252,27 +252,24 @@ or the crates.io page.
 > HL7 v2 is the message format most hospital systems still talk in, and its
 > meaning is entirely positional — one misplaced `|` silently shifts
 > everything after it. I wanted a small local tool that shows every value
-> with the path that names it, and that round-trips byte for byte.
+> with the path that names it, and that round-trips canonical input byte for byte.
 >
 > The parser underneath, `er7-core`, has an empty `[dependencies]` table, on
 > purpose, with a test that fails if anything is added: this is code meant to sit at the bottom of a
 > stack somebody has to audit.
 >
-> There is a sibling that redacts patient detail without changing the shape
-> of the message, which is the part I actually use most.
+> The walkthrough uses a synthetic message. Try a query for the second
+> observation and see why its value appears one field early.
 
 ### First post in an HL7 community
 
-> I have been working on a small command-line tool for HL7 v2 in ER7, and
-> the piece that seems most useful to other people here is the redactor: it
-> replaces patient detail but keeps the message's shape, delimiters, and
-> escape sequences intact, so a redacted message still exercises the same
-> parser path as the original. That makes it safe to attach to a ticket.
+> How do you keep the shape of an HL7 v2 message when making a synthetic
+> reproduction? I have been working on `er7-redact`, a tool for applying
+> rules to fields and reviewing what changed.
 >
-> <link>. It is open source under a choice of seven licences. I would
-> genuinely like to know where it gets HL7 wrong — the specification it is
-> built from is in the repository, and corrections from this group would
-> improve it.
+> <link> shows an invented message, the policy and its limits. A rule can
+> miss identifying text, so please use only synthetic examples if you
+> want to share a case.
 
 ### Reporter pitch
 
@@ -287,9 +284,9 @@ or the crates.io page.
 > script that quietly changes the message's shape and stops reproducing the
 > bug.
 >
-> I have built an open-source tool that redacts the detail while preserving
-> the structure exactly. Happy to explain the problem on background whether
-> or not you write about the tool.
+> I can demonstrate an open-source redaction policy on an invented
+> message, including how to check what the policy left behind. I am happy
+> to explain the problem on background.
 >
 > Joel Parker Henderson — <joel@joelparkerhenderson.com>
 
@@ -353,6 +350,30 @@ Record the baseline in `NEWS.md` at each release so the before-and-after of
 a campaign is legible later. As of 2026-08-26 the baseline is: `er7` 161
 total downloads, `er7-redact` 64, `serde-er7` 48 — all three published
 within the previous two weeks.
+
+### Registry snapshots
+
+Run `bin/adoption` after publication and before outreach. Keep the dated
+Markdown table in the registry section of [NEWS.md](../../NEWS.md).
+Each row shows the latest stable version, recent and lifetime downloads,
+and distinct reverse dependents outside the six published workspace
+crates. Use the registry's `recent_downloads` as reported. The recent
+window moves, so differences between snapshots do not measure downloads
+since the previous release.
+
+Resolve each reverse dependency's `version_id` against the versions on
+that response page. Count each dependent crate once per row and once in
+the combined count, including optional and development dependencies.
+Related projects outside this workspace can share a maintainer. Counts
+describe packages, not independent organizations, people, deployments,
+or endorsements. Keep the website free of analytics and tracking (§6 of
+the [site specification](../../er7-rust.github.io/spec/index.md)).
+
+Use only the public crates.io API, identify the client, and space requests
+at least a second apart. Read all pages. Fail the report as a whole on
+missing or inconsistent records or a failed request. Never replace missing
+data with zero. CI runs fixture tests offline and makes no live request
+for these measurements.
 
 ## Sources
 

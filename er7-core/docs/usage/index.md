@@ -2,9 +2,10 @@
 
 # Tutorial
 
-A walk-through of the `er7` crate, from a string to values, edits, and back.
-Every snippet is a complete, runnable body; the same code as a program is in
-[`examples/`](../../examples/README.md).
+Run `cargo add er7` and follow the Rust blocks in order inside a function
+returning `Result<(), Box<dyn std::error::Error>>`. Some blocks reuse
+variables from the preceding ones. The [examples](../../examples/README.md)
+also work as standalone programs.
 
 Reference material lives elsewhere: [paths](../paths/index.md),
 [escape sequences](../escapes/index.md), [the API surface](../api/index.md),
@@ -44,7 +45,7 @@ Segment terminators may be `\r`, `\n`, or `\r\n` — all three are accepted,
 because messages taken off the wire and messages saved to a file differ
 here.
 
-The five routing fields every integration needs are one call away:
+Read routing fields directly from the message.
 
 ```rust
 assert_eq!(message.message_code().as_deref(), Some("ORU"));
@@ -84,22 +85,22 @@ order.
 
 ```rust
 let text = "MSH|^~\\&|LAB\r\
-            PID|1||9|4|SMITH^JOHN|||||||555-1111~555-2222\r\
+            PID|1||9|4|SMITH^JOHN||||||||555-0101~555-0102\r\
             OBX|1|NM|2093-3^Cholesterol^LN||187\r\
             OBX|2|NM|2571-8^Triglycerides^LN||102";
 let message = er7::parse(text)?;
 
-// Three OBX segments in, two values out — only two carried a fifth field.
+// Both observations carry a fifth field.
 assert_eq!(message.query_all("OBX-5")?, vec!["187", "102"]);
 
 // Pin down which one with an occurrence index.
 assert_eq!(message.query_all("OBX[2]-3.2")?, vec!["Triglycerides"]);
 
 // A field that stops at the field level keeps its repetition separator...
-assert_eq!(message.query("PID-11")?.as_deref(), Some("555-1111~555-2222"));
+assert_eq!(message.query("PID-13")?.as_deref(), Some("555-0101~555-0102"));
 
 // ...but going deeper splits it.
-assert_eq!(message.query_all("PID-11[2].1")?, vec!["555-2222"]);
+assert_eq!(message.query_all("PID-13[2].1")?, vec!["555-0102"]);
 ```
 
 ## 4. Walk the tree instead
@@ -154,7 +155,7 @@ difference matters, ask the node:
 
 ```rust
 assert_eq!(message.query("PID-3")?.as_deref(), Some(""));  // decoded
-assert!(pid.field(3).unwrap().is_null());                  // the real answer
+assert!(pid.field(3).unwrap().is_null() && !message.separators.is_delimiter('"'));
 ```
 
 ## 6. Escape sequences
@@ -210,8 +211,8 @@ public `Vec` fields:
 ```rust
 use er7::{Component, Repetition, Subcomponent};
 
-let phone = message.segment_at_mut("PID", 1).unwrap().field_mut(5).unwrap();
-phone.repetitions.push(Repetition {
+let name = message.segment_at_mut("PID", 1).unwrap().field_mut(5).unwrap();
+name.repetitions.push(Repetition {
     components: vec![Component {
         subcomponents: vec![Subcomponent::new("ALIAS")],
     }],
@@ -227,8 +228,8 @@ assert_eq!(er7::parse(text)?.to_er7(), text);
 ```
 
 That is the crate's central guarantee: canonical input comes back byte for
-byte. "Canonical" means no blank lines and one consistent terminator —
-parsing normalizes exactly those two things and nothing else.
+byte. With the default options, use carriage returns between segments,
+no trailing terminator, no blank lines and no leading byte-order mark.
 
 To choose the terminator, or to end the last segment too:
 
@@ -243,9 +244,8 @@ let options = RenderOptions {
 assert_eq!(message.to_er7_with(options), "MSH|^~\\&|LAB\nPID|1\n");
 ```
 
-Use `to_er7` for anything that will be sent, stored, or parsed again. Use
-`to_text` — available at every level — for display, logging, and database
-writes:
+Use `to_er7` for text that will be parsed again and `to_text` for
+display. Both may include sender data. Keep them out of logs.
 
 ```rust
 let message = er7::parse(r"MSH|^~\&|LAB|a\T\b")?;
@@ -270,32 +270,26 @@ let batch = "FHS|^~\\&|SENDER\r\
              MSH|^~\\&|B||||2||ACK|B2|P|2.5\rMSA|AA|2\r\
              FTS|2";
 
-for (index, source) in er7::split_messages(batch).iter().enumerate() {
-    match er7::parse(source) {
-        Ok(message) => println!("{}: {:?}", index + 1, message.control_id()),
-        Err(e) => eprintln!("{}: skipping malformed message: {e}", index + 1),
-    }
+let messages = er7::split_messages(batch);
+assert_eq!(messages.len(), 2);
+for source in messages {
+    er7::parse(source)?;
 }
 ```
 
-`split_messages` needs the whole file in one `String` first. For a batch
-file too large to hold in memory, `read_messages` reads from anything
-that implements `std::io::BufRead` and yields one message at a time,
-bounded by the message currently being assembled rather than by the size
-of the input:
+For large files, `read_messages` takes any `std::io::BufRead`. This
+example reuses the same input in memory. With a file, pass a
+`BufReader<File>`. Set the limit before reading the first message.
 
 ```rust
-use std::io::BufReader;
-use std::fs::File;
-
-let reader = BufReader::new(File::open("batch.er7")?);
-for source in er7::read_messages(reader) {
-    let text = source?; // an I/O or UTF-8 failure
-    match er7::parse(&text) {
-        Ok(message) => println!("{:?}", message.control_id()),
-        Err(e) => eprintln!("skipping malformed message: {e}"),
-    }
+let reader = std::io::Cursor::new(batch);
+let mut count = 0;
+for source in er7::read_messages(reader).with_max_message_bytes(1_048_576) {
+    let message = er7::parse(&source?)?;
+    assert_eq!(message.message_code().as_deref(), Some("ACK"));
+    count += 1;
 }
+assert_eq!(count, 2);
 ```
 
 The trade-off: `split_messages` borrows `&str` slices of the input, so
@@ -336,8 +330,10 @@ assert_eq!(fragment.query("OBX-5")?.as_deref(), Some("187"));
 
 ## 11. Errors
 
-Only two situations produce an error: a message with no usable header, and
-a path that is not a path.
+`er7::Error` covers unusable input headers and invalid paths. Its
+formatted text may contain sender data. Use [fixed labels](https://er7-rust.github.io/api/#errors)
+for logging. Streaming I/O and optional structural validation have their
+own error types.
 
 ```rust
 use er7::Error;

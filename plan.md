@@ -1,9 +1,9 @@
 # Plan — `er7` Rust workspace
 
 Goal: a production-grade, spec-driven Rust workspace for the ER7 encoding of
-HL7® v2 — the `er7` parser (zero runtime dependencies, enforced by a test),
-`serde-er7`, the `er7-redact` tool, and the isolated `er7-bench` and
-`er7-redact-bench` crates —
+HL7® v2 — the `er7` facade, the zero-dependency `er7-core` parser,
+`serde-er7`, `er7-redact`, `er7-cli`, `er7-fake`, and the isolated
+`er7-bench` and `er7-redact-bench` crates —
 professionalized for its real audience: healthcare professionals and the
 engineers who serve them, worldwide, in settings where a wrong claim has
 clinical cost.
@@ -12,7 +12,7 @@ Method: **specification-driven development.** Behavior lives in per-crate
 `spec/` directories before it is implemented; cross-cutting policy lives in
 the workspace `spec/` (family policy, trademark fair use, MSRV N−2). Per-crate
 roadmaps and open tasks stay where they are
-(`er7/spec/16-roadmap/`, `er7/spec/17-open-tasks/`,
+(`er7-core/spec/16-roadmap/`, `er7-core/spec/17-open-tasks/`,
 `er7-redact/spec/14-roadmap/`, `15-open-tasks/`,
 `serde-er7/spec/09-roadmap-and-open-questions/`) — this file holds only what
 none of them can: the workspace-level professionalization work. Execution
@@ -163,6 +163,11 @@ posture. Open items for each are in `tasks.md`.
    `commit.verification.verified: true` via the API on every commit made
    after registration.
 
+   Release checks also verify changes to `allowed_signers` with the
+   preceding list. The [rotation policy](spec/trusted-publishing/index.md#77-authorizing-changes-to-the-signing-keys)
+   covers both crate publication and binary rebuilds. Maintainers review
+   each incoming key and the starting point for this history.
+
    The release artifacts themselves are now checked independently of the
    workspace build: CI runs `cargo package --locked` for `er7`,
    `er7-redact`, and `serde-er7`, which applies each include list, resolves
@@ -199,10 +204,13 @@ posture. Open items for each are in `tasks.md`.
    AI-statement routes, each summarizing its root document and naming it
    as canonical (live on the next site publish). CONTRIBUTING.md's
    "Money" section's donation routes are surfaced by
-   `.github/FUNDING.yml` as of 2026-08-26. As of 2026-08-27, the rule 9
-   gate itself is closed: `help/outreach/index.md` checked every
-   prerequisite against the tree and found none unmet. No promotion has
-   started — that is a separate, deliberate decision, not a rule.
+   `.github/FUNDING.yml` as of 2026-08-26.
+   The [outreach review](help/outreach/index.md) distinguishes the six
+   published versions from locally tested documentation. The
+   [CLI](docs/cli-paths/index.md) and [redaction](docs/redaction-review/index.md)
+   articles have tested transcripts. The [dependency article](docs/core-dependencies/index.md)
+   covers the parser's source and package checks.
+   Publication and channel submissions remain separate decisions.
    `spec/free-open-source-funding/index.md` closed 2026-08-28: GitHub
    Sponsors was already live and is now surfaced in `FUNDING.yml` and
    `CONTRIBUTING.md`; Open Collective was checked against its own API and

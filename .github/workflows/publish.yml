@@ -76,6 +76,10 @@ jobs:
         run: |
           set -euo pipefail
 
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::dispatch the release workflow from main"
+            exit 1
+          fi
           if [[ ! "$RELEASE_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::commit must be a full lowercase 40-character SHA"
             exit 1
@@ -104,15 +108,6 @@ jobs:
             exit 1
           fi
 
-          if [[ ! -f allowed_signers ]]; then
-            echo "::error::allowed_signers is missing from the release commit"
-            exit 1
-          fi
-          if ! git -c gpg.ssh.allowedSignersFile=allowed_signers verify-commit "$RELEASE_COMMIT"; then
-            echo "::error::release commit signature did not verify against allowed_signers"
-            exit 1
-          fi
-
           ci_passed=$(gh api \
             "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$RELEASE_COMMIT&status=completed" \
             --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
@@ -138,6 +133,7 @@ jobs:
             exit 1
           fi
 
+          signatures=(--verify-commit)
           if [[ "$RELEASE_OPERATION" == publish ]]; then
             tag="$RELEASE_CRATE-v$RELEASE_VERSION"
             if ! git fetch --no-tags --force origin "refs/tags/$tag:refs/tags/$tag"; then
@@ -149,11 +145,13 @@ jobs:
               echo "::error::$tag names $tagged_commit, not $RELEASE_COMMIT"
               exit 1
             fi
-            if ! git -c gpg.ssh.allowedSignersFile=allowed_signers verify-tag "$tag"; then
-              echo "::error::$tag has no signature that allowed_signers accepts"
-              exit 1
-            fi
+            signatures+=(--tag "$tag")
           fi
+
+          # Older release commits may predate the checker. Use the same
+          # reviewed revision of main as this workflow, including its anchor.
+          git show "$GITHUB_SHA:bin/check-release-signers" > "$RUNNER_TEMP/check-release-signers"
+          python3 -I "$RUNNER_TEMP/check-release-signers" "$RELEASE_COMMIT" "${signatures[@]}"
 
       - name: install the current stable Rust toolchain
         run: rustup toolchain install stable --profile minimal --component clippy,rustfmt

@@ -9,8 +9,10 @@
     "node": "=26"
   },
   "scripts": {
-    "dev": "vite dev",
-    "build": "vite build",
+    "demo": "node demo/build.mjs",
+    "dev": "pnpm run demo && vite dev",
+    "build": "pnpm run demo && vite build",
+    "build:static": "vite build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
   },

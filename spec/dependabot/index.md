@@ -18,29 +18,13 @@ by re-checking the API rather than trusting the earlier record: `GET
 reports `enabled: true`; `GET .../private-vulnerability-reporting`
 reports `enabled: true`.
 
-**`.github/dependabot.yml`** registers the manifests those security
-updates cover — the root workspace (`er7`, `er7-core`, `er7-redact`,
-`serde-er7`, `er7-cli`, `er7-fake`, `er7-bench`, `er7-redact-bench` — one
-lockfile) and `er7-core/fuzz/`, deliberately its own workspace so
-`libfuzzer-sys` never touches `er7`'s tree — plus the
-`github-actions` ecosystem, each on a weekly schedule, plus a `docker`
-entry for `/` (declaring `registries: [fedora]` with anonymous
-`docker-registry` URL `https://registry.fedoraproject.org` so Dependabot's
-egress proxy allowlists Fedora's OCI registry) that proposes SHA-256 digest
-updates to `Containerfile`
-([§21](../containerization-with-podman/images/index.md)). The two `cargo`
-entries carry `open-pull-requests-limit: 0`, deliberately: this checklist
-only asked for updates to be *enabled*, not for routine version-bump PRs
-to become a treadmill. With the limit at 0, Dependabot still watches
-every manifest and opens a PR for a security advisory — that is the
-separate, repository-level setting above, which the limit does not
-touch — while staying quiet about an ordinary version bump. The posture
-mirrors the sibling `fhir-rust` repository's, adopted after that
-repository's first hour with default limits opened 47 PRs, most of them
-routine bumps. Raising a limit, ecosystem by ecosystem, is one line in
-that file if the posture changes.
+[`.github/dependabot.yml`](../../.github/dependabot.yml) checks GitHub
+Actions in both workflow directories weekly. It also registers the root
+Cargo workspace, the separate `er7-core/fuzz` and website `demo` workspaces,
+and the site's npm dependencies. Those four entries set `open-pull-requests-limit: 0`
+to suppress routine version updates while retaining security updates.
 
-[`SECURITY.md`](../../SECURITY.md) states the same settings for a
-security researcher reading that file rather than this one; the two are
-kept in agreement rather than one citing the other as the source of
-truth.
+On 2026-12-28 the [scheduled Docker check](https://github.com/er7-rust/er7-rust/actions/runs/52345446441)
+still received HTTP 403 from Dependabot's proxy for the Fedora registry
+after adding an anonymous registry entry. The [weekly container audit](../../.github/workflows/audit.yml)
+checks the builder digest directly under [P9](../containerization-with-podman/images/index.md).

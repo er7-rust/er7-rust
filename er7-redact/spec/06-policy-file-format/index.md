@@ -39,11 +39,12 @@ accept
   comments are removed. `Rule::parse` and `--rule` read one rule, so there an
   LF inside the text is an error too.
 - **Blank lines are ignored.**
-- **A `#` starts a comment**, either on its own line or after a rule. A
-  `#` inside an action's argument ends the line there too, so a policy
-  that must write a `#` — as replacement text, or as a mask character —
-  should build the rule in Rust rather than in a file
-  ([§16.4](../16-open-questions-and-declined-decisions/index.md)).
+- **A `#` starts a comment in a policy file**, including in an action
+  argument. A file containing `PID-3.1 mask #` therefore selects the
+  default mask `*`. By contrast, `Rule::parse` and the CLI's quoted
+  `-r 'PID-3.1 mask #'` take one rule directly and retain the literal
+  `#`. That action has no file spelling. `--show-policy` displays it
+  as `<unwritable>` ([§6.5](#65-writing-a-policy-back-out)).
 - Leading and trailing whitespace is ignored; the separator between the
   path and the action is any run of spaces or tabs.
 - Rules are kept **in file order**, and order is significant (D7,

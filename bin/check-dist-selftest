@@ -11,7 +11,9 @@ trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 fail() { echo "check-dist-selftest: $1" >&2; exit 1; }
 
 # Check the real workspace (require dist when installed).
-if command -v dist >/dev/null 2>&1; then
+if [ "${1:-}" = --skip-plan ]; then
+    GIT_CONFIG_GLOBAL=/dev/null bin/check-dist --skip-plan >/dev/null || fail "real workspace static check failed"
+elif command -v dist >/dev/null 2>&1; then
     GIT_CONFIG_GLOBAL=/dev/null bin/check-dist --require-dist >/dev/null || fail "real workspace check failed"
 else
     GIT_CONFIG_GLOBAL=/dev/null bin/check-dist >/dev/null || fail "real workspace static check failed"

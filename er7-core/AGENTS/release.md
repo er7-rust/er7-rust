@@ -17,10 +17,8 @@ the change. The traps specific to this crate:
   `RenderOptions`, or `Path` breaks struct literals. Breaking.
 - **`Error` is matched exhaustively**, so a new variant is breaking
   ([§11.3](../spec/11-error-handling/index.md)).
-- **The CLI is versioned with the library**
-  ([§12.5](../spec/12-command-line-interface/index.md)): removing an
-  option, changing an exit code, or changing the outline's label format is
-  breaking.
+- **The CLI ships separately.** Assess changes to options, exit codes,
+  and outline labels against the [`er7-cli` contract](../../er7-cli/spec/index.md).
 - **Changing what a rule guarantees** is breaking even if the signature is
   identical. Rule IDs are the unit of contract, not function names.
 

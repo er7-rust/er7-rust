@@ -2,64 +2,78 @@
 
 # Outreach
 
-The gate [rule 9 of the professionalization
-spec](../../spec/professionalization/index.md) requires: no promotion
-while a rule is unmet for the surface being promoted, and this file names
-the prerequisites. It does not repeat the channel research — who to reach,
-where they gather, what to say and in what order — which lives in
-[`spec/promote/`](../../spec/promote/index.md) and is normative for that
-question. This page answers a narrower one: *is it time yet*, checked
-against the tree as it stands, not assumed from a prior pass.
+[Rule 9](../../spec/professionalization/index.md#rules) requires a check
+of the specific material being promoted. The [outreach plan](../../spec/promote/index.md)
+covers audiences and timing. This checklist records what a reader can
+use today and which corrections are still local.
 
 ## Contents
 
 - [Prerequisites](#prerequisites)
 - [Verdict](#verdict)
+- [Recording a baseline](#recording-a-baseline)
 - [Re-checking this page](#re-checking-this-page)
 
 ## Prerequisites
 
-A launch that succeeds and then strands people is worse than no launch.
-Each row was checked on **2026-08-27**, by running the command shown or
-reading the file named — not by recalling an earlier pass.
+Checked **2026-12-29**. All six [crates.io](https://crates.io/) package
+records pointed to this repository. Each docs.rs module returned HTTP 200
+and named the latest stable version from the registry.
 
-| Prerequisite | State | Evidence |
-| ------------ | ----- | -------- |
-| Every crate's docs.rs build is green | **Met** | `curl -sL -o /dev/null -w '%{http_code}' https://docs.rs/<crate>/latest/<module>/` returns 200 for `er7`, `er7-redact` (module `er7_redact`), and `serde-er7` (module `serde_er7`) |
-| Each crate's front page answers "what is this, what do I type first" in the first screen | **Met** | `er7/index.md`, `er7-redact/index.md`, and `serde-er7/index.md` each open with a one-line description and a runnable example above the fold, which docs.rs renders from the crate root doc comment |
-| No claimed-but-neglected name on crates.io | **Not applicable here** | The sibling `hl7-rust` repository carries this risk — its umbrella crate `hl7` was first claimed in 2019 by an unrelated project — but no crate in this workspace has a prior claim to work around: `er7`, `er7-redact`, and `serde-er7` were all first published from this project, 2026-08-15 through 2026-08-17 |
-| A changelog exists | **Met** | [`CHANGELOG.md`](../../CHANGELOG.md) at the workspace root, one file for all three crates, dated per release |
-| Issue templates, and a stated response expectation | **Met**, 2026-08-27 | `.github/ISSUE_TEMPLATE/` (`bug_report.md`, `wrong_claim.md`, and a `config.yml` routing security reports to GitHub's private advisory form); [`MAINTAINERS.md`](../../MAINTAINERS.md) states the read-within-a-week target in its own section. The fastest way to lose the integration-engineer audience — [§3.1](../../spec/promote/index.md#31-who-we-are-actually-talking-to) audience A — is an unanswered issue about a vendor dialect |
-| The trademark question is answered | **Met** | Unlike `hl7-rust`, whose crate is literally named `hl7` and sought written clearance from HL7® International before promoting under that name, nothing in this workspace's own names uses a word mark — [`TRADEMARKS.md`](../../TRADEMARKS.md) states so plainly, and it is what makes rule T4 of [`spec/hl7-trademarks-fair-use/`](../../spec/hl7-trademarks-fair-use/index.md) easy to keep. `bin/check-trademarks` passes across the tree, checked immediately before writing this row, and no written request to HL7 International is outstanding — none was needed |
-| The MSRV policy is documented, and is a genuine selling point to the integration-engineer audience | **Met** | [`spec/rust-msrv-n-minus-2/`](../../spec/rust-msrv-n-minus-2/index.md); already surfaced in [`INSTALL.md`](../../INSTALL.md) and [`COMPARISONS.md`](../../COMPARISONS.md). Hospital toolchains move in quarters — say so explicitly in any promotional copy, per [§3.2](../../spec/promote/index.md#32-what-we-have-to-promote) |
-| Dependency auditing runs, so a supply-chain question from audience C ([§3.1](../../spec/promote/index.md#31-who-we-are-actually-talking-to)) has an answer that is not "we haven't checked" | **Met**, 2026-08-27 | `deny.toml`, `.github/workflows/ci.yml`'s `deny` job, `.github/workflows/audit.yml`'s weekly rerun |
-| CI actually runs, and has a track record | **Met**, re-checked 2026-09-02 | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs on every push; `gh run list -R er7-rust/er7-rust --workflow=ci.yml --limit 200 --json conclusion` shows 44 hosted runs, 43 green — this row was "partly met" as of 2026-08-27, when the track record was one green run; per this page's own [re-checking](#re-checking-this-page) instructions, a row that no longer holds is fixed, not left standing |
+| Package and registry record | First published | Verified docs.rs build |
+| --- | --- | --- |
+| [er7](https://crates.io/crates/er7) | 2026-08-15 | [0.8.0](https://docs.rs/er7/0.8.0/er7/) |
+| [serde-er7](https://crates.io/crates/serde-er7) | 2026-08-16 | [0.7.1](https://docs.rs/serde-er7/0.7.1/serde_er7/) |
+| [er7-redact](https://crates.io/crates/er7-redact) | 2026-08-17 | [0.10.2](https://docs.rs/er7-redact/0.10.2/er7_redact/) |
+| [er7-core](https://crates.io/crates/er7-core) | 2026-12-22 | [0.1.1](https://docs.rs/er7-core/0.1.1/er7_core/) |
+| [er7-cli](https://crates.io/crates/er7-cli) | 2026-12-22 | [0.3.0](https://docs.rs/er7-cli/0.3.0/er7_cli/) |
+| [er7-fake](https://crates.io/crates/er7-fake) | 2026-12-22 | [0.1.0](https://docs.rs/er7-fake/0.1.0/er7_fake/) |
+
+| Prerequisite | Evidence and remaining work |
+| --- | --- |
+| First examples | The [CLI tutorial](../../docs/cli-paths/index.md) uses output from the signed release tag's macOS arm64 archive, verified against the release checksums. `bin/check-packaged-consumer` runs the Rust examples in the five locally packaged library READMEs and the core and redaction tutorials. Recheck the registry copies when each crate ships. |
+| Release history | [CHANGELOG.md](../../CHANGELOG.md) records versions separately. The [facade release](https://github.com/er7-rust/er7-rust/actions/runs/52374705768) is awaiting review. Use the published version above in examples. |
+| Support | [Issue templates](../../.github/ISSUE_TEMPLATE/) cover bugs and wrong claims. The chooser links to private security reporting. [MAINTAINERS.md](../../MAINTAINERS.md#what-to-expect-from-an-issue-or-pull-request) sets a one-week reading target. |
+| Conduct and privacy | The [accuracy clause](../../CODE_OF_CONDUCT.md#accuracy-of-software-claims) and private reporting address are present. Follow [PHI.md](../../PHI.md) and demonstrate redaction on synthetic inputs only. |
+| Trademarks | The crate names use neither word mark. Follow the [trademark policy](../../TRADEMARKS.md) when referring to HL7® v2 or the HL7® FHIR® standard. Check each draft with `bin/check-trademarks`. |
+| Compiler support | All six manifests specify Rust 1.98. The [installation guide](../../INSTALL.md) explains stable minus two. |
+| Dependency audits | The [weekly audit](https://github.com/er7-rust/er7-rust/actions/runs/52331332240) passed on 2026-12-28. CI also runs `cargo deny`. |
+| Hosted CI | [The run for edafc1b](https://github.com/er7-rust/er7-rust/actions/runs/52374436146) passed. Of the latest 100 runs when checked, 82 passed, 17 failed and one was cancelled. Local edits still need their own hosted run. |
 
 ## Verdict
 
-**All prerequisites this file gates are met.** The one row that stood at
-"partly met" as of 2026-08-27 — CI's track record — needed no decision or
-action to close: it accrued automatically as pushes happened, and reading
-the tree again on 2026-09-02 found it holding 44 hosted runs, 43 green,
-comfortably past "one green run" — a figure re-checked four times over
-just this one day (34, 39, 43, 44), which is itself the demonstration:
-the track record keeps growing on its own, without anyone deciding it
-should. (`SECURITY.md`'s own "what this project does not have" list no
-longer names this gap either, closed there in an earlier pass — checked
-here rather than left as a stale cross-reference.)
+The [path tutorial](../../docs/cli-paths/index.md) and
+[redaction walkthrough](../../docs/redaction-review/index.md) reproduce
+output from er7-cli 0.3.0 and er7-redact 0.10.2 respectively. The
+[dependency article](../../docs/core-dependencies/index.md) uses the local
+workspace, including the new archive check. Before sharing a link,
+verify the public copy and its CI run. No outbound activity is recorded
+by this review.
 
-That means [`spec/promote/`](../../spec/promote/index.md)'s [ninety-day
-sequence](../../spec/promote/index.md#310-a-ninety-day-sequence) is
-workable starting now. Nothing here obliges anyone to start it — that is a
-maintainer decision, not a professionalization rule — but the gate rule 9
-names is open.
+**Hold the wider documentation announcement.** The published
+[core introduction](https://docs.rs/er7-core/0.1.1/er7_core/) still says
+the library performs no validation. The [structural check](../../er7-core/spec/05-value-tree/index.md#56-structural-validation)
+is available separately from parsing. The corrected introduction and
+README examples are in the working tree. Confirm each correction on its
+published page before directing readers there.
 
-Nothing has been promoted through any channel in
-[`spec/promote/`](../../spec/promote/index.md) as of this page's last
-check. When the first outreach happens, it is recorded in
-[`NEWS.md`](../../NEWS.md), and the baseline
-[§3.13](../../spec/promote/index.md#313-measuring-whether-any-of-it-worked)
-names is what later movement gets measured against.
+Record the first actual outreach in [NEWS.md](../../NEWS.md) and keep
+the [ninety-day sequence](../../spec/promote/index.md#310-a-ninety-day-sequence)
+relative to the maintainer's start date.
+
+## Recording a baseline
+
+Run `bin/adoption` after a release and before outreach. Copy the complete
+table, timestamp, and distinct count to the top of
+[Registry snapshots](../../NEWS.md#registry-snapshots). Keep prior entries
+for comparison. The command prints Markdown and does not publish anything.
+If it fails, keep the last snapshot and retry later. Run
+`bin/adoption-selftest` to exercise the report offline.
+
+Read each row separately. The same crate may depend on several members
+of the workspace. The combined count deduplicates those names. Downloads
+include automation. See [§3.13](../../spec/promote/index.md#313-measuring-whether-any-of-it-worked)
+for the limits of these measurements.
 
 ## Re-checking this page
 
@@ -70,10 +84,18 @@ passed since the date this page states, or after any change to
 ```sh
 for c in er7 er7-core er7-redact serde-er7 er7-cli er7-fake; do
   mod=$(echo "$c" | tr '-' '_')
-  curl -sL -o /dev/null -w "%{http_code} $c\n" "https://docs.rs/$c/latest/$mod/"
+  curl -fsSL "https://docs.rs/$c/latest/$mod/" | grep -oE "$c-[0-9]+\.[0-9]+\.[0-9]+" | sort -u
 done
+gh run list --workflow ci.yml --limit 100 --json conclusion --jq 'group_by(.conclusion) | map({result: .[0].conclusion, count: length})'
+gh run list --workflow audit.yml --limit 1
 bin/check-trademarks
+cargo test -p er7-cli --test main cli_path_tutorial_matches_the_binary
+cargo test -p er7-redact --test main redaction_tutorial_matches_the_binary
+cargo test -p er7-core --test main the_crate_has_no_runtime_dependencies
 ```
+
+Compare the six reported versions with a fresh `bin/adoption` snapshot.
+For package checks, follow [family policy §1.6](../../spec/01-family-policy/index.md).
 
 A row that no longer holds is a defect in this page, reported and fixed
 the same way any other stale claim in this repository is — see

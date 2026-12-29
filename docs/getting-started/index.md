@@ -174,7 +174,8 @@ OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|||||F
 OBX|2|NM|2571-8^Triglycerides^LN||""|mg/dL|||||F
 ```
 
-`er7-redact --report message.er7` says what changed, and never the values:
+`er7-redact --report message.er7` lists the edits. It omits original
+leaf values. Actions can include replacement text from the policy.
 
 ```text
 PID[1]-3[1].1.1   pseudonym
@@ -185,13 +186,12 @@ PID[1]-13[1].1.1  clear
 PID[1]-13[2].1.1  clear
 ```
 
-The built-in policy is a starting point, not a compliance certification.
-It changes only the positions it names and leaves free text or local
-segments alone, so read
-[the redaction guide](../../er7-redact/docs/usage/index.md) before relying
-on it inside your trust boundary. For public issues or committed tests,
-always construct synthetic fixtures rather than sharing redacted real
-messages.
+The built-in policy can change an entire note if it repeats a name
+the policy replaced elsewhere. A name found only in the note can
+survive. [Compare the edits and coverage](../redaction-review/index.md)
+on a synthetic message before choosing rules for your sender. Use
+invented data for public issues and committed tests, even when
+demonstrating redaction.
 
 ## Next
 

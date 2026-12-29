@@ -47,7 +47,7 @@ OBX[2]-3.2  Triglycerides`;
 </section>
 
 <section class="section">
-  <h2 class="section-heading">Fake messages</h2>
+  <h2 id="fake" class="anchor-heading section-heading">Fake messages</h2>
   <pre><code>{`er7 fake                          # one ADT^A01
 er7 fake oru-r01 --count 10       # ten results: adt-a01, adt-a08, or oru-r01
 er7 fake --seed 1 -o message.er7  # repeatable, written to a file`}</code></pre>
@@ -55,7 +55,7 @@ er7 fake --seed 1 -o message.er7  # repeatable, written to a file`}</code></pre>
     <p>Every value is invented, and every message is marked as a test (MSH-11 is <code>T</code>).</p>
     <p>
       Without <code>--seed</code>, each run is different, and names its seed on standard error. Give
-      that number to <code>--seed</code>, with the same kind and count, to repeat the run exactly.
+      that number to <code>--seed</code> with the same kind, count, and release to repeat the run.
     </p>
   </div>
 </section>
@@ -112,8 +112,8 @@ er7 fake --seed 1 -o message.er7  # repeatable, written to a file`}</code></pre>
   <div class="prose">
     <ul>
       <li>
-        <strong>Every label is a valid <code>--query</code> argument.</strong> This is the point of
-        the format: a path read off the outline can be pasted straight back in.
+        <strong>Copy an outline label into <code>--query</code>.</strong> A leading
+        <code>!</code> marks the exception. The segment name cannot be expressed as a path.
       </li>
       <li>
         A level with <strong>only one child is not indexed</strong>, so a name sent as a single

@@ -3,7 +3,7 @@
   "summary": "A Cargo workspace of six independently-versioned Rust crates for HL7® v2 integration in the ER7 pipe-hat encoding — er7-core (the encoding itself, zero dependencies), er7 (a thin wrapper over er7-core with the rest behind feature flags), er7-redact (removes patient detail without changing shape), serde-er7 (Serde support for the value tree), er7-cli (the er7 command), and er7-fake (synthetic messages).",
   "context": [
     "This file curates the workspace's own files, with repo-relative links — `AGENTS.md`, `spec/index.md`, and the like — that resolve only inside a clone or checkout of this repository, not as URLs. For the same content addressed by absolute URL, so it resolves from anywhere, see the published site's own map at https://er7-rust.github.io/llms.json.",
-    "None of the crates include a data-type dictionary, message-structure grammars, or validation — that is a deliberate layer above, built by the sibling `hl7-rust` project. Absent, empty, and explicit null are three different facts a field can carry, and collapsing them is the most common way integration code corrupts a clinical record — read `er7/index.md` before writing code against any of these crates."
+    "None of the crates include a data-type dictionary, message-structure grammars, or profile validation — that is a deliberate layer above, built by the sibling `hl7-rust` project. Absent, empty, and explicit null are three different facts a field can carry, and collapsing them is the most common way integration code corrupts a clinical record — read `er7/index.md` before writing code against any of these crates."
   ],
   "trademark_notice": "HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.",
   "sections": [
@@ -64,7 +64,7 @@
       "links": [
         { "title": "docs/index.md", "url": "docs/index.md", "description": "Index of onboarding guides for new Rust and HL7 v2 users." },
         { "title": "docs/getting-started/index.md", "url": "docs/getting-started/index.md", "description": "Five-minute walkthrough — pick a crate, parse, query, edit, and round-trip a message." },
-        { "title": "docs/which-crate/index.md", "url": "docs/which-crate/index.md", "description": "Crate selector covering `er7`, `er7-redact`, `serde-er7`, and sibling dictionary crates." },
+        { "title": "docs/which-crate/index.md", "url": "docs/which-crate/index.md", "description": "Choose among the six crates, combine Cargo features, or install the command." },
         { "title": "docs/hl7-v2-for-rust-developers/index.md", "url": "docs/hl7-v2-for-rust-developers/index.md", "description": "HL7 v2 and ER7 encoding concepts explained for Rust engineers." },
         { "title": "docs/glossary/index.md", "url": "docs/glossary/index.md", "description": "Glossary of HL7 v2, ER7, and crate-family terms." }
       ]

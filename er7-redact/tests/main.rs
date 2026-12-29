@@ -390,6 +390,30 @@ fn cli(args: &[&str], stdin: &str) -> (bool, String, String) {
 }
 
 #[test]
+fn redaction_tutorial_matches_the_binary() {
+    cli_support::check_tutorial(
+        env!("CARGO_BIN_EXE_er7-redact"),
+        include_str!("../../docs/redaction-review/index.md"),
+        &[
+            &["-t", "lf", "report.er7"],
+            &["--report", "report.er7"],
+            &["--uncovered", "report.er7"],
+            &["-r", "ZXX-1 clear", "-t", "lf", "report.er7"],
+            &["--show-policy", "--output", "base.policy"],
+            &[
+                "-p",
+                "base.policy",
+                "-r",
+                "ZXX-1 clear",
+                "-t",
+                "lf",
+                "report.er7",
+            ],
+        ],
+    );
+}
+
+#[test]
 fn cli_preserves_utf8_and_output_bytes() {
     cli_support::check_utf8_io(
         env!("CARGO_BIN_EXE_er7-redact"),
@@ -507,6 +531,27 @@ fn cli_accept_all_switches_off_a_policy_files_reject() {
     assert!(!accepting.contains("REDACTED"), "{accepting}");
     // The file's own rule still ran; only its posture was overridden.
     assert!(!accepting.contains("2093-3"), "{accepting}");
+}
+
+#[test]
+fn cli_hash_starts_a_comment_only_in_a_policy_file() {
+    // D18, §6.1 and §6.5. The two input forms intentionally differ.
+    let directory = cli_support::TestDirectory::new();
+    let path = directory.path().join("mask.policy");
+    let rule = "PID-3.1 mask #";
+    std::fs::write(&path, rule).unwrap();
+    let input = "MSH|^~\\&|LAB\rPID|1||PATID1234\r";
+    let (ok, file, err) = cli(&["-p", &path.to_string_lossy()], input);
+    assert!(ok, "{err}");
+    assert_eq!(file, input.replace("PATID1234", "*********"));
+    let (ok, inline, err) = cli(&["-r", rule], input);
+    assert!(ok, "{err}");
+    assert_eq!(inline, input.replace("PATID1234", "#########"));
+
+    let (ok, shown, err) = cli(&["-r", rule, "--show-policy"], "");
+    assert!(ok, "{err}");
+    assert!(shown.contains("<unwritable>"), "{shown}");
+    assert!(Policy::parse(&shown).is_err());
 }
 
 #[test]
@@ -671,10 +716,31 @@ fn cli_reads_standard_input_given_as_a_dash() {
 }
 
 #[test]
+fn unnamed_set_ids_can_match_a_known_identifier() {
+    // D22/D23: even a set ID can meet the three-scalar threshold (§5.4).
+    for (id, swept) in [("12", false), ("123", true)] {
+        let input = format!("MSH|^~\\&|LAB\rPID|1||{id}\rOBX|{id}");
+        let (ok, gaps, err) = cli(&["--uncovered"], &input);
+        assert!(
+            ok && gaps.lines().any(|path| path == "OBX[1]-1[1].1.1"),
+            "{err} {gaps}"
+        );
+        let mut message = parse(&input);
+        Redactor::default().redact(&mut message).unwrap();
+        let token = message.query("PID-3.1").unwrap().unwrap();
+        assert_ne!(token, id);
+        assert_eq!(
+            message.query("OBX-1").unwrap().unwrap(),
+            if swept { &token } else { id }
+        );
+    }
+}
+
+#[test]
 fn cli_uncovered_lists_the_documented_gaps() {
     // T6, done when: running the check against samples/adt_a08.er7 with
     // the default policy lists the free-text and quasi-identifier
-    // positions spec §5.4 documents as deliberately untouched.
+    // positions spec §5.4 documents as unnamed.
     let (ok, stdout, _) = cli(&["--uncovered"], ADT);
     assert!(ok);
     // Set IDs (§5.4): named by no rule, in every segment that has one.

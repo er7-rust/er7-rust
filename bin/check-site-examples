@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Compile and run every Rust code example on the website against packaged crates.
+"""Compile and run the website and downstream skill examples against packaged crates.
 
 Checks that:
-1. `er7-rust.github.io/src/lib/site.ts` versions match the workspace Cargo.toml versions.
+1. Advertised versions plus explicit pending releases match Cargo.toml.
 2. Every Rust code example across the site's routes compiles and runs cleanly
-   against the packaged archives in `target/package/*.crate`.
+   against the packaged archives in `target/package/*.crate` and, during a
+   pending release, against the advertised version of that crate from crates.io.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ EXPECTED_ROUTES_WITH_RUST = {
     "/getting-started/",
     "/install/",
     "/paths/",
+    "/api/",
     "/escapes/",
     "/er7-redact/",
     "/serde-er7/",
@@ -38,24 +40,31 @@ def read_cargo_version(crate: str) -> str:
     return data["package"]["version"]
 
 
-def check_site_versions() -> dict[str, str]:
-    site_ts = (SITE_DIR / "src/lib/site.ts").read_text(encoding="utf-8")
-    block = re.search(r"export const versions\s*=\s*\{(?P<body>.*?)\}\s*as const;", site_ts, re.S)
+def version_map(site_ts: str, name: str) -> dict[str, str]:
+    block = re.search(f"export const {name}" + r"\s*=\s*\{(?P<body>.*?)\}\s*as const;", site_ts, re.S)
     if not block:
-        raise SystemExit("could not locate versions map in er7-rust.github.io/src/lib/site.ts")
+        raise SystemExit(f"could not locate {name} map in er7-rust.github.io/src/lib/site.ts")
     found: dict[str, str] = {}
     for m in re.finditer(r"['\"]?([a-z0-9-]+)['\"]?\s*:\s*['\"]([^'\"]+)['\"]", block.group("body")):
         found[m.group(1)] = m.group(2)
+    return found
 
+
+def check_site_versions(site_ts: str) -> tuple[dict[str, str], dict[str, str]]:
+    released = version_map(site_ts, "versions")
+    pending = version_map(site_ts, "pendingVersions")
     expected = {crate: read_cargo_version(crate) for crate in ("er7", "er7-redact", "serde-er7")}
-    if found != expected:
+    if released.keys() != expected.keys() or released | pending != expected:
         raise SystemExit(
-            f"site.ts versions {found} disagree with Cargo.toml versions {expected}"
+            f"site.ts releases {released} and pending {pending} disagree with Cargo.toml {expected}"
         )
+    for name, version in pending.items():
+        if released[name] == version:
+            raise SystemExit(f"remove the published {name} {version} from pendingVersions")
     cli = re.search(r"export const cliVersion\s*=\s*['\"]([^'\"]+)['\"]", site_ts)
     if not cli or cli.group(1) != read_cargo_version("er7-cli"):
         raise SystemExit("site.ts cliVersion disagrees with er7-cli/Cargo.toml")
-    return expected
+    return expected, released
 
 
 def decode_js_template(raw: str) -> str:
@@ -175,7 +184,7 @@ def indent_block(code: str, spaces: int = 8) -> str:
 
 def main() -> None:
     os.chdir(WORKSPACE)
-    versions = check_site_versions()
+    versions, released = check_site_versions((SITE_DIR / "src/lib/site.ts").read_text(encoding="utf-8"))
 
     stage = WORKSPACE / "target/site-examples"
     if stage.exists():
@@ -196,6 +205,7 @@ def main() -> None:
             tf.extractall(packages_dir, filter="data")
 
     fixture_text = None
+    feature_program = ""
     snippets: list[tuple[str, str]] = []
     routes_seen: set[str] = set()
 
@@ -207,6 +217,18 @@ def main() -> None:
             fixture_text = consts["fixtureMessage"]
 
         rust_blocks = [b for b in extract_code_blocks(svelte_text) if is_rust_snippet(b)]
+        if route == "/api/":
+            # Keep the other examples honest about what works with er7's defaults.
+            feature_program = consts.get("featureProgram", "")
+            if not feature_program or feature_program not in rust_blocks:
+                raise SystemExit("expected the combined feature program on /api/")
+            rust_blocks.remove(feature_program)
+            if not any("read_messages(" in b and ".with_max_message_bytes(" in b for b in rust_blocks):
+                raise SystemExit("expected a bounded batch reader on /api/")
+            if not any(".validate(" in b and "read_messages(" not in b for b in rust_blocks):
+                raise SystemExit("expected a separate structural validation example on /api/")
+            if not any("match error" in b and "er7::Error::BadPath" in b for b in rust_blocks):
+                raise SystemExit("expected the error classification example on /api/")
         if rust_blocks:
             routes_seen.add(route)
             if route == "/serde-er7/" and len(rust_blocks) >= 3:
@@ -225,32 +247,8 @@ def main() -> None:
 
     (stage / "message.er7").write_text(fixture_text + "\n", encoding="utf-8")
 
-    cargo_toml = f"""[package]
-name = "site-examples"
-version = "0.0.0"
-edition = "2024"
-publish = false
-
-[workspace]
-
-[dependencies]
-er7 = "={versions['er7']}"
-er7-redact = {{ path = "packages/er7-redact-{versions['er7-redact']}" }}
-serde-er7 = {{ path = "packages/serde-er7-{versions['serde-er7']}" }}
-serde_json = "1"
-
-[patch.crates-io]
-er7 = {{ path = "packages/er7-{versions['er7']}" }}
-er7-core = {{ path = "packages/er7-core-{local['er7-core']}" }}
-er7-fake = {{ path = "packages/er7-fake-{local['er7-fake']}" }}
-er7-cli = {{ path = "packages/er7-cli-{local['er7-cli']}" }}
-er7-redact = {{ path = "packages/er7-redact-{versions['er7-redact']}" }}
-serde-er7 = {{ path = "packages/serde-er7-{versions['serde-er7']}" }}
-"""
-    (stage / "Cargo.toml").write_text(cargo_toml, encoding="utf-8")
-
     # Assemble a runner that executes every snippet, including the standalone
-    # `fn main` programs from /getting-started/.
+    # `fn main` programs from /getting-started/ and /api/.
     modules: list[str] = []
     calls: list[str] = []
     prog_index = 0
@@ -308,24 +306,83 @@ serde-er7 = {{ path = "packages/serde-er7-{versions['serde-er7']}" }}
         modules.append(body)
         calls.append(f"    {fn_name}()?; // from {route}")
 
+    skill = (WORKSPACE / "er7-skill/SKILL.md").read_text(encoding="utf-8")
+    recipes = re.findall(r"^```rust\n(.*?)^```$", skill, re.M | re.S)
+    if not recipes:
+        raise SystemExit("expected Rust recipes in er7-skill/SKILL.md")
+    modules.append(
+        "fn skill_recipes() -> Result<(), Box<dyn std::error::Error>> {\n"
+        + "\n".join(recipes) + "\nOk(())\n}"
+    )
+    calls.append("    skill_recipes()?;")
     main_rs = "\n\n".join(
         [
             "#![allow(unused_variables, unused_imports, dead_code)]",
             *modules,
             "fn main() -> Result<(), Box<dyn std::error::Error>> {",
             *calls,
-            f'    println!("site examples: ok ({prog_index} programs, {frag_index} snippets)");',
+            f'    println!("site examples: ok ({prog_index} programs, {frag_index} snippets, {len(recipes)} skill recipes)");',
             "    Ok(())",
             "}",
         ]
     )
     (stage / "src/main.rs").write_text(main_rs + "\n", encoding="utf-8")
 
+    (stage / "src/bin").mkdir()
+    (stage / "src/bin/combined.rs").write_text(feature_program + "\n", encoding="utf-8")
+    packages = versions | local
+    run_examples(stage, versions, packages)
+    if versions != released:
+        run_examples(stage, released, packages)
+
+
+def check_example_sources(lock, versions, packages):
+    for name, version in versions.items():
+        matches = [p for p in lock["package"] if p["name"] == name and p["version"] == version]
+        expected_registry = packages[name] != version
+        if len(matches) == 1:
+            source = matches[0].get("source")
+            if source is None and not expected_registry:
+                continue
+            if expected_registry and source == "registry+https://github.com/rust-lang/crates.io-index":
+                continue
+        origin = "crates.io" if expected_registry else "the packaged archive"
+        raise SystemExit(f"expected {name} {version} from {origin} in the examples lockfile")
+
+
+def run_examples(stage, versions, packages):
+    # Pin all direct dependencies. A pending crate uses its workspace archive
+    # in the first run and its advertised crates.io version in the second.
+    dependencies = "".join(f'{name} = "={version}"\n' for name, version in versions.items())
+    patches = "".join(
+        f'{name} = {{ path = "packages/{name}-{version}" }}\n'
+        for name, version in packages.items()
+        if versions.get(name, version) == version
+    )
+    cargo_toml = f"""[package]
+name = "site-examples"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+{dependencies}serde_json = "1"
+
+[patch.crates-io]
+{patches}"""
+    (stage / "Cargo.toml").write_text(cargo_toml, encoding="utf-8")
+    print(f"site examples: {versions}", flush=True)
+    run = ["cargo", "run", "--quiet", "--manifest-path", str(stage / "Cargo.toml")]
+    subprocess.run([*run, "--bin", "site-examples"], cwd=stage, check=True)
+    check_example_sources(tomllib.loads((stage / "Cargo.lock").read_text()), versions, packages)
     subprocess.run(
-        ["cargo", "run", "--quiet", "--manifest-path", str(stage / "Cargo.toml")],
+        [*run, "--locked", "--bin", "combined", "--features", "er7/fake,er7/redact,er7/serde"],
         cwd=stage,
         check=True,
     )
+    print("site examples: combined features ok (fake, redact, serde)")
 
 
 if __name__ == "__main__":

@@ -7,14 +7,14 @@ changed in the code, change by change; this file records what is worth
 telling someone who is not reading diffs. The same material, written for
 readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 
-## 2026-12-27 · er7-cli 0.3.0, er7-redact 0.10.2 and er7 0.9.0
+## 2026-12-27 · er7-cli 0.3.0 and er7-redact 0.10.2
 
 Redaction now catches repeated names ending in Greek sigma even when
 punctuation changes the surrounding text. The `er7` command stops before
 writing an outline larger than 64 MiB. Set `--max-outline-bytes` for
 larger exports. Both commands reject malformed settings even when a later
-option replaces them. Upgrade the `er7` dependency to 0.9 to use these
-fixes through its optional features.
+option replaces them. Install the commands with `cargo install er7-cli`
+and `cargo install er7-redact`.
 
 ## 2026-12-26 · er7-core 0.1.1 and serde-er7 0.7.1
 
@@ -71,7 +71,7 @@ er7 is now a thin wrapper over the new er7-core, with redact, serde, fake, and c
 | Crates | Six, versioned and published independently |
 | Maturity | `0.x`. New, and the API may still break in a minor bump. |
 | Maintainers | One — [`MAINTAINERS.md`](MAINTAINERS.md) states the bus factor plainly |
-| Scope | The ER7 pipe-hat *encoding*: parse, query, edit, write, redact, and Serde. Not validation, not a typed segment model, not a transport, not the HL7® FHIR® standard |
+| Scope | The ER7 pipe-hat *encoding* includes parsing, queries, edits, writing, structural checks, redaction, and Serde. Profile validation, transport, and conversion to the HL7® FHIR® standard are outside its scope |
 | Runtime dependencies | `er7-core` none; `er7` only `er7-core` unless a feature is on |
 | Rust | Current stable minus two releases; today 1.98 |
 | License | MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0 |
@@ -369,6 +369,27 @@ independently; what they now share is one `Cargo.lock`, one set of build
 checks, and one workspace-level [`spec/`](spec/) holding the policy that is
 genuinely common to all three.
 
+## Registry snapshots
+
+These are public crates.io observations for release comparisons. Recent
+downloads use the registry's rolling count. Builds and repeat downloads
+can contribute to both columns. Outside dependents are distinct crates
+beyond this workspace, including related projects and optional dependencies.
+The counts cannot tell us how many people or organizations use the software.
+
+### 2026-12-28 22:15 UTC
+
+**11** distinct dependent crates outside the workspace across all rows.
+
+| Crate | Latest stable | Outside dependents | Recent downloads | Total downloads |
+| --- | --- | ---: | ---: | ---: |
+| [er7](https://crates.io/crates/er7/reverse_dependencies) | 0.8.0 | 3 | 25,733 | 26,388 |
+| [er7-cli](https://crates.io/crates/er7-cli/reverse_dependencies) | 0.3.0 | 0 | 15 | 15 |
+| [er7-core](https://crates.io/crates/er7-core/reverse_dependencies) | 0.1.1 | 8 | 653 | 653 |
+| [er7-fake](https://crates.io/crates/er7-fake/reverse_dependencies) | 0.1.0 | 0 | 24 | 24 |
+| [er7-redact](https://crates.io/crates/er7-redact/reverse_dependencies) | 0.10.2 | 0 | 94 | 223 |
+| [serde-er7](https://crates.io/crates/serde-er7/reverse_dependencies) | 0.7.1 | 0 | 59 | 161 |
+
 ## Where updates appear
 
 | Channel | What arrives there |
@@ -403,7 +424,7 @@ design decision in the project, all of which is written down in the specs.
 > v2 messages in the ER7 pipe-hat encoding: `er7-core` parses, queries,
 > edits, and writes them with zero runtime dependencies; `er7` wraps
 > `er7-core` and exposes the rest behind feature flags; `er7-redact`
-> removes patient detail without changing the shape of the message;
+> applies a redaction policy while retaining field numbers;
 > `serde-er7` carries a message tree through JSON, YAML, or any other
 > Serde data format; `er7-cli` provides the `er7` command; and `er7-fake`
 > generates synthetic messages. It is multi-licensed under MIT,
@@ -418,14 +439,15 @@ design decision in the project, all of which is written down in the specs.
 - **Zero runtime dependencies in `er7-core`**, enforced by a test that fails if
   one is added. Criterion lives in a separate unpublished workspace member
   so that even the development dependencies stay empty.
-- **A byte-for-byte round trip** is a tested guarantee: a message parsed and
-  not modified renders back identically.
-- **Redaction preserves structure.** Same segments, fields, components,
-  delimiters, and escape sequences, so every path that resolved to a value
-  still resolves to one — which is what lets a redacted message still
-  reproduce the bug the original caused.
-- **`er7-redact --report` prints paths and actions with no values**, so the
-  report itself is safe to paste into a ticket.
+- **A byte-for-byte round trip** holds for unmodified
+  [canonical input](er7-core/spec/07-writing/index.md#72-whole-messages-and-the-round-trip-r16)
+  with matching render options.
+- **Redaction preserves segment order and field numbering.** A `null`
+  action can collapse a field's repetitions and components. Review any
+  remaining identifiers, especially in free text.
+- **`er7-redact --report` lists paths and actions.** It omits the original
+  field values. Review policy text before sharing a report. Use synthetic
+  examples in tickets, even when demonstrating redaction.
 - **Seven licenses at the user's option**, chosen so that a proprietary
   vendor and a public-sector project can both adopt it without asking.
 - **A minimum supported Rust version of current stable minus two**,

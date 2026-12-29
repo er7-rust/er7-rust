@@ -7,8 +7,8 @@
   const boilerplate = `ER7 Rust is an open-source Cargo workspace of six Rust crates for
 HL7® v2 messages in the ER7 pipe-hat encoding: er7-core parses, queries, edits,
 and writes them with zero runtime dependencies; er7 wraps er7-core and exposes
-the rest behind feature flags; er7-redact removes patient detail without
-changing the shape of the message; serde-er7 carries a message tree through
+the rest behind feature flags; er7-redact applies a redaction policy while
+retaining field numbers; serde-er7 carries a message tree through
 JSON, YAML, or any other Serde data format; er7-cli provides the er7 command;
 and er7-fake generates synthetic messages. It is multi-licensed under MIT,
 Apache-2.0, BSD-3-Clause, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or
@@ -42,24 +42,25 @@ Henderson. https://er7-rust.github.io`;
         <tr><th>Crates</th><td>Six, versioned and published independently</td></tr>
         <tr><th>Maturity</th><td><code>0.x</code>. New, and the API may still break in a minor bump.</td></tr>
         <tr><th>Maintainers</th><td>One. The bus factor is stated plainly in <code>MAINTAINERS.md</code>.</td></tr>
-        <tr><th>Scope</th><td>The ER7 pipe-hat <em>encoding</em>. Not validation, not a typed segment model, not a transport, not the HL7® FHIR® standard.</td></tr>
+        <tr><th>Scope</th><td>ER7 encoding and <a href="/api/#validation">structural validation</a>. Profile validation, transport, and conversion to the HL7® FHIR® standard are outside its scope.</td></tr>
         <tr><th>Runtime dependencies</th><td><code>er7-core</code> none; <code>er7</code> only <code>er7-core</code> unless a feature is on</td></tr>
         <tr><th>Rust</th><td>Current stable minus two releases; today 1.98</td></tr>
         <tr><th>License</th><td>MIT, Apache-2.0, BSD-3-Clause, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or CC-BY-SA-4.0</td></tr>
       </tbody>
     </table>
   </div>
+  <p><a href="{links.repository}/blob/main/NEWS.md#registry-snapshots">Registry snapshots for all six crates</a></p>
 </section>
 
 <section class="section">
-  <h2 class="section-heading-eyebrow">2026-12-27 · er7-cli 0.3.0 · er7-redact 0.10.2 · er7 0.9.0</h2>
+  <h2 class="section-heading-eyebrow">2026-12-27 · er7-cli 0.3.0 · er7-redact 0.10.2</h2>
   <div class="prose">
     <p>
       Redaction now catches repeated names ending in Greek sigma even when punctuation changes.
       The <code>er7</code> command stops before writing an outline larger than 64 MiB.
       Use <code>--max-outline-bytes</code> for larger exports. Both commands reject malformed
-      settings even when a later option replaces them. Upgrade to <code>er7</code> 0.9
-      to use these fixes through its optional features.
+      settings even when a later option replaces them. See the
+      <a href="/install/">installation guide</a> for both commands.
     </p>
   </div>
 </section>
@@ -454,13 +455,14 @@ Henderson. https://er7-rust.github.io`;
         that fails if one is added.
       </li>
       <li>
-        <strong>A byte-for-byte round trip</strong> is a tested guarantee: a message parsed and not
-        modified renders back identically.
+        <strong>A byte-for-byte round trip</strong> holds for unmodified canonical input
+        with matching render options.
       </li>
       <li>
-        <strong>Redaction preserves structure</strong>, so a redacted message still reproduces the
-        bug the original caused — and <code>--report</code> prints paths and actions with no values,
-        so the report itself is safe to paste into a ticket.
+        <strong>Redaction preserves segment order and field numbering.</strong> A
+        <code>null</code> rule can collapse a field&rsquo;s repetitions and components.
+        <code>--report</code> lists paths and actions. Review policy text before sharing
+        and use synthetic messages for tickets.
       </li>
       <li>
         <strong>Seven licenses at the user&rsquo;s option</strong>, chosen so that a proprietary

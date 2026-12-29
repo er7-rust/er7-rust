@@ -178,11 +178,18 @@ written.
 `Error` has four variants: `Empty`, `MissingHeader(String)`,
 `BadHeader(String)`, `BadPath(String)`. Derives `Debug`, `Clone`,
 `PartialEq`, `Eq`; implements `Display` and `std::error::Error`.
-See [§11](../../spec/11-error-handling/index.md).
+For counters, match the four variants exhaustively and give each a fixed
+label. Formatted errors can contain sender text, a delimiter, or a supplied
+path. See [§11](../../spec/11-error-handling/index.md) and the
+[worked example](https://er7-rust.github.io/api/#errors).
+
+`MessageReader` yields I/O errors, including `InvalidData` for an exceeded
+message limit. `Message::validate` returns `ValidationError`. Handle these
+at the read and validation steps respectively.
 
 ## Not in the API
 
-No dictionary, no validator, no transport, no dependencies. See
+No dictionary, profile validation, transport, or dependencies. See
 [§1.3](../../spec/01-purpose-and-scope/index.md) for what that means and
 [§18.1](../../spec/18-open-questions-and-divergences/index.md) for why.
 

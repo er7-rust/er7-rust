@@ -698,10 +698,12 @@ details.faq-item p { margin-top: 0.75rem; }
   break-inside: avoid;
 }
 
-/* Anchored headings on reference pages. */
+/* The full navigation wraps to several rows. Let it scroll away so that
+ * fragment links and keyboard focus stay visible at every text size. */
+.site-header { position: relative; }
 
 .anchor-heading {
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: 1rem;
 }
 
 /* Header controls: theme, text-size, and share pickers from
@@ -880,3 +882,67 @@ details.faq-item p { margin-top: 0.75rem; }
 /* TextSizePicker, ThemePicker, and SharePicker share the same
  * icon-button-plus-listbox/list pattern with bundled outline SVGs
  * (styled identically above). */
+
+/* Interactive example on the paths page. */
+.path-demo {
+  margin-bottom: 1rem;
+  background: var(--lily-card-bg);
+  border: 1px solid var(--lily-border-strong);
+  border-radius: var(--lily-radius-lg);
+  box-shadow: var(--lily-shadow);
+}
+
+.path-demo pre {
+  margin: 0;
+  border-radius: var(--lily-radius-lg) var(--lily-radius-lg) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.path-demo-body { padding: 1rem; }
+.path-demo-controls, .path-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.path-demo-controls { margin-bottom: 1rem; }
+.path-demo label { font-weight: 600; }
+.path-demo input, .path-presets button {
+  font: 0.95rem var(--lily-font-mono);
+  color: var(--lily-text);
+  background: var(--lily-card-bg);
+  border: 1px solid var(--lily-border-strong);
+  border-radius: var(--lily-radius);
+  padding: 0.6rem;
+}
+
+.path-demo input {
+  flex: 1 1 10rem;
+  min-width: 0;
+  border-color: var(--lily-text-subtle);
+}
+
+.path-presets button { cursor: pointer; }
+.path-presets button:hover { border-color: var(--lily-primary); }
+.path-presets button[aria-pressed="true"] {
+  background: var(--lily-primary);
+  color: var(--lily-card-bg);
+  border-color: var(--lily-primary);
+}
+
+.path-demo :focus-visible {
+  outline: 3px solid var(--lily-primary);
+  outline-offset: 2px;
+}
+
+.path-demo [role="status"], .path-demo td { overflow-wrap: anywhere; }
+.path-demo .table { margin: 0.5rem 0 0; table-layout: fixed; }
+.path-demo .table :first-child:is(th, td) { width: 5rem; }
+.path-demo em { color: var(--lily-text-muted); }
+
+@media (max-width: 32rem) {
+  .path-demo .table :is(th, td) { padding-inline: 0.2rem; }
+  .path-demo .table :first-child:is(th, td) { width: 3.5rem; }
+}

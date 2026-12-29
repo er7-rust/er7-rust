@@ -1,6 +1,6 @@
 #!/bin/sh
 # Check or update pinned base image and Rust SHA-256 digests in Containerfile.
-# Forge-independent complement to Dependabot's docker ecosystem.
+# Run weekly by .github/workflows/audit.yml (P9).
 #
 # Usage: bin/container-update-digests [--check | --apply]
 set -eu

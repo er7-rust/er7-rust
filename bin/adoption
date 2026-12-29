@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Print a dated Markdown registry snapshot for NEWS.md. See spec/promote §3.13."""
+
+import datetime
+import json
+import pathlib
+import re
+import sys
+import time
+import tomllib
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+REGISTRY = "https://crates.io/api/v1/crates/"
+
+
+def published_crates():
+    workspace = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]
+    for member in workspace["members"]:
+        package = tomllib.loads((ROOT / member / "Cargo.toml").read_text())["package"]
+        if package.get("publish", True):
+            yield package["name"]
+
+
+def fetch(path):
+    request = urllib.request.Request(
+        REGISTRY + path,
+        headers={"User-Agent": "er7-rust-adoption (https://github.com/er7-rust/er7-rust)"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            return json.load(response)
+    finally:
+        # crates.io asks clients to stay below one request per second.
+        time.sleep(1.1)
+
+
+def count(value, label):
+    if type(value) is not int or value < 0:
+        raise ValueError(f"invalid {label}")
+    return value
+
+
+def dependents(name, get, page_size):
+    names = set()
+    seen = set()
+    total = None
+    page = 1
+    while True:
+        data = get(f"{name}/reverse_dependencies?page={page}&per_page={page_size}")
+        size = count(data["meta"]["total"], "reverse dependency total")
+        if total is None:
+            total = size
+        rows = data["dependencies"]
+        if not isinstance(rows, list) or not isinstance(data["versions"], list):
+            raise ValueError(f"{name}: invalid reverse dependency response")
+        if size != total or len(rows) != min(page_size, total - len(seen)):
+            raise ValueError(f"{name}: incomplete or changing reverse dependency list")
+        versions = {}
+        for item in data["versions"]:
+            key = count(item["id"], "version ID")
+            if key in versions or not re.fullmatch(r"[a-zA-Z0-9_-]+", item["crate"]):
+                raise ValueError(f"{name}: invalid dependent version")
+            versions[key] = item["crate"]
+        for row in rows:
+            ident = count(row["id"], "dependency ID")
+            source = versions.get(count(row["version_id"], "dependency version ID"))
+            if row["crate_id"] != name or ident in seen or source is None:
+                raise ValueError(f"{name}: inconsistent reverse dependency record")
+            seen.add(ident)
+            names.add(source)
+        if len(seen) == total:
+            return names
+        page += 1
+
+
+def report(crates, get, page_size=100):
+    crates = list(crates)
+    family = set(crates)
+    outside = set()
+    lines = [
+        "| Crate | Latest stable | Outside dependents | Recent downloads | Total downloads |",
+        "| --- | --- | ---: | ---: | ---: |",
+    ]
+    for name in crates:
+        info = get(name)["crate"]
+        version = info["max_stable_version"]
+        if (info["id"] != name or not isinstance(version, str)
+                or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)):
+            raise ValueError(f"{name}: unexpected crate or stable version")
+        recent = count(info["recent_downloads"], f"{name} recent downloads")
+        downloads = count(info["downloads"], f"{name} downloads")
+        other = dependents(name, get, page_size) - family
+        outside.update(other)
+        link = f"[{name}](https://crates.io/crates/{name}/reverse_dependencies)"
+        lines.append(f"| {link} | {version} | {len(other):,} | {recent:,} | {downloads:,} |")
+    stamp = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC")
+    return "\n".join([
+        f"### {stamp}", "",
+        f"**{len(outside):,}** distinct dependent crates outside the workspace across all rows.",
+        "", *lines,
+    ])
+
+
+if __name__ == "__main__":
+    try:
+        print(report(published_crates(), fetch))
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        sys.exit(f"No registry snapshot produced: {error}")

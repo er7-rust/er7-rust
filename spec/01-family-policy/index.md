@@ -193,6 +193,19 @@ cargo package --locked -p er7 -p er7-core -p er7-redact -p serde-er7 -p er7-fake
 bin/check-packaged-consumer
 ```
 
+For `er7-core`, `bin/check-packaged-consumer` checks the normalized
+manifest in the archive for [R25](../../er7-core/spec/15-dependencies-and-build/index.md).
+All normal, development and build dependency tables must be empty,
+including target-specific and optional entries. Building a consumer on
+one platform alone would miss dependencies on another platform.
+
+For both installable commands, `bin/check-packaged-consumer` reads the
+normalized `Cargo.toml` inside each `.crate` and requires
+`[profile.release] overflow-checks = true` (RCA-ENF-4). The root profile
+covers workspace builds. A standalone `cargo install` uses the package's
+own profile, so each binary crate repeats the setting. Consumers building
+a library as a dependency choose their own profile.
+
 **Each crate declares the first `er7-core` version whose behaviour it
 relies on** (`version = "0.1"` beside the path), not `"0"`. With `"0"`, a
 sibling published while the workspace `er7` held unreleased changes would
@@ -216,9 +229,20 @@ A yanked version, a failed index lookup, or a resolution failure for a
 published version fails the check. The smoke tests check the MSH-2
 header decision and a round trip through each crate.
 
-The release order follows: **publish `er7` first**. The publish workflow
-packages one crate at a time, so it refuses a sibling until the `er7` it
-requires is on crates.io.
+The combined consumer also runs the Rust examples from the five
+library READMEs and the core and redaction usage tutorials. Read the Markdown from
+the extracted packages. Each document gets its own fallible function
+and its examples run in order, with no implicit variables. Run from the
+extracted `er7-redact` directory so the redaction examples read the
+shipped synthetic message and policy. Separate transcript tests cover
+the [query](../../er7-cli/spec/index.md#123-the-outline) and
+[redaction](../../er7-redact/spec/10-command-line-interface/index.md#102-which-policy-runs)
+commands.
+
+Publish dependencies first. Wait for each required version to appear in
+the crates.io index before dispatching a dependent release. This includes
+`er7-core` before its dependents, `er7-fake` before `er7-cli`, and optional
+dependencies before the `er7` facade. See [§7.6](../trusted-publishing/index.md#76-publish-workspace-dependencies-before-dependent-sibling-crates).
 
 This is deliberately a package-build invariant, not a substitute for the
 four checks. The integration suites are not part of the published archives;

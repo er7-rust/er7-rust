@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build and run packaged-consumer smoke checks against target/package/*.crate.
 
-Runs:
+Checks core dependencies and release overflow settings for both commands, then runs:
 1. A combined consumer against the current packaged crates, with every
-   `er7` feature on.
+   `er7` feature on, including library README, core and redaction tutorials.
 2. One isolated consumer per sibling (er7-redact, serde-er7) pinned to the
    minimum `er7-core` version declared in that sibling's packaged manifest.
 
@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import tarfile
@@ -30,6 +31,29 @@ PACKAGES = ("er7", "er7-core", "er7-redact", "serde-er7", "er7-fake", "er7-cli")
 def read_version(manifest_path: pathlib.Path) -> str:
     data = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
     return data["package"]["version"]
+
+
+def assert_no_core_dependencies(manifest_path: pathlib.Path) -> None:
+    """R25 applies to optional dependencies and every target, including non-hosts."""
+    with manifest_path.open("rb") as manifest:
+        data = tomllib.load(manifest)
+    tables = [("", data)]
+    tables.extend((f"target.{target}.", table) for target, table in data.get("target", {}).items())
+    for prefix, table in tables:
+        for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
+            if entries := table.get(kind):
+                raise SystemExit(
+                    f"{manifest_path}: er7-core must have no dependencies (R25), "
+                    f"found [{prefix}{kind}] with {', '.join(sorted(entries))}"
+                )
+
+
+def assert_binary_profile(manifest_path: pathlib.Path) -> None:
+    """Standalone installs read the normalized manifest without the workspace."""
+    with manifest_path.open("rb") as manifest:
+        release = tomllib.load(manifest).get("profile", {}).get("release", {})
+    if release.get("overflow-checks") is not True:
+        raise SystemExit(f"{manifest_path}: [profile.release] must set overflow-checks = true")
 
 
 def normalize_semver_floor(req: str) -> str:
@@ -90,6 +114,24 @@ def assert_locked_er7(
         raise SystemExit(f"{label}: expected packaged er7-core, got source {source!r}")
 
 
+def documentation_examples(packages_dir, versions):
+    """Keep snippets from each shipped document in their own scope, in order."""
+    docs = [(name, "README.md") for name in PACKAGES if name != "er7-cli"]
+    docs.extend((name, "docs/usage/index.md") for name in ("er7-core", "er7-redact"))
+    programs = []
+    for index, (name, path) in enumerate(docs):
+        doc = packages_dir / f"{name}-{versions[name]}" / path
+        blocks = re.findall(r"^```rust\n(.*?)^```$", doc.read_text(encoding="utf-8"), re.M | re.S)
+        if not blocks:
+            raise SystemExit(f"{doc}: missing Rust examples")
+        programs.append(
+            f'println!("checking {name}/{path} ({len(blocks)} blocks)");\n'
+            f"fn example_{index}() -> Result<(), Box<dyn std::error::Error>> {{\n"
+            + "\n".join(blocks) + f"\nOk(())\n}}\nexample_{index}()?;\n"
+        )
+    return "".join(programs)
+
+
 def main() -> None:
     os.chdir(WORKSPACE)
 
@@ -114,6 +156,10 @@ def main() -> None:
         with tarfile.open(archive, "r:gz") as tf:
             tf.extractall(packages_dir, filter="data")
 
+    assert_no_core_dependencies(packages_dir / f"er7-core-{core_version}/Cargo.toml")
+    for name in ("er7-cli", "er7-redact"):
+        assert_binary_profile(packages_dir / f"{name}-{versions[name]}" / "Cargo.toml")
+
     redact_min = sibling_min_er7(packages_dir / f"er7-redact-{redact_version}/Cargo.toml")
     serde_min = sibling_min_er7(packages_dir / f"serde-er7-{serde_version}/Cargo.toml")
 
@@ -132,6 +178,7 @@ def main() -> None:
         expected_er7: str,
         *,
         require_registry: bool,
+        cwd: pathlib.Path | None = None,
     ) -> None:
         cdir = consumer_root / name
         (cdir / "src").mkdir(parents=True, exist_ok=True)
@@ -160,6 +207,7 @@ def main() -> None:
         )
         subprocess.run(
             ["cargo", "run", "--quiet", "--locked", "--manifest-path", manifest],
+            cwd=cwd,
             check=True,
         )
 
@@ -173,6 +221,8 @@ publish = false
 
 [dependencies]
 er7 = {{ version = "={er7_version}", features = ["full"] }}
+er7-core = {{ path = "{core_pkg_path}" }}
+er7-fake = {{ path = "../packages/er7-fake-{versions['er7-fake']}" }}
 er7-redact = {{ path = "{redact_pkg_path}" }}
 serde-er7 = {{ path = "{serde_pkg_path}" }}
 serde_json = "1"
@@ -180,7 +230,8 @@ serde_json = "1"
 [patch.crates-io]
 {patches}"""
 
-    combined_main = """fn main() {
+    combined_main = """fn main() -> Result<(), Box<dyn std::error::Error>> {
+""" + documentation_examples(packages_dir, versions) + """
     assert!(matches!(
         er7::parse("MSH|^~\\\\&#!|LAB"),
         Err(er7::Error::BadHeader(_))
@@ -205,9 +256,13 @@ serde_json = "1"
     assert_eq!(back.to_er7(), text);
 
     println!("packaged consumer (current): ok");
+    Ok(())
 }
 """
-    run_consumer("current", combined_toml, combined_main, core_version, require_registry=False)
+    run_consumer(
+        "current", combined_toml, combined_main, core_version, require_registry=False,
+        cwd=packages_dir / f"er7-redact-{redact_version}",
+    )
 
     redact_toml = f"""[package]
 name = "packaged-consumer-er7-redact"

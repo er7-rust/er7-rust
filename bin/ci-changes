@@ -204,7 +204,7 @@ if [ -n "$raw_files" ]; then
 		bin/* | Makefile | .githooks/*)
 			scripts=true
 			;;
-		.github/* | deny.toml | dist-workspace.toml)
+		.github/* | deny.toml | dist-workspace.toml | allowed_signers)
 			ci=true
 			;;
 		Containerfile | .containerignore | container-vuln-exceptions.json | .container-cache/*)
@@ -221,6 +221,9 @@ if [ -n "$raw_files" ]; then
 			case "$path" in
 			*.md) docs=true ;;
 			esac
+			;;
+		er7/SECURITY.md | er7-core/SECURITY.md | er7-redact/SECURITY.md | serde-er7/SECURITY.md | er7-cli/SECURITY.md | er7-fake/SECURITY.md)
+			docs=true
 			;;
 		er7-core/docs/* | er7-core/AGENTS/* | er7-core/AGENTS.md | er7-core/index.md | er7-core/README.md | er7-core/help/* | er7-core/CHANGELOG.md | er7-core/LICENSE* | er7/AGENTS.md | er7/CLAUDE.md | er7/index.md | er7/README.md | er7/LICENSE*)
 			docs=true
@@ -288,7 +291,7 @@ if [ -n "$raw_files" ]; then
 		docs/* | spec/* | help/* | LICENSES/* | er7-skill/* | er7-rust-maintainer-skill/* | llms.txt | llms.json | CITATION.cff | LICENSE.md | *.md)
 			docs=true
 			;;
-		CODEOWNERS | allowed_signers | .gitattributes | .gitignore | .vscode/* | .claude/* | .vibe/*)
+		CODEOWNERS | .gitattributes | .gitignore | .vscode/* | .claude/* | .vibe/*)
 			docs=true
 			;;
 		*.rs)

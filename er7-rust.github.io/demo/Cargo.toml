@@ -1,0 +1,18 @@
+[package]
+name = "er7-paths"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# GitHub Pages builds this subtree on its own.
+[workspace]
+
+[dependencies]
+er7-core = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+overflow-checks = true
+panic = "abort"

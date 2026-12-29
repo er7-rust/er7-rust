@@ -10,7 +10,10 @@ directories and specifications go deeper.
 | Page | Read it when |
 | ---- | ------------ |
 | [Your first message in 5 minutes](getting-started/index.md) | you want to parse, query, edit, and write a message now |
-| [Which crate do I need?](which-crate/index.md) | you are choosing between `er7`, `er7-redact`, and `serde-er7` |
+| [Showing every value by path](cli-paths/index.md) | a value is visible in the message but missing from a command-line query |
+| [Review a redaction policy](redaction-review/index.md) | a field changed even though no rule names it |
+| [Why er7-core has no dependencies](core-dependencies/index.md) | you need to verify what a build pulls in |
+| [Which crate do I need?](which-crate/index.md) | you are choosing a crate, a Cargo feature, or a command |
 | [HL7 v2 for Rust developers](hl7-v2-for-rust-developers/index.md) | you know Rust but not how an HL7 v2 message maps onto Rust types |
 | [Glossary](glossary/index.md) | a term, a path, or a type name is unfamiliar |
 

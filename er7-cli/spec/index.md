@@ -92,6 +92,12 @@ Without `fake`, exactly one action runs per invocation:
 
 ## 12.3 The outline
 
+The [path tutorial](../../docs/cli-paths/index.md) uses a synthetic
+message with one shifted value. Capture its terminal output from the
+released command. `cli_path_tutorial_matches_the_binary` compares the
+complete outline and every query with the current binary, including
+the difference between no output and an empty line (§12.4).
+
 The default output, and the reason the CLI exists: it answers "which
 position is this value actually in?", which is the hardest thing about a
 positional format.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PathDemo from '#lib/PathDemo.svelte';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -46,7 +47,7 @@
   <title>{data.title}</title>
   <meta
     name="description"
-    content="The HL7® path notation used to name one place in a message: PID-5.1, OBX[2]-5, PID-13[2].1. Grammar, occurrence indices, and the four query methods."
+    content="Try HL7® paths on a synthetic message in your browser. Compare raw and decoded values, then explore the grammar, occurrence indices, and four query methods."
   />
 </svelte:head>
 
@@ -62,6 +63,7 @@
 <nav class="toc" aria-label="On this page">
   <h2>On this page</h2>
   <ul>
+    <li><a href="#try">Try a path</a></li>
     <li><a href="#grammar">Grammar</a></li>
     <li><a href="#levels">The four levels</a></li>
     <li><a href="#occurrences">Occurrence indices</a></li>
@@ -71,6 +73,8 @@
     <li><a href="#surprises">Two surprises</a></li>
   </ul>
 </nav>
+
+<PathDemo />
 
 <section class="section">
   <div class="prose">

@@ -24,8 +24,8 @@ disclosure.
 - [ ] Did a public struct gain a field? All fields are `pub`, so that breaks
       struct literals — **breaking**.
 - [ ] Did `Error` gain a variant? Callers match exhaustively — **breaking**.
-- [ ] Did a CLI option, exit code, or the outline label format change?
-      **Breaking**.
+- [ ] Assess any changes to CLI options, exit codes, or outline labels
+      separately for [`er7-cli`](../../../er7-cli/spec/index.md).
 - [ ] Did any rule in [spec §1.4](../../spec/01-purpose-and-scope/index.md)
   change
       what it guarantees? **Breaking**, even with an identical signature.

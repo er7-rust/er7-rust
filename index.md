@@ -47,6 +47,9 @@ either into a project's own `.claude/skills/` to use it there.
 
 [`docs/`](docs/index.md) is the on-ramp:
 [your first message in 5 minutes](docs/getting-started/index.md),
+[find a misplaced value with the CLI](docs/cli-paths/index.md),
+[review a redaction policy](docs/redaction-review/index.md),
+[check the parser's dependencies](docs/core-dependencies/index.md),
 [which crate do I need?](docs/which-crate/index.md),
 [HL7 v2 for Rust developers](docs/hl7-v2-for-rust-developers/index.md),
 and a [glossary](docs/glossary/index.md) mapping HL7 terms to Rust types.
