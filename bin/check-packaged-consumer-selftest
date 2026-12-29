@@ -5,6 +5,7 @@ import io
 import pathlib
 import runpy
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -40,18 +41,22 @@ export const cliVersion = '0.3.0';
             with self.subTest(released=released, pending=pending), self.assertRaises(SystemExit):
                 self.check_versions(released, pending)
 
-    def test_advertised_and_pending_sources_cannot_be_swapped(self):
-        packages = {"er7": "0.9.0"}
-        registry = {"source": "registry+https://github.com/rust-lang/crates.io-index"}
-        for version, correct, wrong in [("0.8.0", registry, {}), ("0.9.0", {}, registry)]:
-            entry = {"name": "er7", "version": version}
-            validate = site["check_example_sources"]
-            validate({"package": [entry | correct]}, {"er7": version}, packages)
-            with self.assertRaises(SystemExit):
-                validate({"package": [entry | wrong]}, {"er7": version}, packages)
-
 
 class PackageSource(unittest.TestCase):
+    def test_normalized_core_manifest_must_be_dependency_free(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = pathlib.Path(tmp) / "Cargo.toml"
+            manifest.write_text("[dependencies]\n[package.metadata.dependencies]\ntool = '1'\n")
+            check["assert_no_core_dependencies"](manifest)
+            manifest.with_suffix(".toml.orig").write_text("[dependencies]\n")
+            for scope in ("", "target.'cfg(windows)'."):
+                for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
+                    with self.subTest(scope=scope, kind=kind):
+                        optional = "optional = true\n" if kind == "dependencies" else ""
+                        manifest.write_text(f"[{scope}{kind}.example]\nversion = '1'\n{optional}")
+                        with self.assertRaisesRegex(SystemExit, "R25.*example"):
+                            check["assert_no_core_dependencies"](manifest)
+
     def test_normalized_binary_manifest_requires_overflow_checks(self):
         with tempfile.TemporaryDirectory() as tmp:
             manifest = pathlib.Path(tmp) / "Cargo.toml"
@@ -80,14 +85,76 @@ class PackageSource(unittest.TestCase):
             with self.assertRaises(OSError):
                 check["unpublished"]("0.5.1")
 
-    def test_lockfile_must_use_the_expected_source(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            lock = pathlib.Path(tmp) / "Cargo.lock"
-            for source, registry in [("", False), ('source = "registry+test"', True)]:
-                lock.write_text(f'[[package]]\nname = "er7-core"\nversion = "0.5.1"\n{source}\n')
-                check["assert_locked_er7"](lock, "0.5.1", "test", require_registry=registry)
+    def test_only_crates_io_can_supply_the_minimum(self):
+        local = {"name": "er7-redact", "version": "0.10.2"}
+        core = {"name": "er7-core", "version": "0.1.0"}
+        expected = {p["name"]: p["version"] for p in (local, core)}
+        validate = check["check_sources"]
+        registry = {"source": "registry+https://github.com/rust-lang/crates.io-index"}
+        validate([local, core | registry], expected, {"er7-core"})
+        validate([local, core], expected, set())
+        for rows in (
+            [local, core],
+            [local, core | registry, {"name": "er7-cli", "version": "0.3.0"}],
+            [local, core | {"source": "registry+https://example.invalid/index"}],
+            [local | registry, core | registry],
+            [local, core | registry, core | {"version": "0.1.1"}],
+            [local, core | registry | {"version": "0.1.1"}],
+            [core | registry],
+        ):
+            with self.subTest(rows=rows), self.assertRaises(SystemExit):
+                validate(rows, expected, {"er7-core"})
+
+    def test_site_runs_cannot_mix_packages_or_skip_the_optional_dependency(self):
+        versions = {"er7": "0.8.0", "er7-redact": "0.10.2", "serde-er7": "0.7.1"}
+        local = versions | {"er7-core": "0.1.1", "er7-fake": "0.1.0"}
+        archive = [{"name": name, "version": version} for name, version in local.items()]
+        registry = [
+            p | {"source": "registry+https://github.com/rust-lang/crates.io-index"}
+            for p in archive
+        ]
+        validate = site["check_example_sources"]
+        validate(archive, versions, local)
+        validate(registry, versions, None)
+        # Indirect dependencies in the public graph follow published constraints.
+        validate([*registry[:-1], registry[-1] | {"version": "0.1.2"}], versions, None)
+        for rows in (
+            registry[:-1],
+            registry + [archive[0]],
+            [registry[0] | {"version": "0.9.0"}, *registry[1:]],
+        ):
+            with self.subTest(rows=rows), self.assertRaises(SystemExit):
+                validate(rows, versions, None)
+        for i in range(len(archive)):
+            with self.subTest(index=i):
                 with self.assertRaises(SystemExit):
-                    check["assert_locked_er7"](lock, "0.5.1", "test", require_registry=not registry)
+                    validate([*registry[:i], archive[i], *registry[i + 1:]], versions, None)
+                with self.assertRaises(SystemExit):
+                    validate([*archive[:i], registry[i], *archive[i + 1:]], versions, local)
+
+    def test_both_consumers_get_the_fixture_and_programs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            for stage in (root, root / "published"):
+                site["write_inputs"](stage, "MSH|^~\\&|LAB", "main", "combined")
+                self.assertEqual((stage / "message.er7").read_text(), "MSH|^~\\&|LAB\n")
+                self.assertEqual((stage / "src/main.rs").read_text(), "main\n")
+                self.assertEqual((stage / "src/bin/combined.rs").read_text(), "combined\n")
+
+    def test_published_manifest_has_no_patches_and_checks_sources_before_running(self):
+        versions = {"er7": "0.8.0", "er7-redact": "0.10.2", "serde-er7": "0.7.1"}
+        with tempfile.TemporaryDirectory() as tmp, patch("subprocess.run") as cargo:
+            stage = pathlib.Path(tmp)
+            (stage / "Cargo.lock").write_text('[[package]]\nname="er7"\nversion="0.8.0"\n')
+            with self.assertRaisesRegex(SystemExit, "er7 from crates.io"), patch("builtins.print"):
+                site["run_examples"](stage, versions, None)
+            manifest = tomllib.loads((stage / "Cargo.toml").read_text())
+            self.assertNotIn("patch", manifest)
+            self.assertIn("er7/fake", manifest["features"]["combined"])
+            for name, version in versions.items():
+                self.assertEqual(manifest["dependencies"][name], f"={version}")
+            cargo.assert_called_once()
+            self.assertEqual(cargo.call_args.args[0][:2], ["cargo", "generate-lockfile"])
 
 
 if __name__ == "__main__":

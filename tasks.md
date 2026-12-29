@@ -89,6 +89,16 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       and runs the website examples and the eight downstream guide recipes
       against each version. The recipes cover absent, empty and null fields,
       bounded batches and a redacted JSON round trip.
+- [x] **Isolate published examples from local packages.** On 2026-12-29
+      verified separate lockfiles for local 0.9.0 and published 0.8.0.
+      The published run previously patched in local versions of the other
+      crates. Both runs passed three programs, 17 snippets, eight recipes
+      and the combined feature example with identical synthetic inputs.
+      The local two-day Cargo age limit blocked fresh resolution of
+      `er7-redact` and `serde-er7`. Used a temporary offline registry
+      lockfile for that run, matching all 12 third-party versions and
+      checksums to the archive build. No age override ships in the check.
+      All three package consumers and nine offline self-tests passed.
 - [ ] **Maintainer review for er7 0.9.0.** Review the pending `release`
       job in that run. After publication, verify crates.io and docs.rs.
       Set `versions.er7` to `0.9.0` and remove the entry from

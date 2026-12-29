@@ -221,9 +221,13 @@ lets Cargo verify each against the packaged `er7-core`.
 `bin/check-packaged-consumer` then unpacks the archives and builds both
 a combined consumer against the packaged `er7-core` and an isolated consumer per
 sibling (`er7-redact`, `serde-er7`) pinned to that sibling's declared
-minimum `er7-core` version. Each check verifies both the version and the
-source in `Cargo.lock`. The combined consumer uses the local archive.
-Each minimum uses the registry unless it equals the packaged version
+minimum `er7-core` version. Before running examples, inspect `Cargo.lock`.
+The combined consumer must resolve each of the six crates exactly once
+from its local archive at the workspace version. Each minimum consumer
+must use the local sibling and exactly one core package at the declared
+minimum. Check the crates.io source explicitly. Another registry cannot
+stand in for crates.io.
+Each minimum uses crates.io unless it equals the packaged version
 and the crates.io index confirms that version has yet to be published.
 A yanked version, a failed index lookup, or a resolution failure for a
 published version fails the check. The smoke tests check the MSH-2
@@ -238,6 +242,10 @@ shipped synthetic message and policy. Separate transcript tests cover
 the [query](../../er7-cli/spec/index.md#123-the-outline) and
 [redaction](../../er7-redact/spec/10-command-line-interface/index.md#102-which-policy-runs)
 commands.
+
+Exercise these checks offline with `bin/check-packaged-consumer-selftest`,
+including duplicate packages, wrong sources, missing dependencies and
+the six top-level and target-specific cases for R25.
 
 Publish dependencies first. Wait for each required version to appear in
 the crates.io index before dispatching a dependent release. This includes

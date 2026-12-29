@@ -298,7 +298,14 @@ release awaits publication, list the workspace version in `pendingVersions`
 and retain the last published version in the site's copy and structured
 data. The example check verifies the workspace versions and runs the
 examples against both the packaged build and the advertised versions
-when they differ. Announce releases after verifying registry availability.
+when they differ. Use separate manifests and lockfiles. The published
+run resolves the advertised direct versions and all their family
+dependencies from crates.io, even for packages whose versions match
+the checkout. The archive run uses local versions throughout. Verify
+the lockfile before running either program. The combined example must
+include `er7-fake` in the lockfile while the default example runs without
+enabling the combined features. Announce releases after verifying
+registry availability.
 
 When **`er7`** releases:
 

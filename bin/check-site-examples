@@ -18,6 +18,8 @@ import subprocess
 import tarfile
 import tomllib
 
+from package_sources import check_sources
+
 WORKSPACE = pathlib.Path(__file__).resolve().parent.parent
 SITE_DIR = WORKSPACE / "er7-rust.github.io"
 ROUTES_DIR = SITE_DIR / "src/routes"
@@ -190,11 +192,10 @@ def main() -> None:
     if stage.exists():
         shutil.rmtree(stage)
     packages_dir = stage / "packages"
-    (stage / "src").mkdir(parents=True, exist_ok=True)
     packages_dir.mkdir(parents=True, exist_ok=True)
 
-    # er7 is a facade: the crates behind it, optional or not, must resolve too.
-    local = {name: read_cargo_version(name) for name in ("er7-core", "er7-fake", "er7-cli")}
+    # The combined program enables fake, redact and serde, but not cli.
+    local = {name: read_cargo_version(name) for name in ("er7-core", "er7-fake")}
     for crate, ver in (versions | local).items():
         archive = WORKSPACE / f"target/package/{crate}-{ver}.crate"
         if not archive.is_file():
@@ -244,8 +245,6 @@ def main() -> None:
         raise SystemExit(f"expected Rust examples on routes {sorted(missing_routes)}, found none")
     if fixture_text is None:
         raise SystemExit("could not extract fixtureMessage from /getting-started/+page.svelte")
-
-    (stage / "message.er7").write_text(fixture_text + "\n", encoding="utf-8")
 
     # Assemble a runner that executes every snippet, including the standalone
     # `fn main` programs from /getting-started/ and /api/.
@@ -326,39 +325,32 @@ def main() -> None:
             "}",
         ]
     )
-    (stage / "src/main.rs").write_text(main_rs + "\n", encoding="utf-8")
-
-    (stage / "src/bin").mkdir()
-    (stage / "src/bin/combined.rs").write_text(feature_program + "\n", encoding="utf-8")
-    packages = versions | local
-    run_examples(stage, versions, packages)
+    write_inputs(stage, fixture_text, main_rs, feature_program)
+    run_examples(stage, versions, versions | local)
     if versions != released:
-        run_examples(stage, released, packages)
+        published = stage / "published"
+        write_inputs(published, fixture_text, main_rs, feature_program)
+        run_examples(published, released, None)
 
 
-def check_example_sources(lock, versions, packages):
-    for name, version in versions.items():
-        matches = [p for p in lock["package"] if p["name"] == name and p["version"] == version]
-        expected_registry = packages[name] != version
-        if len(matches) == 1:
-            source = matches[0].get("source")
-            if source is None and not expected_registry:
-                continue
-            if expected_registry and source == "registry+https://github.com/rust-lang/crates.io-index":
-                continue
-        origin = "crates.io" if expected_registry else "the packaged archive"
-        raise SystemExit(f"expected {name} {version} from {origin} in the examples lockfile")
+def write_inputs(stage, fixture_text, main_rs, feature_program):
+    (stage / "src/bin").mkdir(parents=True)
+    (stage / "message.er7").write_text(fixture_text + "\n", encoding="utf-8")
+    (stage / "src/main.rs").write_text(main_rs + "\n", encoding="utf-8")
+    (stage / "src/bin/combined.rs").write_text(feature_program + "\n", encoding="utf-8")
+
+
+def check_example_sources(rows, versions, packages):
+    if packages is None:
+        # Only the direct versions are advertised. Resolve transitive crates as a user would.
+        expected = versions | {"er7-core": None, "er7-fake": None}
+        check_sources(rows, expected, set(expected))
+    else:
+        check_sources(rows, packages, set())
 
 
 def run_examples(stage, versions, packages):
-    # Pin all direct dependencies. A pending crate uses its workspace archive
-    # in the first run and its advertised crates.io version in the second.
     dependencies = "".join(f'{name} = "={version}"\n' for name, version in versions.items())
-    patches = "".join(
-        f'{name} = {{ path = "packages/{name}-{version}" }}\n'
-        for name, version in packages.items()
-        if versions.get(name, version) == version
-    )
     cargo_toml = f"""[package]
 name = "site-examples"
 version = "0.0.0"
@@ -370,18 +362,24 @@ publish = false
 [dependencies]
 {dependencies}serde_json = "1"
 
-[patch.crates-io]
-{patches}"""
+[features]
+combined = ["er7/fake", "er7/redact", "er7/serde"]
+"""
+    if packages is not None:
+        cargo_toml += "\n[patch.crates-io]\n" + "".join(
+            f'{name} = {{ path = "packages/{name}-{version}" }}\n'
+            for name, version in packages.items()
+        )
     (stage / "Cargo.toml").write_text(cargo_toml, encoding="utf-8")
-    print(f"site examples: {versions}", flush=True)
-    run = ["cargo", "run", "--quiet", "--manifest-path", str(stage / "Cargo.toml")]
+    origin = "archives" if packages is not None else "crates.io"
+    print(f"site examples ({origin}): {versions}", flush=True)
+    # A declared feature puts er7-fake in the lockfile even for the default build.
+    subprocess.run(["cargo", "generate-lockfile", "--quiet"], cwd=stage, check=True)
+    with (stage / "Cargo.lock").open("rb") as lock:
+        check_example_sources(tomllib.load(lock)["package"], versions, packages)
+    run = ["cargo", "run", "--quiet", "--locked"]
     subprocess.run([*run, "--bin", "site-examples"], cwd=stage, check=True)
-    check_example_sources(tomllib.loads((stage / "Cargo.lock").read_text()), versions, packages)
-    subprocess.run(
-        [*run, "--locked", "--bin", "combined", "--features", "er7/fake,er7/redact,er7/serde"],
-        cwd=stage,
-        check=True,
-    )
+    subprocess.run([*run, "--bin", "combined", "--features", "combined"], cwd=stage, check=True)
     print("site examples: combined features ok (fake, redact, serde)")
 
 

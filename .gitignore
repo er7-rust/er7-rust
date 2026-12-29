@@ -1,4 +1,5 @@
 /target
+/bin/__pycache__/
 .claude/settings.local.json
 
 # cargo-fuzz working state: the built fuzzers, the corpus they grow, and

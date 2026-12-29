@@ -7,8 +7,8 @@ Checks core dependencies and release overflow settings for both commands, then r
 2. One isolated consumer per sibling (er7-redact, serde-er7) pinned to the
    minimum `er7-core` version declared in that sibling's packaged manifest.
 
-Each consumer verifies the exact `er7-core` version resolved in `Cargo.lock` before
-running its smoke test. See spec/01-family-policy/index.md §1.6.
+Each consumer verifies the versions and sources of the family packages in
+`Cargo.lock` before running its smoke test. See spec/01-family-policy/index.md §1.6.
 """
 
 from __future__ import annotations
@@ -24,8 +24,9 @@ import tomllib
 import urllib.error
 import urllib.request
 
+from package_sources import PACKAGES, check_sources
+
 WORKSPACE = pathlib.Path(__file__).resolve().parent.parent
-PACKAGES = ("er7", "er7-core", "er7-redact", "serde-er7", "er7-fake", "er7-cli")
 
 
 def read_version(manifest_path: pathlib.Path) -> str:
@@ -89,31 +90,6 @@ def unpublished(version: str) -> bool:
     return version not in versions
 
 
-def assert_locked_er7(
-    lock_path: pathlib.Path,
-    expected_version: str,
-    label: str,
-    *,
-    require_registry: bool,
-) -> None:
-    lock = tomllib.loads(lock_path.read_text(encoding="utf-8"))
-    er7_pkgs = [pkg for pkg in lock.get("package", []) if pkg.get("name") == "er7-core"]
-    if len(er7_pkgs) != 1:
-        raise SystemExit(
-            f"{label}: expected exactly 1 er7-core package in Cargo.lock, found {len(er7_pkgs)}: {er7_pkgs}"
-        )
-    actual = er7_pkgs[0].get("version")
-    if actual != expected_version:
-        raise SystemExit(
-            f"{label}: expected er7-core {expected_version} in Cargo.lock, resolved {actual}"
-        )
-    source = er7_pkgs[0].get("source", "")
-    if require_registry and not source.startswith("registry+"):
-        raise SystemExit(f"{label}: expected registry er7-core, got source {source!r}")
-    if not require_registry and source:
-        raise SystemExit(f"{label}: expected packaged er7-core, got source {source!r}")
-
-
 def documentation_examples(packages_dir, versions):
     """Keep snippets from each shipped document in their own scope, in order."""
     docs = [(name, "README.md") for name in PACKAGES if name != "er7-cli"]
@@ -175,7 +151,7 @@ def main() -> None:
         name: str,
         cargo_toml: str,
         main_rs: str,
-        expected_er7: str,
+        expected: dict[str, str],
         *,
         require_registry: bool,
         cwd: pathlib.Path | None = None,
@@ -187,6 +163,7 @@ def main() -> None:
         (cdir / "src/main.rs").write_text(main_rs, encoding="utf-8")
         manifest = str(manifest_path)
 
+        expected_er7 = expected["er7-core"]
         generate = ["cargo", "generate-lockfile", "--manifest-path", manifest]
         try:
             subprocess.run(generate, check=True)
@@ -199,12 +176,9 @@ def main() -> None:
             subprocess.run(generate, check=True)
             require_registry = False
 
-        assert_locked_er7(
-            cdir / "Cargo.lock",
-            expected_er7,
-            name,
-            require_registry=require_registry,
-        )
+        with (cdir / "Cargo.lock").open("rb") as lock:
+            registry = {"er7-core"} if require_registry else set()
+            check_sources(tomllib.load(lock)["package"], expected, registry)
         subprocess.run(
             ["cargo", "run", "--quiet", "--locked", "--manifest-path", manifest],
             cwd=cwd,
@@ -260,7 +234,7 @@ serde_json = "1"
 }
 """
     run_consumer(
-        "current", combined_toml, combined_main, core_version, require_registry=False,
+        "current", combined_toml, combined_main, versions, require_registry=False,
         cwd=packages_dir / f"er7-redact-{redact_version}",
     )
 
@@ -297,7 +271,7 @@ er7-redact = {{ path = "{redact_pkg_path}" }}
         "min-er7-redact",
         redact_toml,
         redact_main,
-        redact_min,
+        {"er7-core": redact_min, "er7-redact": redact_version},
         require_registry=True,
     )
 
@@ -331,7 +305,7 @@ serde_json = "1"
         "min-serde-er7",
         serde_toml,
         serde_main,
-        serde_min,
+        {"er7-core": serde_min, "serde-er7": serde_version},
         require_registry=True,
     )
 

@@ -17,6 +17,10 @@ and never lands in a patch
 
 ## Unreleased
 
+- The site example check now builds pending and published versions in
+  separate directories. The published run resolves the entire crate family
+  from crates.io. Package checks verify each expected crate's source and
+  version before running examples.
 - Added a [redaction walkthrough](docs/redaction-review/index.md) with
   six tested commands. Corrected report excerpts and coverage examples.
   The packaged consumer runs the redaction tutorial on the shipped samples.
