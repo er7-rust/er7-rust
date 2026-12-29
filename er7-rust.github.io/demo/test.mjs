@@ -6,7 +6,7 @@ import { query } from '../src/lib/query.ts';
 const bytes = await readFile(new URL('target/wasm32-wasip1/release/er7-paths.wasm', import.meta.url));
 const wasm = await WebAssembly.compile(bytes);
 
-test('returns all values in order, including an escape, empty and explicit null', () => {
+test('returns all values in order, including an escape, empty, and explicit null', () => {
   assert.deepEqual(query(wasm, 'OBX-5'), {
     path: 'OBX-5',
     matches: [
@@ -19,7 +19,7 @@ test('returns all values in order, including an escape, empty and explicit null'
   assert.deepEqual(query(wasm, 'PID-99'), { path: 'PID-99', matches: [] });
 });
 
-test('normalizes the path and respects repetitions, occurrences and literal headers', () => {
+test('normalizes the path and respects repetitions, occurrences, and literal headers', () => {
   assert.deepEqual(query(wasm, ' PID.13[2].1 '), {
     path: 'PID-13[2].1',
     matches: [{ raw: '555-0199', decoded: '555-0199' }]

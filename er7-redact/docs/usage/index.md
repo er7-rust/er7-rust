@@ -45,7 +45,7 @@ never attach or commit a redacted real message.
 ## 2. What just happened
 
 The [built-in policy](../policies/index.md#the-built-in-policies) names
-77 positions across `PID`, `NK1`, `PV1`, `GT1`, `IN1`, `IN2` and `MRG`.
+77 positions across `PID`, `NK1`, `PV1`, `GT1`, `IN1`, `IN2`, and `MRG`.
 Here are four examples from `samples/adt_a08.er7`.
 
 | Went in | Came out | Action |

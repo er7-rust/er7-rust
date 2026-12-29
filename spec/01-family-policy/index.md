@@ -63,7 +63,7 @@ zero-test example harnesses.
 
 For the merged LLVM report, require a complete `SF` record ending in
 `end_of_record` for every Rust file under `er7-core/src`, `er7-redact/src`,
-`serde-er7/src`, `er7-cli/src` and `er7-fake/src`. Each must have at least
+`serde-er7/src`, `er7-cli/src`, and `er7-fake/src`. Each must have at least
 one `DA` entry. The facade in `er7/src` only re-exports items. If it gains
 executable lines, revisit the list of covered source trees.
 
@@ -73,7 +73,7 @@ uses a different absolute root. A final line without a newline counts.
 Use the innermost crate tree when a parent directory also looks like
 a crate's source tree. Hit counts are nonnegative integers. A zero count fails
 coverage. Reject malformed or orphaned line records, duplicate files or
-lines, stale source files and mixed workspace roots before printing any
+lines, stale source files, and mixed workspace roots before printing any
 totals. Ignore test and example files outside these trees. The LLVM
 `LF` and `LH` summaries can count multiple copies of a function, so use
 the merged `DA` entries for both the numerator and denominator.
@@ -210,7 +210,7 @@ bin/check-packaged-consumer
 
 For `er7-core`, `bin/check-packaged-consumer` checks the normalized
 manifest in the archive for [R25](../../er7-core/spec/15-dependencies-and-build/index.md).
-All normal, development and build dependency tables must be empty,
+All normal, development, and build dependency tables must be empty,
 including target-specific and optional entries. Building a consumer on
 one platform alone would miss dependencies on another platform.
 
@@ -264,7 +264,7 @@ the [query](../../er7-cli/spec/index.md#123-the-outline) and
 commands.
 
 Exercise these checks offline with `bin/check-packaged-consumer-selftest`,
-including duplicate packages, wrong sources, missing dependencies and
+including duplicate packages, wrong sources, missing dependencies, and
 the six top-level and target-specific cases for R25.
 
 Publish dependencies first. Wait for each required version to appear in

@@ -164,6 +164,11 @@ else
 	crates=all
 	docs=true
 	site=true
+	if [ "$mode" = "smoke" ]; then
+		demo=false
+	else
+		demo=true
+	fi
 	scripts=true
 	ci=true
 	benches=true
@@ -222,7 +227,7 @@ if [ "$rust" = "true" ]; then
 fi
 
 if [ "$list_only" -eq 1 ]; then
-	echo "mode=$mode changed=$changed_mode rust=$rust crates=${crates:-none} docs=$docs site=$site scripts=$scripts ci=$ci benches=$benches nextest=$use_nextest"
+	echo "mode=$mode changed=$changed_mode rust=$rust crates=${crates:-none} docs=$docs site=$site demo=$demo scripts=$scripts ci=$ci benches=$benches nextest=$use_nextest"
 fi
 
 # 1. Cheap non-Cargo checks first (fail fast before any compilation).
@@ -298,6 +303,11 @@ if [ "$rust" = "true" ]; then
 	fi
 fi
 
+if [ "$demo" = "true" ]; then
+	run_step "cargo fmt (site demo)" cargo fmt --manifest-path "$root/er7-rust.github.io/demo/Cargo.toml" --all -- --check
+	run_step "cargo clippy (site demo)" cargo clippy --manifest-path "$root/er7-rust.github.io/demo/Cargo.toml" --locked --all-targets -- -D warnings
+fi
+
 # 3. Fast tier additions: integration tests, doctests, rustdoc, and site check.
 if [ "$mode" = "fast" ] || [ "$mode" = "full" ]; then
 	if [ "$rust" = "true" ]; then
@@ -319,6 +329,10 @@ if [ "$mode" = "fast" ] || [ "$mode" = "full" ]; then
 		done
 	fi
 
+	if [ "$demo" = "true" ] && [ "$mode" = "fast" ]; then
+		run_step "site demo" run_site_cmd demo
+	fi
+
 	if [ "$site" = "true" ]; then
 		run_step "site check" run_site_cmd check
 	fi
@@ -338,7 +352,7 @@ if [ "$mode" = "full" ]; then
 	fi
 
 	if [ "$site" = "true" ]; then
-		if [ "$rust" = "true" ]; then
+		if [ "$rust" = "true" ] || [ "$demo" = "true" ]; then
 			run_step "site build" run_site_cmd build
 		else
 			# The full site build compiles the WebAssembly demo with Cargo.

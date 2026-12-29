@@ -9,6 +9,7 @@
 #   crates   "all", an exact "-p <pkg>" list, or "" when rust=false
 #   docs     true|false
 #   site     true|false
+#   demo     true|false
 #   scripts  true|false
 #   ci       true|false
 #   benches  true|false
@@ -108,6 +109,7 @@ rust=false
 all_crates=false
 docs=false
 site=false
+demo=false
 scripts=false
 ci=false
 benches=false
@@ -195,6 +197,10 @@ if [ -n "$raw_files" ]; then
 		files_list="${files_list}${files_list:+$newline}${path}"
 
 		case "$path" in
+		er7-rust.github.io/demo/* | er7-rust.github.io/src/lib/query.ts)
+			site=true
+			demo=true
+			;;
 		er7-rust.github.io/*)
 			site=true
 			case "$path" in
@@ -344,6 +350,7 @@ if [ "$format" = "env" ]; then
 	printf "crates='%s'\n" "$crates"
 	printf "docs=%s\n" "$docs"
 	printf "site=%s\n" "$site"
+	printf "demo=%s\n" "$demo"
 	printf "scripts=%s\n" "$scripts"
 	printf "ci=%s\n" "$ci"
 	printf "benches=%s\n" "$benches"
@@ -353,6 +360,7 @@ else
 	printf "crates:  %s\n" "${crates:-none}"
 	printf "docs:    %s\n" "$docs"
 	printf "site:    %s\n" "$site"
+	printf "demo:    %s\n" "$demo"
 	printf "scripts: %s\n" "$scripts"
 	printf "ci:      %s\n" "$ci"
 	printf "benches: %s\n" "$benches"

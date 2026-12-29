@@ -407,7 +407,7 @@ overlap. For example, `AB-AB` matches the final `AB-AB` in `XAB-AB-AB`.
 
 For comparison, lowercase each decoded Unicode scalar independently and
 map Greek final sigma `ς` to `σ`. Apply this same mapping to collected
-values, candidate leaves and non-standard segment names. Whole-string
+values, candidate leaves, and non-standard segment names. Whole-string
 lowercasing can choose a different sigma depending on what follows a
 period. Thus `ΑΒΓΣ` must match in `ΑΒΓΣ.a` and `αβγς a`, while `ΑΒΓΣa`
 has no boundary after the sigma. Actions still receive the original

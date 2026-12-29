@@ -173,7 +173,7 @@ known-values off
 ```
 
 `--show-policy` prints three default lines covering the posture
-(`accept` or `reject`), unrecognised payloads and known values.
+(`accept` or `reject`), unrecognised payloads, and known values.
 See [spec §2.10](../../spec/02-redaction-model/index.md).
 
 ## The built-in policies

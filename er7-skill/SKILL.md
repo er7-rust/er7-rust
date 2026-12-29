@@ -268,7 +268,7 @@ er7-redact -p policy -r RULE -k N -o out.er7 message.er7   # see `er7-redact --h
 
 ## Troubleshooting
 
-- **If `parse` fails**, check the first nonblank line for an `MSH`, `FHS`, or `BHS` header with usable delimiters. Segment terminators can be `\r`, `\n` or `\r\n`.
+- **If `parse` fails**, check the first nonblank line for an `MSH`, `FHS`, or `BHS` header with usable delimiters. Segment terminators can be `\r`, `\n`, or `\r\n`.
 - **A value comes back changed after a round trip**: something edited `raw` directly or normalized whitespace upstream; use `Subcomponent::set` and never trim.
 - **A query returns nothing**: `query` is the first match; absent and empty are different. Use `query_all` and check `is_null()` / `is_empty()` explicitly.
 - **Redaction missed a field**: run `er7-redact --uncovered` to list positions no rule names.
@@ -285,7 +285,7 @@ documentation before guessing at an edge case:
   escapes, the CLI, and the ecosystem as a whole
 - <https://github.com/er7-rust/er7-rust> — source, specs (`spec/` in each
   crate directory), and runnable `examples/` (`cargo run -p er7-core --example parse_a_message`)
-- `docs/getting-started`, `docs/which-crate`, `docs/hl7-v2-for-rust-developers`, `docs/glossary` in the repo
+- `docs/getting-started`, `docs/cli-paths`, `docs/redaction-review`, `docs/core-dependencies`, `docs/which-crate`, `docs/hl7-v2-for-rust-developers`, and `docs/glossary` in the repo
 
 ---
 

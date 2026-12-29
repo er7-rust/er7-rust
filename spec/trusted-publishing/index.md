@@ -213,7 +213,7 @@ Before trusting a signer list, [the checker](../../bin/check-release-signers)
 walks changes to that path along the selected revision's first-parent
 history. Each change must have an SSH signature accepted by the preceding
 list. For a merge, the merge commit authorizes any difference from its
-first parent. Reject missing history, deletion, symlinks and unsigned
+first parent. Reject missing history, deletion, symlinks, and unsigned
 changes, even if a later commit restores the file. Read the regular file
 from Git objects throughout. Use Git's signature verification and its
 support for time limits on keys.

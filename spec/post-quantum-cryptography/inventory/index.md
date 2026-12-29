@@ -26,9 +26,11 @@ owner is the maintainer (see [MAINTAINERS.md](../../../MAINTAINERS.md)).
 | Use | Algorithm | Other end | At risk | Note |
 | --- | --------- | --------- | ------- | ---- |
 | Commit and tag signatures, [`allowed_signers`](../../../allowed_signers) | Ed25519 (SSH signature) | Anyone who verifies | Later | Long-lived. The file can list more than one key |
+| OCI container release manifest signatures ([`spec/containerization-with-podman/images/`](../../containerization-with-podman/images/index.md) P7, `bin/container-sign`, `er7-container` namespace) | Ed25519 (SSH signature) | Anyone who verifies (`bin/container-verify`) | Later | Shares [`allowed_signers`](../../../allowed_signers) with commit and tag signatures |
 | Debian `apt` repository signatures ([`spec/apt/`](../../apt/index.md), `er7-rust/apt`, `er7.asc` / `er7-redact.asc`, `82BF111F447042D14B08AF68D2724C1A0E3153FD`) | Ed25519, SHA-512 (OpenPGP v4) | `apt` on Debian and Ubuntu | Later | Long-lived (expires 2028-12-26). Replaced by republishing `er7-rust/apt` via `bin/cargo-dist-apt` and updating `/etc/apt/keyrings/er7.asc` |
 | `git` over SSH to the three forges | See §16.3 | GitHub, GitLab, Codefloe | Host keys: later | Key exchange measured as hybrid |
 | `git` and `gh` over HTTPS, GitHub private vulnerability reports | TLS | GitHub | **Now** | `github.com` and `api.github.com` refused the hybrid (§16.3). Tokens and unpublished reports cross these |
+| Container builder and vulnerability-database pulls | TLS | `registry.fedoraproject.org`, `ghcr.io` | `ghcr.io`: **Now** (public images/DB); Fedora: No, as measured | `registry.fedoraproject.org` negotiated the hybrid; `ghcr.io` refused it (§16.3) |
 | Cargo downloads and publishing | TLS | crates.io | No, as measured | Hybrid |
 | Site dependencies | TLS | registry.npmjs.org | No, as measured | Hybrid (re-measured 2026-12-20) |
 | Published site | TLS | GitHub Pages | No, as measured | Public content |
@@ -40,19 +42,22 @@ owner is the maintainer (see [MAINTAINERS.md](../../../MAINTAINERS.md)).
 
 ## §16.3 Measured
 
-Re-measured on 2026-12-20 from one macOS machine, with OpenSSL 4.1.1 and
-OpenSSH 10.6p2 (previous measurement: 2026-12-04 with OpenSSL 4.1.0). A
-result holds for that day and that network path.
+Re-measured on 2026-12-29 from one macOS machine, with OpenSSL 4.1.1 and
+OpenSSH 10.6p2 (previous measurements: 2026-12-04 with OpenSSL 4.1.0,
+2026-12-20 with OpenSSL 4.1.1). A result holds for that day and that
+network path.
 
 | Host | TLS 1.3 with `X25519MLKEM768` | SSH key exchange |
 | ---- | ------------------------------ | ---------------- |
-| `github.com` | Refused (2026-12-04, 2026-12-20) | `mlkem768x25519-sha256` |
-| `api.github.com` | Refused (2026-12-04, 2026-12-20) | |
+| `github.com` | Refused (2026-12-04, 2026-12-20, 2026-12-29) | `mlkem768x25519-sha256` |
+| `api.github.com` | Refused (2026-12-04, 2026-12-20, 2026-12-29) | |
+| `ghcr.io` | Refused (2026-12-29) | |
 | `gitlab.com` | Negotiated | `mlkem768x25519-sha256` |
 | `codefloe.com` | Negotiated | `mlkem768x25519-sha256` (was `sntrup761x25519-sha512@openssh.com` on 2026-12-04) |
 | `crates.io`, `index.crates.io`, `static.crates.io` | Negotiated | |
 | `static.rust-lang.org`, `docs.rs`, `er7-rust.github.io` | Negotiated | |
-| `registry.npmjs.org` | Negotiated (refused and negotiated TLS 1.2 on 2026-12-04 and 2026-12-07; negotiated `X25519MLKEM768` on 2026-12-20) | |
+| `registry.npmjs.org` | Negotiated (refused and negotiated TLS 1.2 on 2026-12-04 and 2026-12-07; negotiated `X25519MLKEM768` on 2026-12-20 and 2026-12-29) | |
+| `registry.fedoraproject.org` | Negotiated (2026-12-29) | |
 
 To measure one host again:
 
@@ -84,16 +89,16 @@ pinned key exchange groups.
 
 ## §16.5 Order of work
 
-| Step | State on 2026-12-27 |
+| Step | State on 2026-12-29 |
 | ---- | ------------------- |
-| Inventory | This page (updated 2026-12-27 with the `apt` OpenPGP Ed25519 signing key) |
+| Inventory | This page (updated 2026-12-29 with OCI container signing, container registry TLS, and fresh TLS/SSH measurements) |
 | Upgrade | Nothing in the code to upgrade. The measured gaps are on other people's servers |
 | Remove pinned curve lists | None found |
-| Measure | §16.3; not CI, not repeated automatically |
+| Measure | §16.3 (re-measured 2026-12-29); not CI, not repeated automatically |
 | Re-wrap long-lived keys and backups | Not assessed |
 | Make signatures replaceable | [Rotation instructions](../../../MAINTAINERS.md#rotating-the-signing-key) and [release checks](../../trusted-publishing/index.md#77-authorizing-changes-to-the-signing-keys) require the preceding signer list to authorize each change. |
 | Move signatures | Waits for Git, the forges, and crates.io |
-| Review | Yearly, next by 2027-12-27, or when a dependency or a signing tool changes |
+| Review | Yearly, next by 2027-12-29, or when a dependency or a signing tool changes |
 
 What is still open is in [tasks.md](../../../tasks.md).
 

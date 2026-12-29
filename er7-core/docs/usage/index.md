@@ -229,7 +229,7 @@ assert_eq!(er7::parse(text)?.to_er7(), text);
 
 That is the crate's central guarantee: canonical input comes back byte for
 byte. With the default options, use carriage returns between segments,
-no trailing terminator, no blank lines and no leading byte-order mark.
+no trailing terminator, no blank lines, and no leading byte-order mark.
 
 To choose the terminator, or to end the last segment too:
 

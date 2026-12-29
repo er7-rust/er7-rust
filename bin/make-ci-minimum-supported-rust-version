@@ -24,7 +24,7 @@ for minor_version in "$msrv" "$n_minus_1"; do
     if [[ "$version" != "$name" && ( "$version" == "$minor_version" || "${version%.*}" == "$minor_version" ) ]]; then
       # rustup can retain an entry for an interrupted installation. Do not
       # let a broken minor alias hide a healthy installed patch release.
-      if rustc +"$name" -vV >/dev/null 2>&1; then
+      if rustup run "$name" rustc -vV >/dev/null 2>&1; then
         tc=$name
         break
       fi
@@ -35,8 +35,9 @@ for minor_version in "$msrv" "$n_minus_1"; do
     exit 1
   fi
   echo "==> $tc"
-  cargo +"$tc" check --locked --all-targets --workspace
-  cargo +"$tc" test --locked --workspace
-  cargo +"$tc" check --locked --all-targets --manifest-path er7-core/fuzz/Cargo.toml
+  rustup run "$tc" cargo check --locked --all-targets --workspace
+  rustup run "$tc" cargo test --locked --workspace
+  rustup run "$tc" cargo check --locked --all-targets --manifest-path er7-core/fuzz/Cargo.toml
+  rustup run "$tc" cargo check --locked --all-targets --manifest-path er7-rust.github.io/demo/Cargo.toml
 done
 echo "OK: MSRV $msrv and N-1 $n_minus_1 pass"

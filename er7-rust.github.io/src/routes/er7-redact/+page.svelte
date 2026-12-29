@@ -322,7 +322,7 @@ known-values on             # look for qualifying repeats in other fields`}</cod
       In a policy file <code>#</code> starts a comment, even after <code>mask</code>.
       Use <code>mask X</code> for the same mask in a file and an inline rule.
       The final three lines select the posture (<code>accept</code> or <code>reject</code>),
-      how to handle unrecognised payloads and whether to check for known values.
+      how to handle unrecognised payloads, and whether to check for known values.
     </p>
     <p>
       <code>known-values on</code> (the default) looks for values changed by rules in other eligible

@@ -15,7 +15,7 @@ cargo add er7
 ```
 
 `er7` has no third-party dependencies, so this builds in seconds. It needs
-Rust 1.98 or later.
+Rust 1.99 or later.
 
 ## 2. Save a message (30 seconds)
 

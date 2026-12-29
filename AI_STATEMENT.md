@@ -158,7 +158,7 @@ cargo fmt --check                                 # formatting
 for c in er7 er7-core er7-redact serde-er7 er7-cli er7-fake; do
     cargo rustdoc -p "$c" --lib -- -D warnings -D missing-docs
 done
-cargo +1.98 check --workspace --all-targets       # the MSRV floor
+cargo +1.99 check --workspace --all-targets       # the MSRV floor
 ```
 
 - **Spec authority.** Each crate's `spec/index.md` is the single source of

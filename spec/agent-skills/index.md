@@ -56,7 +56,7 @@ directory gets a line in both.
 - **The downstream Rust recipes run in order.** `bin/check-site-examples`
   compiles the Rust fences in `er7-skill/SKILL.md` together as a consumer
   of the same packages as the site. The recipes use synthetic data,
-  exercise missing, empty and explicit-null fields, and keep sender text
+  exercise missing, empty, and explicit-null fields, and keep sender text
   out of error logs. Use install instructions that work on crates.io while
   the next release is pending.
 - Both are surfaced from `AGENTS.md`, `index.md`, and the site's

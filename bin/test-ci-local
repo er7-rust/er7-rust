@@ -44,7 +44,7 @@ assert_contains() {
 # 1. bin/ci-changes classification tests.
 classify_paths() {
 	# A missing field must not inherit the last fixture's result.
-	rust=missing docs=missing crates=missing site=missing scripts=missing ci=missing benches=missing
+	rust=missing docs=missing crates=missing site=missing demo=missing scripts=missing ci=missing benches=missing
 	out=$(printf '%s\n' "$@" | "$root/bin/ci-changes" --stdin --format=env)
 	eval "$out"
 }
@@ -63,7 +63,20 @@ done
 classify_paths "er7-rust.github.io/src/routes/+page.svelte"
 assert_eq "$rust" "false" "site-only rust"
 assert_eq "$site" "true" "site-only site"
+assert_eq "$demo" "false" "site-only demo"
 assert_eq "$crates" "" "site-only crates"
+
+classify_paths "er7-rust.github.io/demo/src/main.rs"
+assert_eq "$rust" "false" "demo-only rust"
+assert_eq "$site" "true" "demo-only site"
+assert_eq "$demo" "true" "demo-only demo"
+assert_eq "$crates" "" "demo-only crates"
+
+classify_paths "er7-rust.github.io/src/lib/query.ts"
+assert_eq "$rust" "false" "query-ts rust"
+assert_eq "$site" "true" "query-ts site"
+assert_eq "$demo" "true" "query-ts demo"
+assert_eq "$crates" "" "query-ts crates"
 
 classify_paths "er7-core/src/lib.rs"
 assert_eq "$rust" "true" "er7-core rust"
@@ -159,6 +172,8 @@ assert_contains "$list_nextest_off" "[cargo test (smoke --lib)]" "CARGO_NEXTEST=
 list_fast=$(CARGO_NEXTEST=0 "$root/bin/ci-local" --fast --list)
 assert_contains "$list_fast" "[cargo doctests]" "list fast doctests"
 assert_contains "$list_fast" "[cargo rustdoc (er7)]" "list fast rustdoc"
+assert_contains "$list_fast" "[cargo clippy (site demo)]" "list fast site demo clippy"
+assert_contains "$list_fast" "[site demo]" "list fast site demo"
 assert_contains "$list_fast" "[site check]" "list fast site check"
 list_full=$(CARGO_NEXTEST=0 "$root/bin/ci-local" --full --list)
 assert_contains "$list_full" "[site build]" "full run builds the WebAssembly demo"
@@ -235,7 +250,7 @@ cp "$tmpdir/fake-bin/cargo" "$tmpdir/fake-bin/cargo-nextest"
 cat >"$tmpdir/fake-bin/pnpm" <<'EOF'
 #!/bin/sh
 echo "$1" >>"$PNPM_LOG"
-if [ "$1" = build ]; then
+if [ "$1" = build ] || [ "$1" = demo ]; then
 	cargo build --target wasm32-wasip1
 fi
 EOF
@@ -277,6 +292,16 @@ chmod +x "$tmpdir/fake-bin/pnpm"
 	bin/ci-local --changed HEAD --full >/dev/null
 	grep -qx 'build:static' "$PNPM_LOG" || fail "missing site prerender"
 	[ ! -s "$CARGO_LOG" ] || fail "site invoked Cargo: $(cat "$CARGO_LOG")"
+
+	mkdir -p er7-rust.github.io/demo/src
+	echo 'fn main() {}' >er7-rust.github.io/demo/src/main.rs
+	: >"$PNPM_LOG"
+	: >"$CARGO_LOG"
+	bin/ci-local --changed HEAD --full >/dev/null
+	grep -qx 'build' "$PNPM_LOG" || fail "demo change skipped site build"
+	grep -q 'demo/Cargo.toml' "$CARGO_LOG" || fail "demo change skipped demo cargo checks"
+	rm -rf er7-rust.github.io/demo
+	: >"$CARGO_LOG"
 
 	empty_run() {
 		status=0

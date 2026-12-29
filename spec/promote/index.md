@@ -105,7 +105,7 @@ correction from exactly the experts we most want reading.
 | [lobste.rs](https://lobste.rs/) | Small, high signal, invite-only to post | Only if you have an account; tag `rust` and `programming` | Do not ask strangers for an invite in order to self-promote |
 | [lib.rs](https://lib.rs/) | Alternative crate index many people prefer | Nothing to do — it indexes crates.io — but check the category placement looks right | Category and keyword choice in `Cargo.toml` is the whole SEO story here |
 | [Rust in Production](https://corrode.dev/podcast/) (corrode) | Bi-weekly podcast about companies running Rust | Pitch only once there is a named production user | The show is about deployments, not libraries. Premature pitch burns the contact |
-| [Awesome Rust](https://github.com/rust-unofficial/awesome-rust/blob/main/CONTRIBUTING.md) | Curated library list | Use Libraries → Parsing and the current entry format | Check the individual crate's download count, duplicate submissions and the branch-specific CI badge |
+| [Awesome Rust](https://github.com/rust-unofficial/awesome-rust/blob/main/CONTRIBUTING.md) | Curated library list | Use Libraries → Parsing and the current entry format | Check the individual crate's download count, duplicate submissions, and the branch-specific CI badge |
 
 Check the [venue review](../../help/outreach/index.md#submission-review)
 before preparing a submission. The newsletter and the nomination thread
@@ -264,7 +264,7 @@ obtain maintainer approval before posting.
 > reproduction? I have been working on `er7-redact`, a tool for applying
 > rules to fields and reviewing what changed.
 >
-> <link> shows an invented message, the policy and its limits. A rule can
+> <link> shows an invented message, the policy, and its limits. A rule can
 > miss identifying text, so please use only synthetic examples if you
 > want to share a case.
 

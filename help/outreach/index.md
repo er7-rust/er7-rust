@@ -37,9 +37,9 @@ and named the latest stable version from the registry.
 | Support | [Issue templates](../../.github/ISSUE_TEMPLATE/) cover bugs and wrong claims. The chooser links to private security reporting. [MAINTAINERS.md](../../MAINTAINERS.md#what-to-expect-from-an-issue-or-pull-request) sets a one-week reading target. |
 | Conduct and privacy | The [accuracy clause](../../CODE_OF_CONDUCT.md#accuracy-of-software-claims) and private reporting address are present. Follow [PHI.md](../../PHI.md) and demonstrate redaction on synthetic inputs only. |
 | Trademarks | The crate names use neither word mark. Follow the [trademark policy](../../TRADEMARKS.md) when referring to HL7® v2 or the HL7® FHIR® standard. Check each draft with `bin/check-trademarks`. |
-| Compiler support | All six manifests specify Rust 1.98. The [installation guide](../../INSTALL.md) explains stable minus two. |
+| Compiler support | All six manifests specify Rust 1.99. The [installation guide](../../INSTALL.md) explains stable minus two. |
 | Dependency audits | The [weekly audit](https://github.com/er7-rust/er7-rust/actions/runs/52331332240) passed on 2026-12-28. CI also runs `cargo deny`. |
-| Hosted CI | [The run for edafc1b](https://github.com/er7-rust/er7-rust/actions/runs/52374436146) passed. Of the latest 100 runs when checked, 82 passed, 17 failed and one was cancelled. Local edits still need their own hosted run. |
+| Hosted CI | [The run for edafc1b](https://github.com/er7-rust/er7-rust/actions/runs/52374436146) passed. Of the latest 100 runs when checked, 82 passed, 17 failed, and one was cancelled. Local edits still need their own hosted run. |
 
 ## Verdict
 
@@ -83,7 +83,7 @@ insert this single line between `Eliah-Lakhin/lady-deirdre` and
 `firecrawl/pdf-inspector` under Libraries → Parsing.
 
 ```markdown
-  * [er7-rust/er7-rust](https://github.com/er7-rust/er7-rust) [[er7](https://crates.io/crates/er7)] - Parse, query, edit and write HL7® v2 messages in ER7 format. [![CI](https://github.com/er7-rust/er7-rust/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/er7-rust/er7-rust/actions/workflows/ci.yml)
+  * [er7-rust/er7-rust](https://github.com/er7-rust/er7-rust) [[er7](https://crates.io/crates/er7)] - Parse, query, edit, and write HL7® v2 messages in ER7 format. [![CI](https://github.com/er7-rust/er7-rust/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/er7-rust/er7-rust/actions/workflows/ci.yml)
 ```
 
 Suggested PR body for the maintainer to review alongside the
@@ -91,7 +91,7 @@ Suggested PR body for the maintainer to review alongside the
 
 > I maintain [er7](https://crates.io/crates/er7). It lets Rust programs
 > address repeated fields by path and preserve the distinction between
-> missing, empty and explicitly null fields when editing a message.
+> missing, empty, and explicitly null fields when editing a message.
 > The crate passed 26,000 total downloads on crates.io by December 28, 2026.
 
 ### Crate of the Week
@@ -116,7 +116,7 @@ demonstrate the published library with this example.
   walkthroughs out of newsletter submissions. The editors have also
   [closed PR submissions for Project/Tooling Updates](https://github.com/rust-lang/this-week-in-rust#projectstooling-updates).
 - [Awesome Healthcare](https://github.com/kakoni/awesome-healthcare/blob/master/CONTRIBUTING.md)
-  requires production use, adoption and release quality. The registry
+  requires production use, adoption, and release quality. The registry
   counts provide no evidence of a production deployment. Hold until
   there is evidence the maintainer can share.
 - [Awesome FHIR](https://github.com/fhir-fuel/awesome-FHIR) collects FHIR

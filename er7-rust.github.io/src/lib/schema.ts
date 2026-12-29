@@ -71,7 +71,7 @@ function softwareSourceCodeEntity(name: CrateKey): Record<string, unknown> {
     url: meta.url,
     codeRepository: meta.codeRepository,
     programmingLanguage: 'Rust',
-    runtimePlatform: 'Rust (edition 2024, MSRV 1.98)',
+    runtimePlatform: 'Rust (edition 2024, MSRV 1.99)',
     isAccessibleForFree: true,
     license: [...licenseUrls],
     author: { '@id': maintainerId }

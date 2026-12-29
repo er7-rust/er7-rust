@@ -27,7 +27,7 @@ field separator embedded in raw leaf text after an edit. Parsing alone
 can preserve input that fails this check.
 
 A profile or dictionary is needed to check required fields, cardinality,
-lengths, data types and code-table membership. This crate does none of
+lengths, data types, and code-table membership. This crate does none of
 those checks.
 
 ## Why doesn't it know what `PID-5` means?
@@ -198,7 +198,7 @@ gets audited, and this crate is meant to sit at the bottom of a stack.
 
 ## What Rust version does it need?
 
-Rust 1.98 or later. The workspace policy is **N-2** — the minimum supported
+Rust 1.99 or later. The workspace policy is **N-2** — the minimum supported
 version is whatever stable Rust is today, minus two releases — so the
 floor moves forward roughly twice a year rather than being frozen
 ([spec §14.4](../../spec/14-compatibility-and-versioning/index.md)).

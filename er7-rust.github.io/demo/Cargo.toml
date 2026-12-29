@@ -2,6 +2,10 @@
 name = "er7-paths"
 version = "0.0.0"
 edition = "2024"
+rust-version = "1.99"
+authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
+description = "WebAssembly path query demo for er7-rust.github.io; not published"
+license = "MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0"
 publish = false
 
 # GitHub Pages builds this subtree on its own.
@@ -16,3 +20,6 @@ lto = true
 strip = true
 overflow-checks = true
 panic = "abort"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }

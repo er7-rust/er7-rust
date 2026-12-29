@@ -73,7 +73,7 @@ er7 is now a thin wrapper over the new er7-core, with redact, serde, fake, and c
 | Maintainers | One — [`MAINTAINERS.md`](MAINTAINERS.md) states the bus factor plainly |
 | Scope | The ER7 pipe-hat *encoding* includes parsing, queries, edits, writing, structural checks, redaction, and Serde. Profile validation, transport, and conversion to the HL7® FHIR® standard are outside its scope |
 | Runtime dependencies | `er7-core` none; `er7` only `er7-core` unless a feature is on |
-| Rust | Current stable minus two releases; today 1.98 |
+| Rust | Current stable minus two releases; today 1.99 |
 | License | MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0 |
 
 ## 2026-12-20 — Maintenance, dependency, and site updates

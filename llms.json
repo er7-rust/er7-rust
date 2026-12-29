@@ -40,10 +40,10 @@
         { "title": "er7-core/spec/index.md", "url": "er7-core/spec/index.md", "description": "er7-core's own specification: the rule index (R1-R27), roadmap, and open tasks." },
         { "title": "er7-cli/index.md", "url": "er7-cli/index.md", "description": "The er7 command, including er7 fake." },
         { "title": "er7-cli/AGENTS.md", "url": "er7-cli/AGENTS.md", "description": "Agent entry point for er7-cli." },
-        { "title": "er7-cli/spec/index.md", "url": "er7-cli/spec/index.md", "description": "er7-cli's own specification: command contract and rules (C1-C5)." },
+        { "title": "er7-cli/spec/index.md", "url": "er7-cli/spec/index.md", "description": "er7-cli's own specification: command contract and rules (C1-C6)." },
         { "title": "er7-fake/index.md", "url": "er7-fake/index.md", "description": "Synthetic HL7 v2 messages for tests and demonstrations." },
         { "title": "er7-fake/AGENTS.md", "url": "er7-fake/AGENTS.md", "description": "Agent entry point for er7-fake." },
-        { "title": "er7-fake/spec/index.md", "url": "er7-fake/spec/index.md", "description": "er7-fake's own specification: synthetic message generation and rules (F1-F4)." },
+        { "title": "er7-fake/spec/index.md", "url": "er7-fake/spec/index.md", "description": "er7-fake's own specification: synthetic message generation and rules (F1-F5)." },
         { "title": "er7-redact/index.md", "url": "er7-redact/index.md", "description": "Redact patient detail from an ER7 message without changing its shape." },
         { "title": "er7-redact/AGENTS.md", "url": "er7-redact/AGENTS.md", "description": "Agent entry point for er7-redact." },
         { "title": "er7-redact/spec/index.md", "url": "er7-redact/spec/index.md", "description": "er7-redact's own specification: policies, actions, pseudonyms, the rule index (D1-D28)." },
@@ -64,6 +64,9 @@
       "links": [
         { "title": "docs/index.md", "url": "docs/index.md", "description": "Index of onboarding guides for new Rust and HL7 v2 users." },
         { "title": "docs/getting-started/index.md", "url": "docs/getting-started/index.md", "description": "Five-minute walkthrough — pick a crate, parse, query, edit, and round-trip a message." },
+        { "title": "docs/cli-paths/index.md", "url": "docs/cli-paths/index.md", "description": "Walkthrough of the er7 command — find a misplaced field by path, read an outline, and distinguish absent, empty, and explicit-null output." },
+        { "title": "docs/redaction-review/index.md", "url": "docs/redaction-review/index.md", "description": "Walkthrough of er7-redact — compare --report and --uncovered, trace the known-value sweep, and extend the built-in policy." },
+        { "title": "docs/core-dependencies/index.md", "url": "docs/core-dependencies/index.md", "description": "Verify that er7-core has zero normal, build, and development dependencies in the workspace and in its packaged archive." },
         { "title": "docs/which-crate/index.md", "url": "docs/which-crate/index.md", "description": "Choose among the six crates, combine Cargo features, or install the command." },
         { "title": "docs/hl7-v2-for-rust-developers/index.md", "url": "docs/hl7-v2-for-rust-developers/index.md", "description": "HL7 v2 and ER7 encoding concepts explained for Rust engineers." },
         { "title": "docs/glossary/index.md", "url": "docs/glossary/index.md", "description": "Glossary of HL7 v2, ER7, and crate-family terms." }

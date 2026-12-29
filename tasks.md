@@ -32,6 +32,44 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Local handoff, 2026-12-29
+
+At handoff, `main` has eight local commits from `5b2a181` through
+`b8f0455` above `origin/main` at `edafc1b`. Review them with
+`git log --oneline edafc1b..b8f0455`. No push, publication, or external
+submission was made in this pass.
+
+- [x] **Verify the latest changes.** Scoped local CI passed. Both saved
+      LLVM reports gave 7,087/7,087 lines. All six package consumers,
+      38 documentation examples, and 12 offline package tests passed.
+      The five isolated consumers used crates.io `er7-core` 0.1.0.
+      The coverage and package changes are in `7ae825d` and `b8f0455`.
+- [x] **Resume locally with a fresh site example run.** Verified on
+      2026-12-29 after the two-day crates.io publish-age cooldown expired:
+      `bin/check-site-examples` passed with normal resolver settings
+      (no publish-age override) for both local archives (`er7` 0.9.0,
+      `er7-redact` 0.10.2, `serde-er7` 0.7.1) and crates.io (`er7` 0.8.0,
+      `er7-redact` 0.10.2, `serde-er7` 0.7.1) — 3 programs, 17 snippets,
+      8 skill recipes, and the combined `fake, redact, serde` feature
+      example in each run.
+- [x] **Review pass and Rust MSRV N-2 update (2026-12-29).** Added license,
+      MSRV, Clippy pedantic lints, and `cargo deny`/`fmt`/`clippy`/MSRV
+      CI gates for `er7-rust.github.io/demo/`; scoped `bin/ci-changes` and
+      `bin/ci-local` for site demo edits (with `bin/test-ci-local` coverage);
+      synced `llms.{txt,json}`, `/getting-started/` metadata, and both
+      `SKILL.md` files; fixed serial-comma omissions in recent prose;
+      re-measured post-quantum TLS 1.3 and SSH in
+      `spec/post-quantum-cryptography/inventory/index.md`; and updated Rust
+      MSRV from 1.98 to 1.99 (current stable 1.101.0) across all ten
+      manifests and active docs, verified on Rust 1.99 and 1.100 via
+      `make ci-minimum-supported-rust-version`.
+- [ ] **Maintainer review.** The [protected 0.9.0 run](https://github.com/er7-rust/er7-rust/actions/runs/52374705768)
+      was still waiting on 2026-12-29. Check that run before dispatching
+      another. Follow the [release handoff](#release-handoff-2026-12-27)
+      for post-publication updates, binary release versions, OCI signing,
+      and Homebrew and WinGet distribution. The Windows run predates
+      `e637559`. Verify the updated checksum workflow on Windows after push.
+
 ### Packaging review, 2026-12-28 (commit `287160f`)
 
 - [x] **Preserve published Debian packages on subsequent builds.**
@@ -57,16 +95,16 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
 
 ### Release handoff, 2026-12-27
 
-- [x] Signed `1b5276b` and the tags `er7-cli-v0.3.0`, `er7-redact-v0.10.2`
-      and `er7-v0.9.0`. Pushed main and all three tags to GitHub, GitLab
+- [x] Signed `1b5276b` and the tags `er7-cli-v0.3.0`, `er7-redact-v0.10.2`,
+      and `er7-v0.9.0`. Pushed main and all three tags to GitHub, GitLab,
       and Codefloe. [Release CI](https://github.com/er7-rust/er7-rust/actions/runs/52036036848)
-      passed, including package verification, coverage, Windows and both
+      passed, including package verification, coverage, Windows, and both
       container architectures. All 511 workspace tests and 7 additional
       facade checks passed locally. Checked both lockfiles and the site
       without dependency cooldowns. No updates or open Dependabot alerts
       were found in the main repository.
 - [x] [Pages deployment](https://github.com/er7-rust/er7-rust.github.io/actions/runs/52036353707)
-      published `66c3bf6`. Verified the home, CLI, news and benchmark pages live.
+      published `66c3bf6`. Verified the home, CLI, news, and benchmark pages live.
 - [x] **Verify dependency releases.** The protected jobs for
       [er7-cli 0.3.0](https://github.com/er7-rust/er7-rust/actions/runs/52036574707)
       and [er7-redact 0.10.2](https://github.com/er7-rust/er7-rust/actions/runs/52036578901)
@@ -87,12 +125,12 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       the published `er7` 0.8.0 and records the staged 0.9.0 in
       `pendingVersions`. The package check verifies both dependency sources
       and runs the website examples and the eight downstream guide recipes
-      against each version. The recipes cover absent, empty and null fields,
-      bounded batches and a redacted JSON round trip.
+      against each version. The recipes cover absent, empty, and null fields,
+      bounded batches, and a redacted JSON round trip.
 - [x] **Isolate published examples from local packages.** On 2026-12-29
       verified separate lockfiles for local 0.9.0 and published 0.8.0.
       The published run previously patched in local versions of the other
-      crates. Both runs passed three programs, 17 snippets, eight recipes
+      crates. Both runs passed three programs, 17 snippets, eight recipes,
       and the combined feature example with identical synthetic inputs.
       The local two-day Cargo age limit blocked fresh resolution of
       `er7-redact` and `serde-er7`. Used a temporary offline registry
@@ -830,9 +868,9 @@ Guidance: [`spec/post-quantum-cryptography`](spec/post-quantum-cryptography/inde
       [inventory](spec/post-quantum-cryptography/inventory/index.md);
       `bin/check-cryptography` runs in CI.
 - [ ] **Decide about `github.com` and `api.github.com`**, which refused
-      `X25519MLKEM768` on 2026-12-04. SSH covers `git`; `gh` and the web
-      still use classical key exchange. Keep tokens short-lived, and measure
-      again.
+      `X25519MLKEM768` on 2026-12-04, 2026-12-20, and 2026-12-29 (along with
+      `ghcr.io` on 2026-12-29). SSH covers `git`; `gh` and the web still use
+      classical key exchange. Keep tokens short-lived, and measure again.
 - [x] **Measure `registry.npmjs.org` again**, which negotiated only TLS 1.2
       (the same again later on 2026-12-04, and again on 2026-12-07:
       `X25519MLKEM768` with TLS 1.3 returned alert 70 `protocol version` and
@@ -846,11 +884,12 @@ Guidance: [`spec/post-quantum-cryptography`](spec/post-quantum-cryptography/inde
 - [x] **Authenticate changes to `allowed_signers`.** Verified locally
       2026-12-29. Both release workflows apply [§7.7](spec/trusted-publishing/index.md#77-authorizing-changes-to-the-signing-keys).
       `bin/check-release-signers-selftest` exercises authorization by the
-      previous list, including merges, reversions and expiry. In isolated
+      previous list, including merges, reversions, and expiry. In isolated
       clones the workflow checks accepted the signed `er7-v0.9.0` and
       `er7-cli-v0.3.0` tags using local GitHub API fixtures. Hosted
       verification awaits a new run with the updated workflows.
-- [ ] **Review the inventory by 2027-12-04.**
+- [ ] **Review the inventory by 2027-12-29** (re-measured and updated
+      2026-12-29).
 
 ### Production readiness review, 2026-11-19
 

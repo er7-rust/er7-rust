@@ -148,7 +148,7 @@ Subcomponent { raw: String }                        // the text, escapes and all
   <title>{data.title}</title>
   <meta
     name="description"
-    content="Onboarding guide for the er7 workspace: parse your first HL7® v2 message in 5 minutes, choose between er7, er7-redact, and serde-er7, map HL7 v2 onto Rust types, and read the glossary."
+    content="Onboarding guide for the er7 workspace: parse your first HL7® v2 message in 5 minutes, choose among all six crates, map HL7 v2 onto Rust types, and read the glossary."
   />
 </svelte:head>
 
@@ -188,7 +188,7 @@ cargo add er7`}</code></pre>
   <div class="prose">
     <p>
       <code>er7</code> has no third-party dependencies, so this builds in seconds. It needs Rust
-      1.98 or later.
+      1.99 or later.
     </p>
   </div>
 

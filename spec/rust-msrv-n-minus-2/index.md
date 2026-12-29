@@ -74,12 +74,12 @@ or an installed patch release of the minor is sufficient. The checker
 probes each matching rustup entry before selecting it, so an incomplete
 minor-alias installation cannot hide a usable installed patch release. The
 target checks all targets and runs the tests for the root workspace, then
-compile-checks the separate fuzz manifest on each toolchain. Fuzz execution
-uses nightly in its own CI job.
+compile-checks the separate fuzz and site-demo manifests on each toolchain.
+Fuzz execution uses nightly in its own CI job.
 
 ## Current value
 
-As of the most recent update to this document, stable Rust is **1.100**, so the
-MSRV is **1.98**. If stable has moved on since, this document is stale in its
+As of the most recent update to this document, stable Rust is **1.101**, so the
+MSRV is **1.99**. If stable has moved on since, this document is stale in its
 example only — the rule above is what binds, and `Cargo.toml` must be brought
 back in line with it.

@@ -11,7 +11,7 @@
       "title": "Docs",
       "links": [
         { "title": "Home", "url": "https://er7-rust.github.io/", "description": "A Rust crate and command-line tool to parse, query, edit, and write HL7 v2 messages in the ER7 pipe-hat encoding. Byte-for-byte round trip; the library adds no third-party dependencies by default." },
-        { "title": "Getting started", "url": "https://er7-rust.github.io/getting-started/", "description": "Onboarding: 5-minute guide, crate selector, HL7 v2 for Rust developers, and glossary." },
+        { "title": "Getting started", "url": "https://er7-rust.github.io/getting-started/", "description": "Onboarding guide for the er7 workspace: parse your first HL7 v2 message in 5 minutes, choose among all six crates, map HL7 v2 onto Rust types, and read the glossary." },
         { "title": "Install", "url": "https://er7-rust.github.io/install/", "description": "Install the er7 command with cargo, Homebrew, or apt, and the er7 library: the command-line tools, the libraries, building from source, the requirements, and how to verify the install." },
         { "title": "ER7 format", "url": "https://er7-rust.github.io/format/", "description": "What ER7 is: the pipe-hat text encoding for HL7 v2 messages. Hierarchy, delimiters, the explicit null, escape sequences, batch files, and why it persists." },
         { "title": "Paths", "url": "https://er7-rust.github.io/paths/", "description": "Try HL7 paths on a synthetic message in your browser. Compare raw and decoded values, then explore the grammar, occurrence indices, and four query methods." },

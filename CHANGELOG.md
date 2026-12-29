@@ -17,7 +17,13 @@ and never lands in a patch
 
 ## Unreleased
 
-- Coverage checks now reject malformed, duplicate and incomplete line
+- **Minimum supported Rust version (N-2 policy) raised from 1.98 to 1.99**
+  (current stable is 1.101). `rust-version` bumped in all eight root workspace
+  members, `er7-core/fuzz`, and `er7-rust.github.io/demo`. Breaking under
+  SemVer, so each crate carrying it ships in a minor release rather than a
+  patch; verified with `make ci-minimum-supported-rust-version` on Rust 1.99
+  and 1.100.
+- Coverage checks now reject malformed, duplicate, and incomplete line
   records before reporting a percentage. Local CI runs coverage and
   package self-tests on script and workflow changes without building Rust.
 - The site example check now builds pending and published versions in
@@ -33,7 +39,7 @@ and never lands in a patch
 - Added a [command-line walkthrough](docs/cli-paths/index.md) for a
   misplaced field. Tests compare its transcript with the binary and run
   Rust examples from packaged library READMEs and the core tutorial.
-- Clarified structural validation, canonical round trips and the limits
+- Clarified structural validation, canonical round trips, and the limits
   of redaction in the core documentation and public project descriptions.
 
 - Crate and binary release checks now verify each change to

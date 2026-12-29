@@ -136,7 +136,7 @@ replace the old key's line.
    header.
 5. In a full checkout, run
    `bin/check-release-signers HEAD --verify-commit --tag <old-tag>`.
-   This checks each change of signers, the new commit and the old tag.
+   This checks each change of signers, the new commit, and the old tag.
 6. Leave the old public key registered on GitHub, unless it was compromised.
 7. Update the commit and tag signature rows in
    [the cryptography inventory](spec/post-quantum-cryptography/inventory/index.md).
@@ -160,7 +160,7 @@ and crates.io does not let a published version be replaced.
 On a merge that changes the list, the merge signature must verify against
 the first parent's list. The checker follows that history back to the
 [reviewed starting commit](spec/trusted-publishing/index.md#77-authorizing-changes-to-the-signing-keys).
-Review the new key's identity and any changes to the workflow, checker or
+Review the new key's identity and any changes to the workflow, checker, or
 starting commit before approval. Run `bin/check-release-signers-selftest`
 to rehearse rotation using temporary keys.
 

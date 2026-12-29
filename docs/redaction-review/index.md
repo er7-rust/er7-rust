@@ -7,7 +7,7 @@ An identifier in the very next line survives. How can both be true?
 
 Run this experiment with [er7-redact 0.10.2](https://crates.io/crates/er7-redact/0.10.2).
 It uses an invented message throughout. Keep real messages out of
-fixtures, screenshots and issue reports, even after redaction.
+fixtures, screenshots, and issue reports, even after redaction.
 
 ```sh
 cargo install er7-redact --locked --version 0.10.2
@@ -125,7 +125,7 @@ collapse repetitions. Use `clear` when you need the separators to stay.
 
 Before adopting a policy, build synthetic cases for the positions
 your sender uses, including a note with a value that appears nowhere
-else. Check the edits, the unnamed positions and the resulting message.
+else. Check the edits, the unnamed positions, and the resulting message.
 These checks cannot tell you whether the remaining text identifies someone.
 
 See the [policy guide](../../er7-redact/docs/policies/index.md) and

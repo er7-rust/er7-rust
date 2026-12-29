@@ -50,7 +50,7 @@ name `er7` in their manifests. The public `er7` package is the facade.
 
 | Crate | Role | Direct workspace dependencies |
 | ----- | ---- | ----------------------------- |
-| [`er7-core`](https://crates.io/crates/er7-core) | Parse, query, edit, check structure and write ER7 | None |
+| [`er7-core`](https://crates.io/crates/er7-core) | Parse, query, edit, check structure, and write ER7 | None |
 | [`er7`](https://crates.io/crates/er7) | Re-export the core API and enable optional modules | `er7-core` by default, the four packages below via features |
 | [`er7-redact`](https://crates.io/crates/er7-redact) | Apply a redaction policy and report the changes | `er7-core` |
 | [`serde-er7`](https://crates.io/crates/serde-er7) | Provide Serde wrappers for the tree | `er7-core` |
@@ -97,7 +97,7 @@ test that enforces it.
 | R21 | `split_messages` starts a message at each `MSH` and drops batch envelope segments. | [§9](../09-batch-input/index.md) |
 | R22 | The MSH conveniences return `None` when the position is absent or empty. | [§10](../10-msh-conveniences/index.md) |
 | R23 | Exactly four error variants exist, arising from exactly two situations. | [§11](../11-error-handling/index.md) |
-| R24 | No dictionary, profile validation or transport. | [§1.3](index.md) |
+| R24 | No dictionary, profile validation, or transport. | [§1.3](index.md) |
 | R25 | Zero runtime dependencies. | [§15](../15-dependencies-and-build/index.md) |
 | R26 | `Segment::first_value` decodes the first repetition and subcomponent of a field, treating an empty result as absent. | [§5.4](../05-value-tree/index.md) |
 | R27 | `read_messages` applies the same batch rules as `split_messages`, reading from a `BufRead` one message at a time rather than holding the whole input. | [§9.5](../09-batch-input/index.md) |

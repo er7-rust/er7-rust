@@ -265,7 +265,7 @@ block at the end of the file.
 ### 6.1 Browser path demo
 
 At `/paths/#try` a reader can type a path or select an example. Show the
-fixed synthetic source message, the canonical path and every match in order,
+fixed synthetic source message, the canonical path, and every match in order,
 with the raw and decoded values side by side. Distinguish no matches from
 an empty value and an explicit null. A malformed path clears old results
 and explains how to correct the input. Keep the reference and sample
@@ -278,7 +278,9 @@ include it in storage, history, or shared links. A fresh instance has
 only standard input and output for the query. No uploads or message editor.
 
 The site subtree builds independently. `demo/` is a private, locked Cargo
-workspace with only `er7-core` as a dependency. Build for `wasm32-wasip1`
+workspace with only `er7-core` as a dependency. It declares the workspace's
+seven-license SPDX expression and MSRV floor, and is checked by `cargo fmt`,
+`cargo clippy`, and `cargo deny`. Build for `wasm32-wasip1`
 with unsafe code forbidden and overflow checks enabled. Test the compiled
 module with the browser adapter in Node before including it in the site.
 Keep generated WebAssembly out of Git. Recheck the pin on core releases.

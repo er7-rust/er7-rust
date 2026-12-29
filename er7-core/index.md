@@ -1,6 +1,6 @@
 # er7-core
 
-Parse, query, edit and write HL7® v2 messages in the ER7 pipe-hat encoding.
+Parse, query, edit, and write HL7® v2 messages in the ER7 pipe-hat encoding.
 This library has zero dependencies. Run `cargo add er7-core` to use it directly.
 See [how to verify the dependency tree](../docs/core-dependencies/index.md).
 
@@ -118,7 +118,7 @@ There is a runnable program for each of these in
 - **Round trip, byte for byte**: canonical input is stored as it arrived and
   decoded only when you ask for a value, so a message survives a trip
   through this crate unchanged — unusual delimiters, unknown segments,
-  empty positions, escape sequences and all.
+  empty positions, escape sequences, and all.
 - **Escape sequences**: the whole vocabulary — `\F\ \S\ \T\ \R\ \E\`,
   `\Xdd..\`, `\H\`, `\N\`, `\Zdd..\`, `\Cxxyy\`, `\Mxxyyzz\`, `\.br\` — is
   tokenized and classified. The ones that stand for characters decode; the
@@ -135,10 +135,10 @@ There is a runnable program for each of these in
   (`split_messages`) or streamed from a `BufRead` without holding the
   whole file in memory (`read_messages`).
 - **Parsing** requires a usable header. Unknown segments, local `Z`
-  segments and ragged field counts are preserved.
+  segments, and ragged field counts are preserved.
 - **Structural checks** are optional. After editing or deserializing a
   tree, call [`Message::validate`](spec/05-value-tree/index.md#56-structural-validation)
-  to check its delimiters, segment names and raw leaf text.
+  to check its delimiters, segment names, and raw leaf text.
 
 ## What it deliberately does not do
 
@@ -157,7 +157,7 @@ moved in any HL7 v2 release. The reasoning, and what was declined, is in
 ### The crate family
 
 The [crate selector](../docs/which-crate/index.md) covers the facade,
-redaction, Serde, synthetic messages and command-line tools. The
+redaction, Serde, synthetic messages, and command-line tools. The
 [family table](spec/01-purpose-and-scope/index.md#131-where-the-rest-lives--the-crate-family)
 lists their dependencies.
 

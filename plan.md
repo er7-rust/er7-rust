@@ -92,7 +92,7 @@ second security responder remains open.
 
 The [audit](docs/audits/2026-12-22.md) found that a misspelled policy rule
 could silently leave patient data in the output. The [completed checklist](tasks.md#audit-2026-12-22-commit-82456ec)
-records the fixes, tests and release evidence.
+records the fixes, tests, and release evidence.
 
 - `er7-redact` 0.9.0 rejects malformed segment names in policy files and
   command-line rules and keeps unreadable input out of diagnostics.
@@ -104,7 +104,7 @@ records the fixes, tests and release evidence.
   and separates compilation from the job that has publishing credentials.
 - Redaction fuzzing and mutation tests across the crates now complement
   line coverage. The follow-up work also covered command-line errors,
-  validation costs and documentation of the crate split.
+  validation costs, and documentation of the crate split.
 
 ## Workstreams — professionalization (2026-08 onward)
 
@@ -194,7 +194,7 @@ posture. Open items for each are in `tasks.md`.
    articles have tested transcripts. The [dependency article](docs/core-dependencies/index.md)
    covers the parser's source and package checks.
    The [submission review](help/outreach/index.md#submission-review)
-   covers the forum nomination, directory listings and newsletter rules.
+   covers the forum nomination, directory listings, and newsletter rules.
    Publication and channel submissions remain separate decisions.
    `spec/free-open-source-funding/index.md` closed 2026-08-28: GitHub
    Sponsors was already live and is now surfaced in `FUNDING.yml` and

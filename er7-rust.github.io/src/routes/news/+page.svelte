@@ -44,7 +44,7 @@ Henderson. https://er7-rust.github.io`;
         <tr><th>Maintainers</th><td>One. The bus factor is stated plainly in <code>MAINTAINERS.md</code>.</td></tr>
         <tr><th>Scope</th><td>ER7 encoding and <a href="/api/#validation">structural validation</a>. Profile validation, transport, and conversion to the HL7® FHIR® standard are outside its scope.</td></tr>
         <tr><th>Runtime dependencies</th><td><code>er7-core</code> none; <code>er7</code> only <code>er7-core</code> unless a feature is on</td></tr>
-        <tr><th>Rust</th><td>Current stable minus two releases; today 1.98</td></tr>
+        <tr><th>Rust</th><td>Current stable minus two releases; today 1.99</td></tr>
         <tr><th>License</th><td>MIT, Apache-2.0, BSD-3-Clause, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or CC-BY-SA-4.0</td></tr>
       </tbody>
     </table>
