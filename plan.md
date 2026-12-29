@@ -69,61 +69,42 @@ cargo-llvm-cov 0.9.4. The check counts merged line records because the
 summary can count copies of functions linked into multiple binaries. It
 rejects incomplete records and duplicate lines before displaying a percentage.
 
-## Where the workspace stands (verified 2026-08-30)
+## Where the workspace stands (2026-12-29)
 
-Three crates released independently on crates.io (initially `er7` 0.2.1,
-`serde-er7` 0.2.0, `er7-redact` 0.3.0 on 2026-08-30; now at `er7` 0.5.4,
-`er7-redact` 0.7.4, and `serde-er7` 0.6.3 per `CHANGELOG.md` and each
-crate's `Cargo.toml`). The root document
-set is complete and unusually substantive — SECURITY.md documents checkable
-properties with the commands that check them, TRADEMARKS.md has a mark-by-mark
-table, and `bin/check-trademarks` enforces the fair-use rules mechanically.
-The trademark-compliance sweep — 100+ files extending compliance into
-crate doc-comments, manifests, and the site copy — landed 2026-08-26.
+Six crates publish independently. The [changelog](CHANGELOG.md) records
+released versions. The [release handoff](tasks.md#release-handoff-2026-12-27)
+tracks the gap between a signed tag and a published package. In particular,
+the site still teaches `er7` 0.8.0 while the protected publish job for
+0.9.0 awaits review. The site examples run against both versions.
 
-The honest part of the document set is that it still names the gap that
-remains — no second security responder — rather than implying it is
-covered. The gaps this sentence used to name here, "no CI", "unsigned
-commits", "no SBOM", and "no Trusted Publishing", are closed and are not
-restated as open.
-The Trusted Publishing support matrix was re-evaluated 2026-11-19: source
-mirrors do not each need registry publishing authority, so Codefloe's lack
-of crates.io OIDC support is not a blocker. The project selected and
-implemented a protected, manually dispatched GitHub release workflow. The
-three crates.io mappings and non-publishing OIDC proofs pass. On 2026-11-20
-the owner enabled Trusted-Publishing-only mode for every crate, the public
-API independently reported all three flags true, and `cargo logout`
-removed the legacy local token.
-This plan closes what is still open the same deliberate way, instead of
-leaving it as a standing confession.
+The original three crates switched to Trusted Publishing only in November.
+The owner removed the legacy local token. Since the December split,
+`er7-cli` and `er7-core` have also enabled that mode. Before the next
+`er7-fake` release, the owner needs to configure its publisher and enable
+`trustpub_only` on crates.io. See [the per-crate procedure](spec/trusted-publishing/index.md#75-each-new-crate-needs-its-own-configuration).
+Only the protected GitHub workflow publishes packages. The other source
+mirrors need no publishing credentials.
+
+[SECURITY.md](SECURITY.md) documents the reporting process. Recruiting a
+second security responder remains open.
 
 ## Audit response, 2026-12-22
 
-The [audit of 2026-12-22](docs/audits/2026-12-22.md) found the parser, writer,
-and redaction engine sound. Its main finding is that a mistyped policy line
-can turn redaction off without any error. Items are in
-[`tasks.md`](tasks.md#audit-2026-12-22-commit-82456ec), in this order:
+The [audit](docs/audits/2026-12-22.md) found that a misspelled policy rule
+could silently leave patient data in the output. The [completed checklist](tasks.md#audit-2026-12-22-commit-82456ec)
+records the fixes, tests and release evidence.
 
-1. **Make a wrong policy fail loudly, in `er7-redact` 0.9.0.** Refuse segment names that cannot be standard, decide how to
-   show rules that matched nothing, and stop an error from printing input
-   text. This comes first because the failure exposes patient data. 0.8.0 was
-   published with the fault, and changing how a policy line is read is a
-   breaking change, so the fix needs 0.9.0. The fix is written. The warning for
-   rules that matched nothing (T9) is written too, for the version after it.
-2. **Finish the current release.** Approve `er7` 0.6.0, which the
-   documentation already describes, and push the four missing tags. This does
-   not wait for item 1.
-3. **Protect the publishing credential.** Build and test in one job, and
-   publish from another that compiles nothing.
-4. **Test what line coverage cannot show.** Coverage is 100%, yet the main
-   finding is in covered code. Fuzz redaction, and run mutation tests on the
-   crates that have had none.
-5. **Tidy up.** Small command-line gaps, one unnecessary cost in `validate`,
-   and documents that still describe three crates.
-
-Two decisions were the maintainer's: whether D8 should allow a notice for a
-rule that matched nothing (`er7-redact` T9: yes, decided 2026-12-23), and
-whether `Rule::new` stays open to non-standard segment names (T8).
+- `er7-redact` 0.9.0 rejects malformed segment names in policy files and
+  command-line rules and keeps unreadable input out of diagnostics.
+  `Rule::new` still accepts non-standard names for programmatic use.
+  Version 0.9.1 added warnings for unmatched segment names and policies
+  that redact nothing.
+- The maintainer published `er7` 0.6.0 and completed the missing signed tags.
+  The [release workflow](spec/trusted-publishing/index.md) checks the tag
+  and separates compilation from the job that has publishing credentials.
+- Redaction fuzzing and mutation tests across the crates now complement
+  line coverage. The follow-up work also covered command-line errors,
+  validation costs and documentation of the crate split.
 
 ## Workstreams — professionalization (2026-08 onward)
 
@@ -157,7 +138,7 @@ posture. Open items for each are in `tasks.md`.
    build plus a brief run of each target). The first hosted run went
    green 2026-08-26, all four jobs. As of 2026-08-27, `cargo deny` covers
    advisories, licenses, bans, and sources for both workspaces (the root
-   one and `er7/fuzz/`'s own), on every push via `ci.yml`'s `deny` job and
+   one and `er7-core/fuzz/`'s own), on every push via `ci.yml`'s `deny` job and
    again every Monday via `audit.yml` regardless of whether anything
    pushed. Also 2026-08-27: commit and tag signing is on, with a
    dedicated code-signing key kept separate from the push-authentication
@@ -171,13 +152,12 @@ posture. Open items for each are in `tasks.md`.
    covers both crate publication and binary rebuilds. Maintainers review
    each incoming key and the starting point for this history.
 
-   The release artifacts themselves are now checked independently of the
-   workspace build: CI runs `cargo package --locked` for `er7`,
-   `er7-redact`, and `serde-er7`, which applies each include list, resolves
-   published dependency requirements, and builds the archive that would be
-   uploaded. That package-build change did not itself close the SBOM gap;
-   it closed the earlier point at which a malformed package could first be
-   discovered. The next change below closes the inventory gap separately.
+   CI packages all six crates together with `cargo package --locked`.
+   This lets a crate resolve unpublished siblings from their archives.
+   The package job checks the normalized manifests, builds downstream
+   consumers, and runs the site examples. During a pending release the
+   examples also run against the advertised library versions, resolving
+   every dependency from the registry.
 
    CycloneDX SBOMs closed the remaining inventory gap 2026-11-19. The
    package CI job now emits a checked CycloneDX 1.7 document for each
@@ -240,7 +220,7 @@ posture. Open items for each are in `tasks.md`.
 - **CI hosting shape** — decided by doing, 2026-08-26: one root workflow
   (`.github/workflows/ci.yml`, no containers), per-crate lanes declined.
   Fuzz smoke joined it later the same day (nightly toolchain, its own
-  job, since `er7/fuzz/` is its own workspace).
+  job, since `er7-core/fuzz/` is its own workspace).
 
 ## Non-goals (for now)
 
