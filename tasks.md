@@ -987,8 +987,18 @@ this file, so check before starting one.
       test. The archive check accepted the actual core manifest and
       rejected six local mutations covering normal, development and build
       dependencies at the top level and under a Windows target.
-- [ ] Promotion: execute the 90-day sequence in `spec/promote`; Crate of the
-      Week nomination; awesome-list PRs (`awesome-rust`, healthcare, and lists for the HL7® FHIR® standard).
+- [x] **Review submission rules and prepare local drafts.** On 2026-12-29
+      checked the [venues and drafts](help/outreach/index.md#submission-review)
+      against their current rules. The Awesome Rust entry adds one line in
+      alphabetical order under Parsing at upstream revision `d81da48`.
+      The proposed nomination's escape example round-tripped with the
+      published `er7` 0.8.0 using both pipe and asterisk field separators.
+      No external submissions were made.
+- [ ] **Promotion.** Follow the [ninety-day sequence](spec/promote/index.md#310-a-ninety-day-sequence).
+      Review the Awesome Rust and Crate of the Week drafts before submitting.
+      Hold Awesome Healthcare pending evidence of production use. Skip
+      lists for the HL7® FHIR® standard for this ER7 parser and keep the
+      AI-written articles out of This Week in Rust.
 - [x] Onboarding docs, done 2026-11-26 in the workspace `docs/`:
       `getting-started` (every output captured from a real run),
       `which-crate`, `hl7-v2-for-rust-developers` (with a typed-view example

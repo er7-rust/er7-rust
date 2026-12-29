@@ -210,6 +210,8 @@ posture. Open items for each are in `tasks.md`.
    [CLI](docs/cli-paths/index.md) and [redaction](docs/redaction-review/index.md)
    articles have tested transcripts. The [dependency article](docs/core-dependencies/index.md)
    covers the parser's source and package checks.
+   The [submission review](help/outreach/index.md#submission-review)
+   covers the forum nomination, directory listings and newsletter rules.
    Publication and channel submissions remain separate decisions.
    `spec/free-open-source-funding/index.md` closed 2026-08-28: GitHub
    Sponsors was already live and is now surfaced in `FUNDING.yml` and

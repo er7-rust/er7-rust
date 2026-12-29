@@ -97,19 +97,19 @@ correction from exactly the experts we most want reading.
 
 | Venue | What it is | How to use it | Notes |
 | ----- | ---------- | ------------- | ----- |
-| [This Week in Rust](https://this-week-in-rust.org/) | The weekly newsletter almost every working Rust developer skims | Open a PR against [`rust-lang/this-week-in-rust`](https://github.com/rust-lang/this-week-in-rust) adding a link to the draft | **A bare link to a repo or crates.io page is explicitly discouraged.** Submit a written post — an introduction with examples, or what a release changed. Write the blog post first, submit that |
-| TWiR "Crate of the Week" | Nomination thread | Nominate via the [users.rust-lang.org thread](https://users.rust-lang.org/t/crate-of-the-week/2704) or the TWiR repo | Self-nomination is accepted but weak; better if someone else does it after the blog post lands |
+| [This Week in Rust](https://github.com/rust-lang/this-week-in-rust#llm-written-articles) | Community articles | Only propose eligible human-authored articles | The three local walkthroughs were AI-written. The editors also closed Project/Tooling Updates to PR submissions |
+| Crate of the Week | [Nomination thread](https://users.rust-lang.org/t/crate-of-the-week/2704) | Suggest a published crate and one concrete use | Disclose the maintainer relationship and check for an existing nomination |
 | [r/rust](https://www.reddit.com/r/rust/) | Large, technically hostile to marketing | Post the write-up, not the repo. Answer every comment | Check the current sidebar rules before posting; they change. The general Reddit 90/10 participation norm applies |
 | [users.rust-lang.org](https://users.rust-lang.org/) | Official Rust forum, "Show and tell" category | A release thread that stays useful, not a one-off | Lower traffic, longer half-life, better tone than Reddit |
 | [Hacker News](https://news.ycombinator.com/) | Show HN | "Show HN: er7 — an HL7 v2 command-line tool that shows every value with its path" | Post once, in the morning US Eastern, then be present in the thread for several hours. The healthcare-integration angle is unusual enough there to be interesting on its own |
 | [lobste.rs](https://lobste.rs/) | Small, high signal, invite-only to post | Only if you have an account; tag `rust` and `programming` | Do not ask strangers for an invite in order to self-promote |
 | [lib.rs](https://lib.rs/) | Alternative crate index many people prefer | Nothing to do — it indexes crates.io — but check the category placement looks right | Category and keyword choice in `Cargo.toml` is the whole SEO story here |
 | [Rust in Production](https://corrode.dev/podcast/) (corrode) | Bi-weekly podcast about companies running Rust | Pitch only once there is a named production user | The show is about deployments, not libraries. Premature pitch burns the contact |
-| Awesome lists | [`rust-unofficial/awesome-rust`](https://github.com/rust-unofficial/awesome-rust) | PR into the relevant section | Read the inclusion criteria first; low-quality PRs are closed on sight |
+| [Awesome Rust](https://github.com/rust-unofficial/awesome-rust/blob/main/CONTRIBUTING.md) | Curated library list | Use Libraries → Parsing and the current entry format | Check the individual crate's download count, duplicate submissions and the branch-specific CI badge |
 
-**Sequencing matters here.** The write-up comes first, then Hacker News and
-r/rust the same day, then the TWiR PR pointing at the write-up. Doing TWiR
-first spends the one submission on a bare link.
+Check the [venue review](../../help/outreach/index.md#submission-review)
+before preparing a submission. The newsletter and the nomination thread
+have separate processes.
 
 ## §3.5 Channel: the HL7 and health-interop community
 
@@ -126,7 +126,7 @@ open-source Rust projects never touch.
 | [HL7 UK](https://uk.linkedin.com/company/hl7-uk) | The UK affiliate | Given the NHS work in adjacent repositories, this is the closest thing to a home audience |
 | [INTEROPen](https://www.interopen.org/) | UK open collaboration of suppliers, providers, and standards people | UK-specific; pairs with HL7 UK. Site was under reconstruction when checked — verify it is live before pointing anyone at it |
 | LinkedIn | [HL7 International](https://www.linkedin.com/company/health-level-seven), plus interface-engineer groups | The one social network where audience A is reliably present in a professional posture. A short post with one terminal screenshot outperforms a link |
-| Awesome lists | [`kakoni/awesome-healthcare`](https://github.com/kakoni/awesome-healthcare), [`fhir-fuel/awesome-FHIR`](https://github.com/fhir-fuel/awesome-FHIR), the various `awesome-health` forks | A PR to `awesome-healthcare` is cheap and durable. Pick the fork that is actually maintained — several are stale |
+| Healthcare lists | [Awesome Healthcare](https://github.com/kakoni/awesome-healthcare/blob/master/CONTRIBUTING.md) requires demonstrated adoption and production use. Verify both before proposing a listing | [Awesome FHIR](https://github.com/fhir-fuel/awesome-FHIR) covers FHIR work. The ER7 parser alone is outside its scope |
 
 **The rule that governs this whole section:** these are professional
 communities where reputation is the currency and people remember who shows
@@ -196,7 +196,7 @@ outbound campaign, because every channel above sends traffic into them.
 | [crates.io](https://crates.io/crates/er7) | Live | `description`, `keywords`, and `categories` are the only search surface. Keywords are capped at five: `hl7`, `er7`, `healthcare`, `parser`, `pipe-delimited` today — revisit when the field changes |
 | GitHub repository | Live | Topics, a description, and a social preview image. Pinned repositories on the `er7-rust` org page |
 | `NEWS.md` | Added alongside this document | The canonical announcement history and the press contact |
-| A release blog post per minor version | Not started | This is what feeds This Week in Rust. Without it there is nothing to submit |
+| A release blog post per minor version | Not started | Document user-visible changes with a reproducible example |
 
 ## §3.9 Channel: conferences and events
 
@@ -223,7 +223,7 @@ Weeks are relative to whenever this starts, not to any calendar date.
 | 1–8 | Join chat.fhir.org, the Mirth discussions, and the InterSystems community. Answer other people's HL7 questions. Mention nothing of your own | A, D |
 | 3 | Prepare [Showing every value in an HL7 v2 message by path](../../docs/cli-paths/index.md) with a synthetic input and terminal output checked against the released CLI | A, B |
 | 4 | Show HN and r/rust the same day, on the post. Be in both threads all day | B, C |
-| 5 | TWiR PR pointing at the post. PR to `awesome-healthcare` | C |
+| 5 | Review eligibility for Awesome Rust and Crate of the Week. Check the [drafts](../../help/outreach/index.md#submission-review) against the current rules | C |
 | 6 | Prepare [Redacting an HL7 v2 message without changing its shape](../../docs/redaction-review/index.md). Show a missed identifier and test both policy selection and coverage on synthetic input | A, B, D |
 | 7 | Prepare one synthetic screenshot for LinkedIn. Wait until after week 8 to share the second piece in communities where redaction is on topic and the rules permit it | A, D |
 | 8 | Email the adjacent maintainers, one at a time | — |
@@ -236,14 +236,11 @@ Weeks are relative to whenever this starts, not to any calendar date.
 Starting points, to be rewritten every time. A template that is sent as
 written reads as one.
 
-### This Week in Rust submission
+### Community submissions
 
-> **Showing every value in an HL7 v2 message by path**
-> <link to the post>
-
-Nothing more. The PR adds one line to the draft's "Project/Tooling
-Updates" section. The link must go to a written post, not to the repository
-or the crates.io page.
+Use the [venue review and proposed wording](../../help/outreach/index.md#submission-review)
+for the library listing and crate nomination. Recheck the destination and
+obtain maintainer approval before posting.
 
 ### Show HN
 

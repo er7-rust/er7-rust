@@ -11,6 +11,7 @@ use today and which corrections are still local.
 
 - [Prerequisites](#prerequisites)
 - [Verdict](#verdict)
+- [Submission review](#submission-review)
 - [Recording a baseline](#recording-a-baseline)
 - [Re-checking this page](#re-checking-this-page)
 
@@ -60,6 +61,66 @@ published page before directing readers there.
 Record the first actual outreach in [NEWS.md](../../NEWS.md) and keep
 the [ninety-day sequence](../../spec/promote/index.md#310-a-ninety-day-sequence)
 relative to the maintainer's start date.
+
+## Submission review
+
+Checked on 2026-12-29. These are local drafts. Check for duplicates and
+review the destination's rules again before posting.
+
+### Awesome Rust
+
+The [contribution guide](https://github.com/rust-unofficial/awesome-rust/blob/main/CONTRIBUTING.md)
+accepts download counts as evidence of popularity. The [December 28
+snapshot](../../NEWS.md#registry-snapshots) recorded **26,388** total
+downloads of [er7](https://crates.io/crates/er7), above 2,000 for the
+facade alone. Downloads include automated builds. A
+[search of existing issues and PRs](https://github.com/rust-unofficial/awesome-rust/issues?q=er7)
+found no prior submission.
+
+Proposed PR title — **Add er7 to Parsing**. In the
+[reviewed list](https://github.com/rust-unofficial/awesome-rust/blob/d81da486230c7a429b0c0b3b552b1b9fa218415e/README.md#parsing),
+insert this single line between `Eliah-Lakhin/lady-deirdre` and
+`firecrawl/pdf-inspector` under Libraries → Parsing.
+
+```markdown
+  * [er7-rust/er7-rust](https://github.com/er7-rust/er7-rust) [[er7](https://crates.io/crates/er7)] - Parse, query, edit and write HL7® v2 messages in ER7 format. [![CI](https://github.com/er7-rust/er7-rust/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/er7-rust/er7-rust/actions/workflows/ci.yml)
+```
+
+Suggested PR body for the maintainer to review alongside the
+[PR checklist](https://github.com/rust-unofficial/awesome-rust/blob/main/.github/pull_request_template.md).
+
+> I maintain [er7](https://crates.io/crates/er7). It lets Rust programs
+> address repeated fields by path and preserve the distinction between
+> missing, empty and explicitly null fields when editing a message.
+> The crate passed 26,000 total downloads on crates.io by December 28, 2026.
+
+### Crate of the Week
+
+The [December 23 issue](https://github.com/rust-lang/this-week-in-rust/blob/25e8c59bcdb4b64b1bfdcc6bbea6df5a18d485e1/content/2026-12-23-this-week-in-rust.md#crate-of-the-week)
+credits a self-nomination and directs suggestions to the
+[Rust forum thread](https://users.rust-lang.org/t/crate-of-the-week/2704).
+Check the thread for a recent nomination first. A maintainer could
+demonstrate the published library with this example.
+
+> I maintain [er7](https://crates.io/crates/er7) and would like to
+> nominate it for Crate of the Week. In an HL7® v2 message, a literal
+> pipe inside a value is written as `\F\` when using the usual separators.
+> With `er7`, you can query the decoded value `A|B` and still write
+> the original escape back out. The parser also supports messages that
+> declare their own separators.
+
+### Channels to hold or skip
+
+- [This Week in Rust](https://github.com/rust-lang/this-week-in-rust#llm-written-articles)
+  excludes LLM-written articles. Keep all three current AI-written
+  walkthroughs out of newsletter submissions. The editors have also
+  [closed PR submissions for Project/Tooling Updates](https://github.com/rust-lang/this-week-in-rust#projectstooling-updates).
+- [Awesome Healthcare](https://github.com/kakoni/awesome-healthcare/blob/master/CONTRIBUTING.md)
+  requires production use, adoption and release quality. The registry
+  counts provide no evidence of a production deployment. Hold until
+  there is evidence the maintainer can share.
+- [Awesome FHIR](https://github.com/fhir-fuel/awesome-FHIR) collects FHIR
+  projects. Skip this listing for the current ER7 parser.
 
 ## Recording a baseline
 
