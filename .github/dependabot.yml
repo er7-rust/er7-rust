@@ -18,10 +18,6 @@
 # security fixes are enabled repository-side. Raising a limit is one
 # line here when the posture changes.
 version: 2
-registries:
-  fedora:
-    type: docker-registry
-    url: https://registry.fedoraproject.org
 updates:
   - package-ecosystem: github-actions
     directory: /
@@ -53,8 +49,6 @@ updates:
       day: monday
   - package-ecosystem: docker
     directory: /
-    registries:
-      - fedora
     schedule:
       interval: weekly
       day: monday
