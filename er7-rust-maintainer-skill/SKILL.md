@@ -35,7 +35,7 @@ straight to the code.
 
 ## Repo layout (verified)
 
-- Cargo workspace (`Cargo.toml`, resolver 2): `er7`, `er7-core`, `er7-redact`, `serde-er7`, `er7-cli`, and `er7-fake`, plus `er7-bench` and `er7-redact-bench` (criterion). Toolchain pinned in `rust-toolchain.toml` (1.100.1 with clippy, llvm-tools, rustfmt); crates declare `rust-version` (1.99, N-2 policy: `spec/rust-msrv-n-minus-2`).
+- Cargo workspace (`Cargo.toml`, resolver 2): `er7`, `er7-core`, `er7-redact`, `serde-er7`, `er7-cli`, and `er7-fake`, plus `er7-bench` and `er7-redact-bench` (criterion). Toolchain pinned in `rust-toolchain.toml` (1.101.0 with clippy, llvm-tools, rustfmt); crates declare `rust-version` (1.99, N-2 policy: `spec/rust-msrv-n-minus-2`).
 - Each crate has `AGENTS.md`, `AGENTS/*.md` topic guides (architecture, conventions, release, safety, spec-driven-development, testing, workflows), `spec/`, `docs/`, `examples/`, `fuzz/` (`er7-core/fuzz/`), `tests/`.
 - Workspace-level specs: `spec/` (family-policy, agent-skills, rust-checked-arithmetic, trusted-publishing, hl7-trademarks-fair-use, software-bills-of-materials, tests/optimizations, ...). Plan/tasks: `plan.md`, `tasks.md`; per-crate backlog in `er7-core/spec/17-open-tasks`, `er7-redact/spec/15-open-tasks`, and `serde-er7/spec/09-roadmap-and-open-questions`.
 - Site: `er7-rust.github.io/` (pnpm; `make site-dev`, `make site-check`; standalone WebAssembly path demo in `er7-rust.github.io/demo/`; deployed by `er7-rust.github.io/.github/workflows/deploy.yml`).
