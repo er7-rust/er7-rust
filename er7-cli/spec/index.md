@@ -256,7 +256,7 @@ ends with the same error.
 
 ## 12.8 Open tasks
 
-From the [audit of 2026-12-22](../../docs/audits/2026-12-22.md), finding 9.
+From the 2026-12-22 audit (`docs/audits/2026-12-22.md`, folded into [`tasks.md`](../../tasks.md#audit-2026-12-22-commit-82456ec) and removed), finding 9.
 Task IDs are never reused; the next is **CT3**. Nothing is open.
 
 ---

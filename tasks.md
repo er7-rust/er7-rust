@@ -211,7 +211,7 @@ submission was made in this pass.
 
 ### Audit, 2026-12-26 (commit `a6c9516`)
 
-Letters refer to the [audit and its regression tests](docs/audits/2026-12-26.md).
+Letters refer to `docs/audits/2026-12-26.md` (folded here and removed).
 The P0 miss also reproduced on `8abbb05`, before the December 22 crate split.
 
 - [x] **P0 A. Fix repeated values ending in Greek sigma.** Verified 2026-12-27.
@@ -398,7 +398,7 @@ The P0 miss also reproduced on `8abbb05`, before the December 22 crate split.
 
 ### Audit, 2026-12-25 (commit `61a20ac`)
 
-From [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md); bracketed
+From `docs/audits/2026-12-25.md` (folded here and removed); bracketed
 numbers are its findings.
 
 - [x] **Refuse a policy line break other than LF or CRLF [1].** Rule D28.
@@ -417,7 +417,7 @@ numbers are its findings.
 
 ### Audit, 2026-12-22 (commit `82456ec`)
 
-From [`docs/audits/2026-12-22.md`](docs/audits/2026-12-22.md); bracketed
+From `docs/audits/2026-12-22.md` (folded here and removed); bracketed
 numbers are its findings. Tasks with an ID are specified, with their "done
 when", in the crate's own spec.
 

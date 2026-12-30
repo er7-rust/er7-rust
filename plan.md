@@ -90,7 +90,7 @@ second security responder remains open.
 
 ## Audit response, 2026-12-22
 
-The [audit](docs/audits/2026-12-22.md) found that a misspelled policy rule
+The 2026-12-22 audit (`docs/audits/2026-12-22.md`, folded into `tasks.md` and removed) found that a misspelled policy rule
 could silently leave patient data in the output. The [completed checklist](tasks.md#audit-2026-12-22-commit-82456ec)
 records the fixes, tests, and release evidence.
 

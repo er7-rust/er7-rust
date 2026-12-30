@@ -9,17 +9,17 @@ importers:
   .:
     dependencies:
       '@lilydesignsystem/svelte-headless':
-        specifier: ^0.24.0
-        version: 0.24.0(svelte@5.63.0)
+        specifier: ^0.26.0
+        version: 0.26.0(svelte@5.63.0)
       '@lilydesignsystem/svelte-share-picker':
         specifier: ^0.4.0
-        version: 0.4.0(@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0))(svelte@5.63.0)
+        version: 0.4.0(@lilydesignsystem/svelte-headless@0.26.0(svelte@5.63.0))(svelte@5.63.0)
       '@lilydesignsystem/svelte-text-size-picker':
         specifier: ^0.5.0
-        version: 0.5.0(@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0))(svelte@5.63.0)
+        version: 0.5.0(@lilydesignsystem/svelte-headless@0.26.0(svelte@5.63.0))(svelte@5.63.0)
       '@lilydesignsystem/svelte-theme-picker':
         specifier: ^0.7.0
-        version: 0.7.0(@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0))(svelte@5.63.0)
+        version: 0.7.0(@lilydesignsystem/svelte-headless@0.26.0(svelte@5.63.0))(svelte@5.63.0)
     devDependencies:
       '@sveltejs/adapter-static':
         specifier: ^4.0.2
@@ -64,8 +64,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@lilydesignsystem/svelte-headless@0.24.0':
-    resolution: {integrity: sha512-G1QzAL8sU+EVv0HAEzhtT3YPR5htFY32DzRRtlbvsmVnVwCqLUATB/BFX/xvgCuPtgBgckS9I9wD+xBqvd8omw==}
+  '@lilydesignsystem/svelte-headless@0.26.0':
+    resolution: {integrity: sha512-7jX4VI7zA+kHm/GbzY5z1KoMIg28qwL8EgigISEPcsBjjY2xdJjcng2nLyzcXseO1B+nG/bs1NEL8zKQgzuwAw==}
     engines: {node: '>=26'}
     peerDependencies:
       svelte: ^5.29.0
@@ -684,23 +684,23 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0)':
+  '@lilydesignsystem/svelte-headless@0.26.0(svelte@5.63.0)':
     dependencies:
       svelte: 5.63.0
 
-  '@lilydesignsystem/svelte-share-picker@0.4.0(@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0))(svelte@5.63.0)':
+  '@lilydesignsystem/svelte-share-picker@0.4.0(@lilydesignsystem/svelte-headless@0.26.0(svelte@5.63.0))(svelte@5.63.0)':
     dependencies:
-      '@lilydesignsystem/svelte-headless': 0.24.0(svelte@5.63.0)
+      '@lilydesignsystem/svelte-headless': 0.26.0(svelte@5.63.0)
       svelte: 5.63.0
 
-  '@lilydesignsystem/svelte-text-size-picker@0.5.0(@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0))(svelte@5.63.0)':
+  '@lilydesignsystem/svelte-text-size-picker@0.5.0(@lilydesignsystem/svelte-headless@0.26.0(svelte@5.63.0))(svelte@5.63.0)':
     dependencies:
-      '@lilydesignsystem/svelte-headless': 0.24.0(svelte@5.63.0)
+      '@lilydesignsystem/svelte-headless': 0.26.0(svelte@5.63.0)
       svelte: 5.63.0
 
-  '@lilydesignsystem/svelte-theme-picker@0.7.0(@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0))(svelte@5.63.0)':
+  '@lilydesignsystem/svelte-theme-picker@0.7.0(@lilydesignsystem/svelte-headless@0.26.0(svelte@5.63.0))(svelte@5.63.0)':
     dependencies:
-      '@lilydesignsystem/svelte-headless': 0.24.0(svelte@5.63.0)
+      '@lilydesignsystem/svelte-headless': 0.26.0(svelte@5.63.0)
       svelte: 5.63.0
 
   '@oxc-project/types@0.164.0': {}

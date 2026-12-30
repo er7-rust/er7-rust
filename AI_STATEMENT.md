@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 1.12.0 |
-| Effective date | 2026-12-26 |
+| Version | 1.13.0 |
+| Effective date | 2026-12-30 |
 | Status | Active |
 | Author and owner | Joel Parker Henderson, maintainer |
 | Canonical location | `AI_STATEMENT.md` at the workspace root |
@@ -103,6 +103,7 @@ anywhere in this document: no defensible method exists for measuring one.
 | What the crates do and do not do — scope, non-goals, what a release claims | none | Decided by the maintainer. This is the one release-related row that stayed `none` through both changes below: an agent scopes nothing on its own |
 | Whether a specific, already-scoped release is ready to publish | ai-assisted | As of 2026-09-02, an agent may judge this against the project's own stated readiness criteria — the four checks, spec/code/test agreement, correct SemVer classification, a clean `cargo package --list` — once the maintainer has scoped and named the release. See [`GOVERNANCE.md`'s Release authority](GOVERNANCE.md#release-authority) |
 | Dispatching the protected publish workflow for a release already decided ready | ai-assisted | An agent may dispatch the exact crate, version, signed commit, and confirmation phrase. A maintainer must approve the protected `release` environment before its short-lived OIDC credential is issued. Same section |
+| Merging changes in a maintainer-directed session | ai-assisted | As of 2026-12-30, an agent may merge changes in a session the maintainer is directing once the checks pass. Signing anything and accepting a contribution from someone else remain prohibited; see §11 |
 | Accepting a contribution from someone else | none | Prohibited use; see §11 |
 
 **autonomous** appears in no row, and that is the point of the next
@@ -110,13 +111,16 @@ section.
 
 ## 6. Human oversight
 
-The maintainer directs the work, reads the result, and commits every
-change; nothing lands on its own authority, and no commit or release is
-automated. Where the tools run multi-step sessions, the decisions with
-consequences — what a specification rule means, whether an incompleteness
-is acceptable, what a released version claims — are the maintainer's. A
-decision that exists only inside a tool session is not a decision this
-project made.
+The maintainer directs the work, reads the result, and remains
+accountable for every change; nothing lands on its own authority, and no
+commit or release is automated. As of 2026-12-30, an agent may merge
+changes in a session the maintainer is directing once the checks pass;
+signing anything and accepting a contribution from someone else remain
+maintainer-only. Where the tools run multi-step sessions, the decisions
+with consequences — what a specification rule means, whether an
+incompleteness is acceptable, what a released version claims — are the
+maintainer's. A decision that exists only inside a tool session is not a
+decision this project made.
 
 **Publishing has three parts: scoping a release, judging it ready, and
 dispatching the protected workflow — and only the first is unconditionally
@@ -261,17 +265,20 @@ understood, explained on request, tested, and honest.
 
 ## 11. Prohibited uses
 
-In this project, AI **shall not**: commit or merge anything on its own
-authority; decide whether to accept a contribution from someone else; sign
-anything; decide what the HL7 v2 standard means where it is silent, or what
-a release claims; decide that a crate should release *at all*, or publish
-as a standing job or on its own initiative outside a session the
-maintainer is directing; or weaken a test, an expectation, a spec rule, or
-a gate to make something pass.
+In this project, AI **shall not**: commit anything on its own authority,
+or merge outside a session the maintainer is directing; decide whether to
+accept a contribution from someone else; sign anything; decide what the
+HL7 v2 standard means where it is silent, or what a release claims; decide
+that a crate should release *at all*, or publish as a standing job or on
+its own initiative outside a session the maintainer is directing; or weaken
+a test, an expectation, a spec rule, or a gate to make something pass.
 
-**Permitted, not prohibited, once the maintainer has scoped and named a
-release:** judging whether it meets this project's own stated readiness
-criteria, and dispatching the protected publish workflow for it — per
+**Permitted, not prohibited, in a session the maintainer is directing:**
+merging changes once the checks pass (as of 2026-12-30, per
+[`GOVERNANCE.md`](GOVERNANCE.md#how-a-change-lands); signing remains
+prohibited), and — once the maintainer has scoped and named a release —
+judging whether it meets this project's own stated readiness criteria and
+dispatching the protected publish workflow for it, per
 [§6](#6-human-oversight). Stated here so the boundary reads as one list,
 not two documents that have to be reconciled by a reader.
 
@@ -377,6 +384,7 @@ FerroEHR project, whose AI statement is the structural model for this one.
 | 1.10.0 | 2026-12-15 | §7 updated per §13's factual-claim trigger: `er7-core/fuzz/` grew from seven fuzz targets to eight with `batch_readers` covering `split_messages` and `read_messages`. |
 | 1.11.0 | 2026-12-23 | §7 updated per §13's factual-claim trigger: `er7-core/fuzz/` grew from eight fuzz targets to nine with `redact` covering `er7-redact`. |
 | 1.12.0 | 2026-12-26 | §§1, 7, and 11 updated per §13's factual-claim trigger: the workspace publishes six crates rather than three after the `er7-core`, `er7-cli`, and `er7-fake` split; the zero-dependency test guards `er7-core` rather than `er7`; and §1.1's fixed dependency counts are zero, one, two, and three. |
+| 1.13.0 | 2026-12-30 | Explicit maintainer instruction, §13's practice trigger: AI may now merge changes in a session the maintainer is directing once the checks pass. Updated §§5, 6, and 11, Annex B, `GOVERNANCE.md`, `MAINTAINERS.md`, and the website's governance and AI-statement pages. Committing on an agent's own authority, signing anything, and accepting contributions from someone else remain prohibited. |
 
 ## Annex B. Machine-readable summary
 
@@ -385,8 +393,8 @@ is authoritative where the two could ever disagree.
 
 ```yaml
 ai-statement:
-  version: 1.12.0
-  last-updated: 2026-12-26
+  version: 1.13.0
+  last-updated: 2026-12-30
   vocabulary: w3c-ai-content-disclosure
   disclosure-default: ai-generated
   tools:
@@ -417,6 +425,10 @@ ai-statement:
   # added later the same day. Still requires the maintainer to have
   # scoped and named the release first; see release-decisions above.
   agent-may-decide-release-readiness: true
+  # As of 2026-12-30, an agent may merge changes in a maintainer-directed
+  # session once the checks pass; signing anything and accepting third-party
+  # contributions remain prohibited.
+  agent-may-merge: true
   ships-ai-system: false
   autonomous-use: none
 ```

@@ -42,7 +42,7 @@ check:
 | A decision about behaviour is written down before it is implemented | [§1.3](spec/01-family-policy/index.md) |
 | A declined idea is recorded with its reasoning, where it can be argued with | Each crate's open-questions section |
 | A rule without a test fails the build | Each crate's testing-strategy section |
-| Nothing is merged automatically, and no tool has authority | [`AI_STATEMENT.md`](AI_STATEMENT.md) §4, §11 |
+| Nothing is merged automatically without maintainer direction, and no tool holds independent authority | [`AI_STATEMENT.md`](AI_STATEMENT.md) §4, §11 |
 | The project says what it does not have, rather than omitting it | [`MAINTAINERS.md`](MAINTAINERS.md), [`SECURITY.md`](SECURITY.md) |
 
 Those constraints are what make the bus factor of one survivable. They do
@@ -100,9 +100,10 @@ The same path for everyone, maintainer included:
    bin/check-trademarks
    ```
 
-6. **The maintainer reviews and merges.** Nothing merges automatically. No
-   tool merges anything, ever
-   ([`AI_STATEMENT.md`](AI_STATEMENT.md) §11).
+6. **The maintainer reviews and merges** — or, as of 2026-12-30, may
+   direct an AI coding agent to merge in a maintainer-directed session
+   once the checks pass. Nothing merges automatically or on a tool's own
+   authority ([`AI_STATEMENT.md`](AI_STATEMENT.md) §11).
 
 [`CONTRIBUTING.md`](CONTRIBUTING.md) is the practical version of this list.
 

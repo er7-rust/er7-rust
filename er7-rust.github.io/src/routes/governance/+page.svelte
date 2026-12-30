@@ -61,8 +61,9 @@
     <p>
       A change lands the same way for everyone, maintainer included: the spec section changes
       first, then a test expresses the rule, then the code, then the documentation, then the
-      checks pass, then the maintainer reviews and merges. Nothing merges automatically, and no
-      tool merges anything, ever.
+      checks pass, then the maintainer reviews and merges &mdash; or, as of 2026-12-30, may direct
+      an AI coding agent to merge in a directed session once the checks pass. Nothing merges
+      automatically or on a tool&rsquo;s own authority.
     </p>
   </div>
 </section>

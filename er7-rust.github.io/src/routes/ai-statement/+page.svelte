@@ -48,7 +48,8 @@
       <em>at all</em> stays his alone, unconditionally. As of 2026-09-02, once he has scoped and
       named a release, an agent may judge whether it is ready against this project&rsquo;s own
       stated criteria, and since 2026-11-20 dispatch the protected manual publish workflow for it;
-      that is
+      as of 2026-12-30, an agent may also merge changes in a session the maintainer is directing
+      once the checks pass. Those are
       <strong>ai-assisted</strong>, not <strong>autonomous</strong> &mdash; the document&rsquo;s
       term for AI-generated without meaningful human oversight. Nothing is autonomous: no commit is
       automated, no agent publishes as a standing job or on its own initiative, and nothing lands on
@@ -75,7 +76,7 @@
     </p>
     <p>In this project, AI is prohibited from:</p>
     <ul>
-      <li>committing or merging anything on its own authority, or signing anything;</li>
+      <li>committing on its own authority, merging outside a session the maintainer is directing, or signing anything;</li>
       <li>deciding whether to accept a contribution from someone else;</li>
       <li>
         deciding what the HL7&reg; v2 standard means where it is silent, or what a release claims;

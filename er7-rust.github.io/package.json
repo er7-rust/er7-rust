@@ -31,7 +31,7 @@
     "vite": "^8.4.6"
   },
   "dependencies": {
-    "@lilydesignsystem/svelte-headless": "^0.24.0",
+    "@lilydesignsystem/svelte-headless": "^0.26.0",
     "@lilydesignsystem/svelte-share-picker": "^0.4.0",
     "@lilydesignsystem/svelte-text-size-picker": "^0.5.0",
     "@lilydesignsystem/svelte-theme-picker": "^0.7.0"

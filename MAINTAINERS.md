@@ -208,7 +208,9 @@ an archaeology project.
 
 ## What the maintainer does
 
-- Reviews and merges every change; nothing merges automatically.
+- Reviews every change and directs any merge (whether performed directly
+  or by an AI coding agent in a directed session); nothing merges
+  automatically.
 - Decides specification questions, which are the questions that decide
   behaviour. Each crate's `spec/` is canonical when it and the code
   disagree — see [§1.3](spec/01-family-policy/index.md).

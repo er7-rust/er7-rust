@@ -138,7 +138,7 @@ schedule, or other workflow completion can publish a crate.
 
 ## §7.4 Building is separate from publishing
 
-Recorded by the [audit of 2026-12-22](../../docs/audits/2026-12-22.md),
+Recorded by the 2026-12-22 audit (`docs/audits/2026-12-22.md`, folded into [`tasks.md`](../../tasks.md#audit-2026-12-22-commit-82456ec) and removed),
 finding 3. `publish.yml` used to have one job, which held `id-token: write`
 while it ran `cargo test`, `cargo clippy`, and `cargo install
 cargo-cyclonedx`. Those run third-party code, which could have requested the
