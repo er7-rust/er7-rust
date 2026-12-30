@@ -247,9 +247,10 @@ The `er7` command is the `er7-cli` crate. Install it with
 on Debian or Ubuntu (`https://er7-rust.github.io/apt`, signed with
 `82BF111F447042D14B08AF68D2724C1A0E3153FD`; also provides `er7-redact`, see
 `INSTALL.md`), or with `cargo install er7-cli` (any platform with Rust).
-On Windows,
-`winget install er7` is not available yet: it is awaiting Microsoft's review.
-Use cargo until it is.
+On Windows, `winget install er7` (awaiting Microsoft's review),
+`choco install er7` (awaiting Chocolatey Community Repository submission and
+review), and `scoop install er7-rust/er7` (awaiting bucket publication) are
+not available yet. Use cargo until they are.
 It also writes synthetic messages: `er7 fake`. Each run is different and names
 its seed on standard error; `--seed` repeats it. The other command is
 `cargo install er7-redact`:

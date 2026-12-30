@@ -268,6 +268,8 @@ if [ "$scripts" = "true" ] || [ "$ci" = "true" ]; then
 	# The notices test needs Cargo metadata. Hosted CI runs it separately.
 	run_step "homebrew-formula-selftest" "$root/bin/homebrew-formula-selftest" --skip-notices
 	run_step "winget-manifest-selftest" "$root/bin/winget-manifest-selftest"
+	run_step "choco-package-selftest" "$root/bin/choco-package-selftest"
+	run_step "scoop-manifest-selftest" "$root/bin/scoop-manifest-selftest"
 	run_step "check-containers-selftest" "$root/bin/check-containers-selftest"
 	# The real workspace was checked above. Only run static mutations here.
 	run_step "check-dist-selftest" "$root/bin/check-dist-selftest" --skip-plan

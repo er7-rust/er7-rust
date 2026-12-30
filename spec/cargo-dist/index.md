@@ -41,7 +41,8 @@ hosted installers ship starting with the next tagged `er7-cli` and
   generates third-party notices from the tagged Cargo dependency graph,
   attests build provenance, and keeps `er7-cli`'s existing
   `er7-<version>-<target>.{tar.gz,zip}` archives for
-  [Homebrew](../homebrew/index.md) (H5) and [winget](../winget/index.md) (W4).
+  [Homebrew](../homebrew/index.md) (H5), [winget](../winget/index.md) (W4),
+  [Chocolatey](../chocolatey/index.md) (CH4), and [Scoop](../scoop/index.md) (SC4).
 - **CD4** `bin/check-dist` and `bin/check-dist-selftest` enforce the
   configuration and verify `dist plan` for both binary crates locally and in
   `.github/workflows/ci.yml`.

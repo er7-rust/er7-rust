@@ -23,7 +23,7 @@ interpreter, no service.
 | You have | Install `er7` with |
 | -------- | ------------------ |
 | macOS or Linux | [`brew install er7-rust/tap/er7`](#homebrew-macos-and-linux) |
-| Windows | [`winget install er7`](#winget-windows), not available yet |
+| Windows | [`winget install er7`](#winget-windows), [`choco install er7`](#chocolatey-windows), or [`scoop install er7-rust/er7`](#scoop-windows), not available yet |
 | Debian or Ubuntu | [`sudo apt install er7`](#apt-debian-and-ubuntu), after adding this project's signed repository |
 | Podman (Linux or macOS) | [`bin/container-build`](#podman-oci-containers), built from a checkout; no public registry yet |
 | `cargo-dist` (shell, PowerShell, `cargo-binstall`) | [`cargo-dist`](#cargo-dist-shell-powershell-and-cargo-binstall), built from a checkout today; hosted installers start on the next tagged release |
@@ -59,6 +59,35 @@ This will install a prebuilt `er7.exe` for x64 or arm64, with no Rust and no
 administrator rights needed. Update with `winget upgrade er7`. If winget ever
 finds a second package of that name, use `winget install --id er7-rust.er7`. The
 details are in [`spec/winget/`](spec/winget/index.md).
+
+### Chocolatey (Windows)
+
+**Not available yet.** The Chocolatey package generator and Windows CI test are
+ready; submission to the Chocolatey Community Repository awaits a maintainer
+release push and moderator review. Until it is published, use cargo. After that:
+
+```powershell
+choco install er7
+```
+
+This will install the prebuilt portable `er7.exe` for x64 or arm64 with no Rust
+and no Visual C++ redistributable needed. Update with `choco upgrade er7`. The
+details are in [`spec/chocolatey/`](spec/chocolatey/index.md).
+
+### Scoop (Windows)
+
+**Not available yet.** The Scoop manifest generator and Windows CI test are
+ready; publishing awaits creating the `er7-rust/scoop-bucket` repository and
+committing `bucket/er7.json`. Until it is published, use cargo. After that:
+
+```powershell
+scoop bucket add er7-rust https://github.com/er7-rust/scoop-bucket
+scoop install er7-rust/er7
+```
+
+This will install the prebuilt `er7.exe` for x64 or arm64 with no Rust, no
+Visual C++ redistributable, and no administrator rights needed. Update with
+`scoop update er7`. The details are in [`spec/scoop/`](spec/scoop/index.md).
 
 ### cargo (any platform)
 
@@ -271,6 +300,8 @@ Use the tool you installed with:
 brew uninstall er7            # Homebrew
 sudo apt remove er7 er7-redact  # apt
 winget uninstall er7          # winget
+choco uninstall er7           # Chocolatey
+scoop uninstall er7           # Scoop
 cargo uninstall er7-cli       # cargo: removes `er7`
 cargo uninstall er7-redact
 ```

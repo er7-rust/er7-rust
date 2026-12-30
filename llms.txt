@@ -32,6 +32,8 @@ endorsement by HL7.
 
 - [Homebrew](spec/homebrew/index.md): On macOS or Linux, `brew install er7-rust/tap/er7`. Installs a prebuilt binary; no Rust needed.
 - [winget](spec/winget/index.md): On Windows, `winget install er7`. Not available yet: it is awaiting Microsoft's review, so use cargo until it is published.
+- [Chocolatey](spec/chocolatey/index.md): On Windows, `choco install er7`. Not available yet: submission to the Chocolatey Community Repository awaits a maintainer release push and moderator review, so use cargo until it is published.
+- [Scoop](spec/scoop/index.md): On Windows, `scoop bucket add er7-rust https://github.com/er7-rust/scoop-bucket` and `scoop install er7-rust/er7`. Not available yet: bucket publication awaits a maintainer release commit, so use cargo until it is published.
 - [apt](spec/apt/index.md): On Debian or Ubuntu, add the signed DEB822 repository at https://er7-rust.github.io/apt (OpenPGP key 82BF111F447042D14B08AF68D2724C1A0E3153FD) and run `sudo apt install er7` (or `sudo apt install er7-redact`). Installs prebuilt amd64 or arm64 packages; no Rust needed.
 - [Podman](spec/containerization-with-podman/images/index.md): No public container registry image is published yet; build and test rootless FROM scratch static OCI images for er7 and er7-redact from a checkout with bin/container-build and bin/container-test.
 - [cargo-dist](spec/cargo-dist/index.md): Prebuilt archives, shell and PowerShell installers, and cargo-binstall metadata for er7-cli and er7-redact; local builds work from a checkout today and hosted installers start on the next tagged release of each crate.
@@ -87,7 +89,7 @@ endorsement by HL7.
 - [TRADEMARKS.md](TRADEMARKS.md): The mark-by-mark trademark notice and fair-use posture.
 - [COMPARISONS.md](COMPARISONS.md): How this compares to interface engines, HAPI, and other Rust HL7 crates.
 - [BENCHMARKS.md](BENCHMARKS.md): Measured figures for parsing, writing, escaping, and querying.
-- [INSTALL.md](INSTALL.md): Installing the crates and both binaries with Homebrew, winget, apt, Podman, or cargo, and building from source.
+- [INSTALL.md](INSTALL.md): Installing the crates and both binaries with Homebrew, winget, Chocolatey, Scoop, apt, Podman, or cargo, and building from source.
 - [CHANGELOG.md](CHANGELOG.md): What changed, dated and versioned, across the crates.
 - [NEWS.md](NEWS.md): Announcements, project status, press contacts.
 - [LICENSE.md](LICENSE.md): The seven licenses this workspace is offered under.

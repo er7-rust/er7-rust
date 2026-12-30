@@ -1,0 +1,64 @@
+# Pack the Chocolatey package from its generated files, install it from a local
+# source, run it, and uninstall it. Run it after an er7-cli release and before
+# pushing to the Chocolatey Community Repository. It publishes nothing.
+# See spec/chocolatey/index.md.
+
+name: chocolatey package
+
+on:
+  workflow_dispatch:
+  push:
+    # Branches only: GitHub ignores a paths filter for tags, and an er7-cli tag
+    # is pushed before its archives exist.
+    branches: ['**']
+    paths:
+      - .github/workflows/choco-test.yml
+      - bin/choco-package
+      - bin/release-checksum.sh
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: pack, install, run, and uninstall
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: write the package files from the release's archives
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(tr -d '\r' < er7-cli/Cargo.toml | sed -n 's/^version = "\(.*\)"$/\1/p')
+          gh release download "er7-cli-v$version" --pattern '*.zip' --pattern SHA256SUMS --dir dist
+          bin/choco-package dist choco
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: pack, install, run, and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          choco --version
+          New-Item -ItemType Directory -Force -Path nupkg | Out-Null
+          choco pack choco/er7.nuspec --outputdirectory nupkg
+          choco install er7 --source nupkg -y --no-progress
+
+          # A new terminal would read the PATH that Chocolatey maintains.
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+            [Environment]::GetEnvironmentVariable('Path', 'User')
+          $command = (Get-Command er7).Source
+          Write-Output "installed as $command"
+
+          $reported = er7 --version
+          if ($reported -ne "er7 $env:VERSION") { throw "er7 --version printed: $reported" }
+          er7 fake --seed 1 --output fake.er7
+          $type = er7 --query MSH-9 fake.er7
+          if ($type -ne 'ADT^A01^ADT_A01') { throw "er7 read MSH-9 as: $type" }
+
+          choco uninstall er7 -y --no-progress
+          if (Test-Path $command) { throw "still installed: $command" }

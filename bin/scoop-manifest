@@ -1,0 +1,78 @@
+#!/bin/sh
+# Writes the Scoop manifest for the current er7-cli version, installing the
+# prebuilt binaries of its GitHub release. See spec/scoop/index.md.
+#
+# Usage: bin/scoop-manifest DIR OUTDIR
+#   DIR     holds the release's er7-<version>-<target>.zip archives and SHA256SUMS
+#   OUTDIR  receives er7.json
+set -eu
+
+[ "$#" -eq 2 ] || { echo "usage: bin/scoop-manifest DIR OUTDIR" >&2; exit 2; }
+dir=$1
+out=$2
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+# shellcheck source=bin/release-checksum.sh
+. "$root/bin/release-checksum.sh"
+# A Windows checkout may have CRLF line endings.
+field() { tr -d '\r' < "$root/er7-cli/Cargo.toml" | sed -n "s/^$1 = \"\(.*\)\"\$/\1/p"; }
+version=$(field version)
+license=$(field license)
+[ -n "$version" ] || { echo "scoop-manifest: no version in er7-cli/Cargo.toml" >&2; exit 1; }
+[ -n "$license" ] || { echo "scoop-manifest: no license in er7-cli/Cargo.toml" >&2; exit 1; }
+
+repository=https://github.com/er7-rust/er7-rust
+tag="er7-cli-v$version"
+
+x64_archive="er7-$version-x86_64-pc-windows-msvc.zip"
+arm64_archive="er7-$version-aarch64-pc-windows-msvc.zip"
+
+# Check both archives before writing anything. Reuse the verified hashes.
+x64_sha=$(verified_archive_sha256 "$dir/$x64_archive")
+arm64_sha=$(verified_archive_sha256 "$dir/$arm64_archive")
+
+x64_url="$repository/releases/download/$tag/$x64_archive"
+arm64_url="$repository/releases/download/$tag/$arm64_archive"
+
+mkdir -p "$out"
+
+cat <<JSON > "$out/er7.json"
+{
+    "version": "$version",
+    "description": "Read, query, normalize, and fake HL7® v2 messages in the ER7 encoding.",
+    "homepage": "https://er7-rust.github.io/",
+    "license": {
+        "identifier": "$license",
+        "url": "$repository/blob/$tag/er7-cli/LICENSE.md"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "$x64_url",
+            "hash": "$x64_sha"
+        },
+        "arm64": {
+            "url": "$arm64_url",
+            "hash": "$arm64_sha"
+        }
+    },
+    "bin": "er7.exe",
+    "checkver": {
+        "url": "https://api.github.com/repos/er7-rust/er7-rust/releases",
+        "regex": "er7-cli-v([\\\\d.]+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "$repository/releases/download/er7-cli-v\$version/er7-\$version-x86_64-pc-windows-msvc.zip"
+            },
+            "arm64": {
+                "url": "$repository/releases/download/er7-cli-v\$version/er7-\$version-aarch64-pc-windows-msvc.zip"
+            }
+        },
+        "hash": {
+            "url": "\$baseurl/SHA256SUMS"
+        }
+    },
+    "notes": "HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7. This project is an independent work."
+}
+JSON

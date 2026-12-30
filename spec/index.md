@@ -43,6 +43,8 @@ specific crate does.
 | [§20 winget](winget/index.md) | The `er7` package for Windows: archives, manifest generator, and publishing steps |
 | [§21 Podman containers](containerization-with-podman/images/index.md) | The `er7` and `er7-redact` `FROM scratch` OCI images, rootless Podman scripts, supply-chain inventory, and independence verification, following the [Podman containerization guidance](containerization-with-podman/index.md) |
 | [§22 `cargo-dist`](cargo-dist/index.md) | Prebuilt archives, shell and PowerShell installers, and `cargo-binstall` metadata for `er7-cli` and `er7-redact`, built inside the hardened release workflow |
+| [§23 Chocolatey](chocolatey/index.md) | The `er7` Chocolatey package for Windows: archives, `.nuspec` and install script generator, Windows CI verification, and publishing steps |
+| [§24 Scoop](scoop/index.md) | The `er7` Scoop manifest for Windows: archives, `er7.json` generator, Windows CI verification, bucket layout, and publishing steps |
 
 ## What belongs here vs. in a crate's own spec
 

@@ -32,8 +32,10 @@ the limit, the command leaves stdout and existing output files untouched.
 
 On Debian and Ubuntu, `er7` and `er7-redact` install with `apt` from the
 signed repository at `https://er7-rust.github.io/apt`. On Windows,
-`winget install er7` is not
-available yet: it is awaiting Microsoft's review. Use cargo until it is. The
+`winget install er7` (awaiting Microsoft's review), `choco install er7`
+(awaiting Chocolatey Community Repository submission and review), and
+`scoop install er7-rust/er7` (awaiting bucket publication) are not
+available yet. Use cargo until they are. The
 repository's
 [`INSTALL.md`](https://github.com/er7-rust/er7-rust/blob/main/INSTALL.md) has
 the details.

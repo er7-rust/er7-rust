@@ -1,5 +1,5 @@
 #!/bin/sh
-# Shared by the Homebrew and WinGet generators. Git Bash has sha256sum.
+# Shared by the Homebrew, WinGet, Chocolatey, and Scoop generators. Git Bash has sha256sum.
 release_sha256() {
     # Keep the command's exit status, even if it printed a digest first.
     if command -v shasum > /dev/null; then

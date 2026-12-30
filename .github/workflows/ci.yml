@@ -102,6 +102,10 @@ jobs:
         run: bin/homebrew-formula-selftest
       - name: self-test the winget manifest generator
         run: bin/winget-manifest-selftest
+      - name: self-test the Chocolatey package generator
+        run: bin/choco-package-selftest
+      - name: self-test the Scoop manifest generator
+        run: bin/scoop-manifest-selftest
       - name: self-test cargo-dist-apt and apt checks
         run: bin/apt-selftest
       - name: check apt packaging configuration

@@ -1,8 +1,9 @@
 # Build the er7 and er7-redact commands for a signed er7-cli or er7-redact tag
 # and attach the archives, cargo-dist installers, and manifest to a GitHub
-# release, which Homebrew, winget, shell/PowerShell installers, and
-# cargo-binstall consume. It publishes no crate.
-# See spec/homebrew/index.md, spec/winget/index.md, and spec/cargo-dist/index.md.
+# release, which Homebrew, winget, Chocolatey, Scoop, shell/PowerShell
+# installers, and cargo-binstall consume. It publishes no crate.
+# See spec/homebrew/index.md, spec/winget/index.md, spec/chocolatey/index.md,
+# spec/scoop/index.md, and spec/cargo-dist/index.md.
 
 name: release binaries
 run-name: release ${{ inputs.tag || github.ref_name }}

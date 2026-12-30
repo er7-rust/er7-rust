@@ -103,6 +103,48 @@ er7-redact -r "NTE-3 clear" m.er7      # or one rule, inline`}</code></pre>
 </section>
 
 <section class="section">
+  <h2 class="section-heading" id="chocolatey">Chocolatey (Windows)</h2>
+  <div class="prose">
+    <p>
+      <strong>Not available yet.</strong> The package generator and Windows CI check are ready;
+      submission to the Chocolatey Community Repository awaits a maintainer release push and
+      moderator review. Until it is published, use <a href="#cargo">cargo</a>. After that:
+    </p>
+  </div>
+  <pre><code>choco install er7</code></pre>
+  <div class="prose">
+    <p>
+      This will install the prebuilt portable <code>er7.exe</code> for x64 or arm64, with no Rust
+      and no Visual C++ redistributable needed. Update with <code>choco upgrade er7</code>. See
+      <a href="{links.repository}/blob/main/spec/chocolatey/index.md">the Chocolatey specification</a
+      >.
+    </p>
+  </div>
+</section>
+
+<section class="section">
+  <h2 class="section-heading" id="scoop">Scoop (Windows)</h2>
+  <div class="prose">
+    <p>
+      <strong>Not available yet.</strong> The Scoop manifest generator and Windows CI check are
+      ready; publishing awaits creating <code>er7-rust/scoop-bucket</code> and committing
+      <code>bucket/er7.json</code>. Until it is published, use <a href="#cargo">cargo</a>. After
+      that:
+    </p>
+  </div>
+  <pre><code>{`scoop bucket add er7-rust https://github.com/er7-rust/scoop-bucket
+scoop install er7-rust/er7`}</code></pre>
+  <div class="prose">
+    <p>
+      This will install the prebuilt <code>er7.exe</code> for x64 or arm64, with no Rust, no
+      Visual C++ redistributable, and no administrator rights needed. Update with
+      <code>scoop update er7</code>. See
+      <a href="{links.repository}/blob/main/spec/scoop/index.md">the Scoop specification</a>.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading" id="apt">apt (Debian and Ubuntu)</h2>
   <pre><code>{`sudo install -d -m 0755 /etc/apt/keyrings
 curl -fsSL https://er7-rust.github.io/apt/er7.asc |
@@ -273,6 +315,8 @@ printf 'MSH|^~\\\\&|LAB|ACME|EHR|CLINIC|20260814080000||ADT^A08|MSG1|P|2.5\\r' |
   <pre><code>{`brew uninstall er7            # Homebrew
 sudo apt remove er7 er7-redact  # apt
 winget uninstall er7          # winget
+choco uninstall er7           # Chocolatey
+scoop uninstall er7           # Scoop
 cargo uninstall er7-cli       # cargo: removes \`er7\`
 cargo uninstall er7-redact`}</code></pre>
   <div class="prose">

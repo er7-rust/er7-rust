@@ -1,0 +1,85 @@
+#!/bin/sh
+# Tests bin/scoop-manifest. See spec/scoop/index.md.
+set -eu
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+fail() { echo "scoop-manifest-selftest: $1" >&2; exit 1; }
+
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' er7-cli/Cargo.toml)
+mkdir "$tmp/dist"
+for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc; do
+    printf 'stand-in for %s' "$target" > "$tmp/dist/er7-$version-$target.zip"
+done
+(cd "$tmp/dist" && shasum -a 256 er7-*.zip) > "$tmp/sums"
+cp "$tmp/sums" "$tmp/dist/SHA256SUMS"
+# Windows CI downloads only the ZIPs and the complete release checksum list.
+printf '%064d  er7-%s-x86_64-apple-darwin.tar.gz\n' 0 "$version" >> "$tmp/dist/SHA256SUMS"
+bin/scoop-manifest "$tmp/dist" "$tmp/out"
+
+manifest="$tmp/out/er7.json"
+[ -f "$manifest" ] || fail "missing er7.json"
+
+x64_sha=$(shasum -a 256 "$tmp/dist/er7-$version-x86_64-pc-windows-msvc.zip" | cut -d ' ' -f 1)
+arm64_sha=$(shasum -a 256 "$tmp/dist/er7-$version-aarch64-pc-windows-msvc.zip" | cut -d ' ' -f 1)
+
+python3 - "$manifest" "$version" "$x64_sha" "$arm64_sha" <<'PY' || fail "invalid er7.json manifest"
+import json
+import sys
+
+path, expected_version, x64_sha, arm64_sha = sys.argv[1:5]
+with open(path, encoding="utf-8") as f:
+    data = json.load(f)
+
+assert data["version"] == expected_version
+assert data["homepage"] == "https://er7-rust.github.io/"
+assert data["bin"] == "er7.exe"
+assert "HL7®" in data["description"]
+assert "HL7®" in data["notes"]
+assert "Health Level Seven International" in data["notes"]
+assert data["license"]["url"].endswith(f"/er7-cli-v{expected_version}/er7-cli/LICENSE.md")
+assert data["license"]["identifier"]
+
+arch = data["architecture"]
+assert arch["64bit"]["url"].endswith(f"/releases/download/er7-cli-v{expected_version}/er7-{expected_version}-x86_64-pc-windows-msvc.zip")
+assert arch["64bit"]["hash"] == x64_sha
+assert arch["arm64"]["url"].endswith(f"/releases/download/er7-cli-v{expected_version}/er7-{expected_version}-aarch64-pc-windows-msvc.zip")
+assert arch["arm64"]["hash"] == arm64_sha
+
+assert data["checkver"]["regex"] == r"er7-cli-v([\d.]+)"
+assert data["autoupdate"]["architecture"]["64bit"]["url"].endswith("/releases/download/er7-cli-v$version/er7-$version-x86_64-pc-windows-msvc.zip")
+assert data["autoupdate"]["architecture"]["arm64"]["url"].endswith("/releases/download/er7-cli-v$version/er7-$version-aarch64-pc-windows-msvc.zip")
+assert data["autoupdate"]["hash"]["url"] == "$baseurl/SHA256SUMS"
+PY
+
+if bin/scoop-manifest "$tmp/dist" > /dev/null 2>&1; then fail "accepted one argument"; fi
+reject_sums() {
+    if bin/scoop-manifest "$tmp/dist" "$tmp/partial" > /dev/null 2>&1; then
+        fail "accepted $1"
+    fi
+    [ ! -e "$tmp/partial" ] || fail "wrote files for $1"
+}
+sed 's/\.zip$/.zip.old/' "$tmp/sums" > "$tmp/dist/SHA256SUMS"
+reject_sums "a similar archive name"
+cat "$tmp/sums" "$tmp/sums" > "$tmp/dist/SHA256SUMS"
+reject_sums "duplicate release entries"
+cp "$tmp/sums" "$tmp/dist/SHA256SUMS"
+archive="$tmp/dist/er7-$version-aarch64-pc-windows-msvc.zip"
+cp "$archive" "$tmp/original"
+printf 'extra' >> "$archive"
+reject_sums "a damaged ZIP"
+mv "$tmp/original" "$archive"
+# A checksum that cannot be computed must not become an empty one.
+mkdir "$tmp/broken"
+printf '#!/bin/sh\n"%s" "$@"\nexit 1\n' "$(command -v shasum)" > "$tmp/broken/shasum"
+chmod +x "$tmp/broken/shasum"
+if PATH="$tmp/broken:$PATH" bin/scoop-manifest "$tmp/dist" "$tmp/partial" > /dev/null 2>&1; then
+    fail "accepted a failed checksum"
+fi
+[ ! -e "$tmp/partial" ] || fail "wrote files despite a failed checksum"
+rm "$tmp/dist/er7-$version-aarch64-pc-windows-msvc.zip"
+if bin/scoop-manifest "$tmp/dist" "$tmp/partial" > /dev/null 2>&1; then fail "accepted a missing archive"; fi
+[ ! -e "$tmp/partial" ] || fail "wrote files despite a missing archive"
+
+echo "scoop-manifest-selftest: ok"
