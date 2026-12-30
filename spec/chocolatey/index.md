@@ -36,9 +36,13 @@ maintainer release push and moderator review.
   `.github/workflows/choco-test.yml` packs the `.nupkg`, installs it from a
   local source, runs `er7`, and uninstalls it on Windows x64.
 - **CH6** Publishing the `.nupkg` to the Chocolatey Community Repository is a
-  release, so the maintainer scopes and executes it
+  release, so the maintainer scopes and approves it
   ([GOVERNANCE](../../GOVERNANCE.md#release-authority)). The Chocolatey API key
-  is never committed to the repository.
+  (`CHOCOLATEY_API_KEY`) is stored as a GitHub Actions secret (never committed
+  to the repository), and `.github/workflows/choco-publish.yml` isolates
+  `choco push` behind the protected `release` environment after verifying the
+  signed tag and testing the packed `.nupkg` on Windows x64 without secret
+  access.
 
 ## Publishing a version
 
@@ -55,11 +59,16 @@ maintainer release push and moderator review.
    er7 fake
    choco uninstall er7 -y
    ```
-5. Push the packed package to the Chocolatey Community Repository using the
-   maintainer's API key (from a password manager or local environment, never
-   committed):
+5. Dispatch the protected publish workflow from `main` (and approve the
+   `release` environment in GitHub Actions):
+   ```sh
+   gh workflow run choco-publish.yml --ref main \
+     -f version=<version> \
+     -f confirmation="publish er7 <version>"
+   ```
+   Or push manually from Windows using a local API key:
    ```powershell
-   choco push nupkg/er7.<version>.nupkg --source https://push.chocolatey.org/ --api-key $env:CHOCO_API_KEY
+   choco push nupkg/er7.<version>.nupkg --source https://push.chocolatey.org/ --api-key $env:CHOCOLATEY_API_KEY
    ```
    Automated validation and a community moderator then review the submission.
 6. When it is approved, verify `choco install er7`. Then remove the

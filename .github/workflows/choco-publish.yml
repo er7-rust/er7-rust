@@ -1,0 +1,176 @@
+# Publish the er7 Chocolatey package to the Chocolatey Community Repository.
+# Manual dispatch only: verifies the signed er7-cli tag, packs and tests the
+# .nupkg on Windows x64 without secret access, and pushes only after approval
+# on the protected release environment. See spec/chocolatey/index.md.
+
+name: publish chocolatey package
+run-name: publish choco er7 ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact er7-cli version to publish (such as 0.3.0)
+        required: true
+        type: string
+      confirmation:
+        description: Type "publish er7 <version>"
+        required: true
+        type: string
+
+concurrency:
+  group: publish-choco-er7
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  verify:
+    name: verify release tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - id: tag
+        shell: bash
+        env:
+          RELEASE_CONFIRMATION: ${{ inputs.confirmation }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::dispatch the Chocolatey publish workflow from main"
+            exit 1
+          fi
+          if [[ ! "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version must be X.Y.Z: $RELEASE_VERSION"
+            exit 1
+          fi
+          if [[ "$RELEASE_CONFIRMATION" != "publish er7 $RELEASE_VERSION" ]]; then
+            echo "::error::confirmation must be: publish er7 $RELEASE_VERSION"
+            exit 1
+          fi
+          tag="er7-cli-v$RELEASE_VERSION"
+          git fetch --force origin "refs/tags/$tag:refs/tags/$tag"
+          python3 -I bin/check-release-signers HEAD --tag "$tag"
+          commit=$(git rev-parse "$tag^{commit}")
+          git merge-base --is-ancestor "$commit" HEAD
+          manifest_version=$(git show "$commit:er7-cli/Cargo.toml" |
+            python3 -c 'import sys, tomllib; print(tomllib.load(sys.stdin.buffer)["package"]["version"])')
+          if [[ "$manifest_version" != "$RELEASE_VERSION" ]]; then
+            echo "::error::$tag names er7-cli $manifest_version, expected $RELEASE_VERSION"
+            exit 1
+          fi
+          {
+            echo "commit=$commit"
+            echo "tag=$tag"
+            echo "version=$RELEASE_VERSION"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: pack and test er7 ${{ inputs.version }}
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          path: tools
+          persist-credentials: false
+      - name: write package files from the release archives
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          set -euo pipefail
+          cp tools/bin/choco-package tools/bin/release-checksum.sh source/bin/
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.zip' --pattern SHA256SUMS --dir dist
+          source/bin/choco-package dist choco
+      - name: pack, install, run, and uninstall
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          choco --version
+          New-Item -ItemType Directory -Force -Path nupkg | Out-Null
+          choco pack choco/er7.nuspec --outputdirectory nupkg
+          $pkg = "nupkg/er7.$env:VERSION.nupkg"
+          if (-not (Test-Path $pkg)) { throw "missing package: $pkg" }
+
+          choco install er7 --source nupkg -y --no-progress
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+            [Environment]::GetEnvironmentVariable('Path', 'User')
+          $command = (Get-Command er7).Source
+          Write-Output "installed as $command"
+
+          $reported = er7 --version
+          if ($reported -ne "er7 $env:VERSION") { throw "er7 --version printed: $reported" }
+          er7 fake --seed 1 --output fake.er7
+          $type = er7 --query MSH-9 fake.er7
+          if ($type -ne 'ADT^A01^ADT_A01') { throw "er7 read MSH-9 as: $type" }
+
+          choco uninstall er7 -y --no-progress
+          if (Test-Path $command) { throw "still installed: $command" }
+
+          $hash = (Get-FileHash -Path $pkg -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  er7.$env:VERSION.nupkg" | Out-File -FilePath nupkg/SHA256SUMS -Encoding ascii -NoNewline
+          Write-Output "SHA256: $hash"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: choco-er7-${{ needs.verify.outputs.version }}
+          path: nupkg/
+          if-no-files-found: error
+          retention-days: 90
+
+  publish:
+    name: push er7 ${{ inputs.version }} to Chocolatey
+    needs: [verify, build]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: choco-er7-${{ needs.verify.outputs.version }}
+          path: nupkg
+      - name: verify checksum and push to Chocolatey Community Repository
+        shell: pwsh
+        env:
+          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ([string]::IsNullOrWhiteSpace($env:CHOCOLATEY_API_KEY)) {
+            throw 'CHOCOLATEY_API_KEY secret is not configured'
+          }
+          $pkg = "nupkg/er7.$env:VERSION.nupkg"
+          $expected = (Get-Content -Raw nupkg/SHA256SUMS).Trim().Split()[0].ToLowerInvariant()
+          $actual = (Get-FileHash -Path $pkg -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) {
+            throw "checksum mismatch: expected $expected, got $actual"
+          }
+          choco push $pkg --source https://push.chocolatey.org/ --api-key $env:CHOCOLATEY_API_KEY

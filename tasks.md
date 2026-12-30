@@ -209,10 +209,11 @@ submission was made in this pass.
       `microsoft/winget-pkgs` under `manifests/e/er7-rust/er7/0.3.0/`.
       Follow [the WinGet checklist](spec/winget/index.md) through approval.
 - [ ] **Maintainer: publish Chocolatey package `er7` `0.3.0` (`spec/chocolatey/`).**
-      After `choco-test.yml` passes on Windows x64, run `bin/choco-package dist choco`,
-      pack `er7.0.3.0.nupkg`, and push to the Chocolatey Community Repository
-      following [the Chocolatey checklist](spec/chocolatey/index.md) through
-      moderator approval.
+      `choco-test.yml` run `52791003555` passed on Windows x64 on 2026-12-30.
+      Dispatch `.github/workflows/choco-publish.yml` (`version=0.3.0`,
+      `confirmation="publish er7 0.3.0"`) and approve the protected `release`
+      environment, then follow [the Chocolatey checklist](spec/chocolatey/index.md)
+      through moderator approval.
 - [ ] **Maintainer: publish Scoop manifest `er7` `0.3.0` (`spec/scoop/`).**
       After `scoop-test.yml` passes on Windows x64, run `bin/scoop-manifest dist scoop`,
       create `er7-rust/scoop-bucket` (if not yet created), commit
