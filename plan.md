@@ -73,9 +73,9 @@ rejects incomplete records and duplicate lines before displaying a percentage.
 
 Six crates publish independently. The [changelog](CHANGELOG.md) records
 released versions. The [release handoff](tasks.md#release-handoff-2026-12-27)
-tracks the gap between a signed tag and a published package. In particular,
-the site still teaches `er7` 0.8.0 while the protected publish job for
-0.9.0 awaits review. The site examples run against both versions.
+tracks each release through publication and post-publication site updates.
+`er7` 0.9.0 published on 2026-12-29, and the site now advertises `er7` 0.9.0
+with no pending workspace versions.
 
 The original three crates switched to Trusted Publishing only in November.
 The owner removed the legacy local token. Since the December split,

@@ -23,7 +23,7 @@ and named the latest stable version from the registry.
 
 | Package and registry record | First published | Verified docs.rs build |
 | --- | --- | --- |
-| [er7](https://crates.io/crates/er7) | 2026-08-15 | [0.8.0](https://docs.rs/er7/0.8.0/er7/) |
+| [er7](https://crates.io/crates/er7) | 2026-08-15 | [0.9.0](https://docs.rs/er7/0.9.0/er7/) |
 | [serde-er7](https://crates.io/crates/serde-er7) | 2026-08-16 | [0.7.1](https://docs.rs/serde-er7/0.7.1/serde_er7/) |
 | [er7-redact](https://crates.io/crates/er7-redact) | 2026-08-17 | [0.10.2](https://docs.rs/er7-redact/0.10.2/er7_redact/) |
 | [er7-core](https://crates.io/crates/er7-core) | 2026-12-22 | [0.1.1](https://docs.rs/er7-core/0.1.1/er7_core/) |
@@ -33,7 +33,7 @@ and named the latest stable version from the registry.
 | Prerequisite | Evidence and remaining work |
 | --- | --- |
 | First examples | The [CLI tutorial](../../docs/cli-paths/index.md) uses output from the signed release tag's macOS arm64 archive, verified against the release checksums. `bin/check-packaged-consumer` runs the Rust examples in the five locally packaged library READMEs and the core and redaction tutorials. Recheck the registry copies when each crate ships. |
-| Release history | [CHANGELOG.md](../../CHANGELOG.md) records versions separately. The [facade release](https://github.com/er7-rust/er7-rust/actions/runs/52374705768) is awaiting review. Use the published version above in examples. |
+| Release history | [CHANGELOG.md](../../CHANGELOG.md) records versions separately. The [facade release](https://github.com/er7-rust/er7-rust/actions/runs/52374705768) (`er7` 0.9.0) succeeded on 2026-12-29. |
 | Support | [Issue templates](../../.github/ISSUE_TEMPLATE/) cover bugs and wrong claims. The chooser links to private security reporting. [MAINTAINERS.md](../../MAINTAINERS.md#what-to-expect-from-an-issue-or-pull-request) sets a one-week reading target. |
 | Conduct and privacy | The [accuracy clause](../../CODE_OF_CONDUCT.md#accuracy-of-software-claims) and private reporting address are present. Follow [PHI.md](../../PHI.md) and demonstrate redaction on synthetic inputs only. |
 | Trademarks | The crate names use neither word mark. Follow the [trademark policy](../../TRADEMARKS.md) when referring to HL7® v2 or the HL7® FHIR® standard. Check each draft with `bin/check-trademarks`. |

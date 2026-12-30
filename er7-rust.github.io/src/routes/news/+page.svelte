@@ -53,6 +53,18 @@ Henderson. https://er7-rust.github.io`;
 </section>
 
 <section class="section">
+  <h2 class="section-heading-eyebrow">2026-12-29 · er7 0.9.0</h2>
+  <div class="prose">
+    <p>
+      The <code>cli</code> feature now requires <code>er7-cli</code> 0.3, and the
+      <code>redact</code> feature now requires <code>er7-redact</code> 0.10.2 or later in the 0.10
+      series. If you use the <code>cli</code>, <code>redact</code>, or <code>full</code> feature,
+      update <code>er7</code> to 0.9. With no features, nothing changes.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading-eyebrow">2026-12-27 · er7-cli 0.3.0 · er7-redact 0.10.2</h2>
   <div class="prose">
     <p>

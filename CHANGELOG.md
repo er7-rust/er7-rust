@@ -45,9 +45,6 @@ and never lands in a patch
 - Crate and binary release checks now verify each change to
   `allowed_signers` against the previous list. The binary workflow
   checks the signed tag against the package version in the tagged manifest.
-- The pending `er7` 0.9.0 release requires `er7-cli` 0.3 for the `cli` feature and
-  `er7-redact` 0.10.2 or later in the 0.10 series for `redact`.
-  The default feature set is unchanged.
 - Added `bin/adoption` for a dated snapshot of public downloads and
   reverse dependencies. No visitor analytics scripts were added.
 - Corrected the installation and batch examples. Package checks now run
@@ -125,6 +122,12 @@ and never lands in a patch
   writes text that parses, and reports exactly what changed.
 - CI compares `rust-version` across every workspace member and makes an SBOM
   for each of the six published crates.
+
+## 2026-12-29, `er7` 0.9.0
+
+- The `cli` feature now requires `er7-cli` 0.3, and the `redact` feature
+  now requires `er7-redact` 0.10.2 or later in the 0.10 series. The default
+  feature set is unchanged.
 
 ## 2026-12-27, `er7-cli` 0.3.0 and `er7-redact` 0.10.2
 

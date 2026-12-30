@@ -7,6 +7,15 @@ changed in the code, change by change; this file records what is worth
 telling someone who is not reading diffs. The same material, written for
 readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 
+## 2026-12-29 · er7 0.9.0
+
+The `cli` feature now requires `er7-cli` 0.3, and the `redact` feature now
+requires `er7-redact` 0.10.2 or later in the 0.10 series. With no features,
+nothing changes.
+
+**Upgrading:** if you use the `cli`, `redact`, or `full` feature, update
+`er7` to 0.9.
+
 ## 2026-12-27 · er7-cli 0.3.0 and er7-redact 0.10.2
 
 Redaction now catches repeated names ending in Greek sigma even when
@@ -376,6 +385,19 @@ downloads use the registry's rolling count. Builds and repeat downloads
 can contribute to both columns. Outside dependents are distinct crates
 beyond this workspace, including related projects and optional dependencies.
 The counts cannot tell us how many people or organizations use the software.
+
+### 2026-12-29 22:49 UTC
+
+**11** distinct dependent crates outside the workspace across all rows.
+
+| Crate | Latest stable | Outside dependents | Recent downloads | Total downloads |
+| --- | --- | ---: | ---: | ---: |
+| [er7](https://crates.io/crates/er7/reverse_dependencies) | 0.9.0 | 3 | 26,761 | 27,414 |
+| [er7-cli](https://crates.io/crates/er7-cli/reverse_dependencies) | 0.3.0 | 0 | 16 | 16 |
+| [er7-core](https://crates.io/crates/er7-core/reverse_dependencies) | 0.1.1 | 8 | 753 | 753 |
+| [er7-fake](https://crates.io/crates/er7-fake/reverse_dependencies) | 0.1.0 | 0 | 24 | 24 |
+| [er7-redact](https://crates.io/crates/er7-redact/reverse_dependencies) | 0.10.2 | 0 | 95 | 224 |
+| [serde-er7](https://crates.io/crates/serde-er7/reverse_dependencies) | 0.7.1 | 0 | 60 | 162 |
 
 ### 2026-12-28 22:15 UTC
 

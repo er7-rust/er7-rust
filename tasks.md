@@ -63,12 +63,13 @@ submission was made in this pass.
       MSRV from 1.98 to 1.99 (current stable 1.101.0) across all ten
       manifests and active docs, verified on Rust 1.99 and 1.100 via
       `make ci-minimum-supported-rust-version`.
-- [ ] **Maintainer review.** The [protected 0.9.0 run](https://github.com/er7-rust/er7-rust/actions/runs/52374705768)
-      was still waiting on 2026-12-29. Check that run before dispatching
-      another. Follow the [release handoff](#release-handoff-2026-12-27)
-      for post-publication updates, binary release versions, OCI signing,
-      and Homebrew and WinGet distribution. The Windows run predates
-      `e637559`. Verify the updated checksum workflow on Windows after push.
+- [ ] **Maintainer review.** Reconcile local `main` with `origin/main`
+      (`9ca4fcf..62df5a3`, toolchain 1.101.0), push `main`, and deploy the
+      site with `make github-pages`. Follow the
+      [release handoff](#release-handoff-2026-12-27) for binary release
+      versions, OCI signing, and Homebrew and WinGet distribution. The
+      Windows run predates `e637559`. Verify the updated checksum workflow
+      on Windows after push.
 
 ### Packaging review, 2026-12-28 (commit `287160f`)
 
@@ -137,11 +138,14 @@ submission was made in this pass.
       lockfile for that run, matching all 12 third-party versions and
       checksums to the archive build. No age override ships in the check.
       All three package consumers and nine offline self-tests passed.
-- [ ] **Maintainer review for er7 0.9.0.** Review the pending `release`
-      job in that run. After publication, verify crates.io and docs.rs.
-      Set `versions.er7` to `0.9.0` and remove the entry from
-      `pendingVersions` in `er7-rust.github.io/src/lib/site.ts`. Update
-      the changelog, both news pages and the registry snapshot.
+- [x] **Maintainer review for er7 0.9.0.** Approved and completed on
+      2026-12-29 ([run 52374705768](https://github.com/er7-rust/er7-rust/actions/runs/52374705768)
+      succeeded). Verified `er7` 0.9.0 on crates.io and HTTP 200 at
+      <https://docs.rs/er7/0.9.0/er7/>. Set `versions.er7` to `0.9.0` and
+      cleared `pendingVersions` in `er7-rust.github.io/src/lib/site.ts`;
+      updated `CHANGELOG.md`, `NEWS.md` (with the `2026-12-29 22:49 UTC`
+      registry snapshot), `er7-rust.github.io/src/routes/news/+page.svelte`,
+      `plan.md`, and `help/outreach/index.md`.
 - [x] **Verify overflow checks for standalone commands** (Claude handoff
       `edafc1b`). On 2026-12-28, packaged each binary crate separately from
       the checkout and ran `cargo install --locked --offline --path` on
