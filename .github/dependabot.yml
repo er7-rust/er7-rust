@@ -47,8 +47,5 @@ updates:
     schedule:
       interval: weekly
       day: monday
-  - package-ecosystem: docker
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
+  # No docker entry: Dependabot cannot reach registry.fedoraproject.org, and
+  # audit.yml checks the base-image digests weekly (bin/container-update-digests).
