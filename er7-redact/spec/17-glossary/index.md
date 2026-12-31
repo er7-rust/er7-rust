@@ -9,7 +9,7 @@ the `er7` spec §19, which this document does not restate.
 
 | Term | Meaning |
 | ---- | ------- |
-| **action** | what to do to a selected value: one of the eight in [§3](../03-actions/index.md) |
+| **action** | what to do to a selected value: one of those in [§3](../03-actions/index.md) |
 | **rule** | one HL7® path and one action |
 | **policy** | an ordered list of rules, plus a posture and what it does with an unrecognised payload |
 | **posture** | which of the two things a policy does with a leaf no rule named: **accept** it, or **reject** it ([§2.6](../02-redaction-model/index.md)) |

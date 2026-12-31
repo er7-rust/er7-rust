@@ -37,8 +37,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         match er7_core::parse(&text) {
             Ok(message) => println!(
                 "{count}. {} acknowledges {}",
-                message.control_id().unwrap_or_default(),
-                message.query("MSA-2")?.unwrap_or_default(),
+                message.control_id().as_deref().unwrap_or(""),
+                message.query("MSA-2")?.as_deref().unwrap_or(""),
             ),
             Err(e) => eprintln!("{count}. skipping malformed message: {e}"),
         }

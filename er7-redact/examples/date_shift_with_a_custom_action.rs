@@ -3,7 +3,7 @@
 //!
 //! Run with: `cargo run --example date_shift_with_a_custom_action`
 //!
-//! `first 4` on a birth date keeps the year and destroys everything else,
+//! `year` on a birth date keeps the year and destroys everything else,
 //! including the interval to the next event — which is exactly what
 //! longitudinal test data needs. Shifting every date in a message by the
 //! same offset keeps every interval exact while still changing the actual

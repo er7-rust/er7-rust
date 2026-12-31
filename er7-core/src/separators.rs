@@ -179,9 +179,13 @@ impl Separators {
         };
         let extra = encoding.count();
         if extra != 0 {
+            #[expect(
+                clippy::arithmetic_side_effects,
+                reason = "RCA-EXC-2: extra counts characters of a str, at most isize::MAX"
+            )]
+            let carried = 5 + extra;
             return Err(Error::BadHeader(format!(
-                "MSH-2 carries {} encoding characters; at most 5 are defined",
-                5 + extra
+                "MSH-2 carries {carried} encoding characters; at most 5 are defined"
             )));
         }
         separators.validate()?;

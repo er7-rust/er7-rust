@@ -1,5 +1,5 @@
-//! The eight built-in things redaction can do to a value, and a ninth a
-//! caller can supply.
+//! The nine built-in things redaction can do to a value, and one more that
+//! a caller can supply.
 //!
 //! An action reads a leaf's **decoded** text and returns the text that
 //! should replace it, so `Mask` and `First` count characters the way a
@@ -90,6 +90,13 @@ pub enum Action {
     /// Keep the last `n` characters and drop the rest — an account number
     /// reduced to the digits a human matches on.
     Last(usize),
+    /// Keep the year of a date or time written year-first, as HL7 writes
+    /// one, and clear any other value (spec §3.9).
+    ///
+    /// The value must be four digits from `1800` to `2199`, then nothing or
+    /// a month. So `19610615` becomes `1961`, and `06151961` and
+    /// `15/06/1961` become empty.
+    Year,
     /// Replace the value with a stable pseudonym, so that equal values stay
     /// equal across every message redacted with the same key.
     ///
@@ -97,12 +104,12 @@ pub enum Action {
     /// linkage on purpose, and it is not a cryptographic guarantee (D12,
     /// spec §7.3).
     Pseudonym,
-    /// Run the caller's own function instead of one of the eight built-ins
+    /// Run the caller's own function instead of one of the built-ins
     /// above — a real MAC, a lookup table, a per-patient date shift.
     ///
-    /// Not part of the closed set of eight (spec §3.1); admitted by spec
-    /// §16.11 under the rule that a ninth action needs a section saying why
-    /// the eight were not enough. See [`CustomAction`] and spec §3.8 (D24)
+    /// Not part of the closed built-in set (spec §3.1); admitted by spec
+    /// §16.11 under the rule that a new action needs a section saying why
+    /// the built-ins were not enough. See [`CustomAction`] and spec §3.8 (D24)
     /// for what it costs: `Action` keeps its ordinary `Debug`, `Clone`,
     /// `PartialEq`, and `Eq`, and there is no policy-file spelling, ever.
     Custom(CustomAction),
@@ -227,6 +234,7 @@ impl Action {
                     )),
                 }
             }
+            "year" => none(Action::Year),
             "first" => Ok(Action::First(count("first")?)),
             "last" => Ok(Action::Last(count("last")?)),
             "" => bad("expected an action".to_string()),
@@ -267,6 +275,7 @@ impl Action {
             Action::Replace(text) => Some(text.clone()),
             Action::Mask(mask) => Some(value.chars().map(|_| *mask).collect()),
             Action::First(n) => Some(value.chars().take(*n).collect()),
+            Action::Year => Some(year_of(value)),
             Action::Last(n) => {
                 // "The last n characters" of a shorter value is the whole
                 // value (documented, not an error); no subtraction, so no
@@ -278,6 +287,39 @@ impl Action {
             Action::Pseudonym => Some(pseudonym(key, value)),
             Action::Custom(custom) => custom.apply(value, key),
         }
+    }
+}
+
+/// The year of `value` if it is written year-first, and otherwise empty
+/// (spec §3.9). A value that merely starts with four digits is not enough:
+/// the day and month of `19061961` would pass for the year 1906.
+fn year_of(value: &str) -> String {
+    let Some((year, rest)) = value.split_at_checked(4) else {
+        return String::new();
+    };
+    let century = matches!(
+        year.as_bytes(),
+        [b'1', b'8' | b'9', ..] | [b'2', b'0' | b'1', ..]
+    );
+    let plausible = century && year.bytes().all(|b| b.is_ascii_digit());
+    let month_follows = match rest.strip_prefix(['-', '/', '.', '+']) {
+        // Punctuated: the month is one or two digits.
+        Some(after) => {
+            let run = after
+                .split_once(|c: char| !c.is_ascii_digit())
+                .map_or(after, |(run, _)| run);
+            matches!(run.len(), 1 | 2) && matches!(run.parse::<u8>(), Ok(1..=12))
+        }
+        // Run together: the month is the next two digits.
+        None => matches!(
+            rest.as_bytes(),
+            [] | [b'0', b'1'..=b'9', ..] | [b'1', b'0'..=b'2', ..]
+        ),
+    };
+    if plausible && month_follows {
+        year.to_string()
+    } else {
+        String::new()
     }
 }
 
@@ -311,6 +353,7 @@ impl fmt::Display for Action {
             Action::Mask(mask) => write!(f, "mask {mask}"),
             Action::First(n) => write!(f, "first {n}"),
             Action::Last(n) => write!(f, "last {n}"),
+            Action::Year => write!(f, "year"),
             Action::Pseudonym => write!(f, "pseudonym"),
             Action::Custom(_) => write!(f, "<custom>"),
         }

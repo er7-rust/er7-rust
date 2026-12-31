@@ -101,6 +101,10 @@ fn nonstandard_ids(message: &Message) -> HashMap<&str, usize> {
     let mut ids = HashMap::new();
     for segment in &message.segments {
         if !is_standard_segment_id(&segment.name) {
+            #[expect(
+                clippy::arithmetic_side_effects,
+                reason = "RCA-EXC-2: a map holds far fewer than usize::MAX entries"
+            )]
             let next = ids.len() + 1;
             ids.entry(segment.name.as_str()).or_insert(next);
         }
@@ -484,7 +488,7 @@ impl Redactor {
         let changes = self.redact_in_place(message, &mut work, &labels, changes)?;
         *message = work;
         Ok(Report {
-            changes: changes.unwrap_or_default(),
+            changes: changes.into_iter().flatten().collect(),
         })
     }
 
@@ -501,6 +505,10 @@ impl Redactor {
         // Each segment's name and occurrence as it arrived, so that a change
         // can be labelled with the path that names it.
         let counts = segment_occurrences(original);
+        #[expect(
+            clippy::indexing_slicing,
+            reason = "RCA-EXC-2: the copy being redacted keeps the segments of the original, and labels and counts have one entry for each"
+        )]
         let at = |index: usize| At {
             name: &original.segments[index].name,
             label: &labels[index],
@@ -534,24 +542,24 @@ impl Redactor {
         };
 
         for rule in &self.policy.rules {
-            for index in 0..message.segments.len() {
+            for (index, segment) in message.segments.iter_mut().enumerate() {
                 let at = at(index);
                 if !matches_segment(&rule.path, at.name, at.occurrence) {
                     continue;
                 }
                 pass.named_segments.insert(index);
-                pass.segment(&mut message.segments[index], at, &rule.path, &rule.action)?;
+                pass.segment(segment, at, &rule.path, &rule.action)?;
             }
         }
 
         if let Some(action) = fallback {
-            for index in 0..message.segments.len() {
-                pass.reject_the_rest(&mut message.segments[index], at(index), action)?;
+            for (index, segment) in message.segments.iter_mut().enumerate() {
+                pass.reject_the_rest(segment, at(index), action)?;
             }
         } else if pass.collect {
             // D23: only an accepting posture leaves unnamed text to sweep.
-            for index in 0..message.segments.len() {
-                pass.sweep_known_values(&mut message.segments[index], at(index))?;
+            for (index, segment) in message.segments.iter_mut().enumerate() {
+                pass.sweep_known_values(segment, at(index))?;
             }
         }
 
@@ -638,10 +646,11 @@ impl Redactor {
     /// `labels`.
     fn uncovered_as(&self, message: &Message, labels: &[Cow<'_, str>]) -> Vec<Path> {
         let mut gaps = Vec::new();
-        for (index, (segment, occurrence)) in message
+        for (index, ((segment, occurrence), label)) in message
             .segments
             .iter()
             .zip(segment_occurrences(message))
+            .zip(labels)
             .enumerate()
         {
             let rules: Vec<&Path> = self
@@ -659,7 +668,7 @@ impl Redactor {
                 && !is_explicit_null(segment.name == NULL, &message.separators)
             {
                 gaps.push(Path {
-                    segment: labels[index].to_string(),
+                    segment: label.to_string(),
                     segment_occurrence: Some(occurrence),
                     field: None,
                     repetition: None,
@@ -668,32 +677,32 @@ impl Redactor {
                 });
             }
             let header = segment.is_header();
-            for (field, node) in segment.fields.iter().enumerate() {
-                if is_delimiter_field(header, index, field + 1) {
+            for (field, node) in (1_usize..).zip(&segment.fields) {
+                if is_delimiter_field(header, index, field) {
                     continue;
                 }
-                for (rep, node) in node.repetitions.iter().enumerate() {
-                    for (component, node) in node.components.iter().enumerate() {
-                        for (sub, leaf) in node.subcomponents.iter().enumerate() {
+                for (rep, node) in (1_usize..).zip(&node.repetitions) {
+                    for (component, node) in (1_usize..).zip(&node.components) {
+                        for (sub, leaf) in (1_usize..).zip(&node.subcomponents) {
                             if leaf.is_empty()
                                 || is_explicit_null(leaf.is_null(), &message.separators)
                             {
                                 continue;
                             }
                             let covered = rules.iter().any(|path| {
-                                path.field.is_none_or(|n| n == field + 1)
-                                    && path.repetition.is_none_or(|n| n == rep + 1)
-                                    && path.component.is_none_or(|n| n == component + 1)
-                                    && path.subcomponent.is_none_or(|n| n == sub + 1)
+                                path.field.is_none_or(|n| n == field)
+                                    && path.repetition.is_none_or(|n| n == rep)
+                                    && path.component.is_none_or(|n| n == component)
+                                    && path.subcomponent.is_none_or(|n| n == sub)
                             });
                             if !covered {
                                 gaps.push(Path {
-                                    segment: labels[index].to_string(),
+                                    segment: label.to_string(),
                                     segment_occurrence: Some(occurrence),
-                                    field: Some(field + 1),
-                                    repetition: Some(rep + 1),
-                                    component: Some(component + 1),
-                                    subcomponent: Some(sub + 1),
+                                    field: Some(field),
+                                    repetition: Some(rep),
+                                    component: Some(component),
+                                    subcomponent: Some(sub),
                                 });
                             }
                         }
@@ -721,7 +730,13 @@ fn placeholder_segment_name(reserved: &HashSet<&str>) -> String {
         if !reserved.contains(candidate.as_str()) {
             return candidate;
         }
-        suffix += 1;
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "RCA-EXC-2: at most one more suffix is tried than there are reserved names"
+        )]
+        {
+            suffix += 1;
+        }
     }
 }
 
@@ -818,7 +833,13 @@ fn segment_occurrences(message: &Message) -> Vec<usize> {
         .iter()
         .map(|segment| {
             let count = counts.entry(segment.name.as_str()).or_insert(0);
-            *count += 1;
+            #[expect(
+                clippy::arithmetic_side_effects,
+                reason = "RCA-EXC-2: it counts segments held in a Vec"
+            )]
+            {
+                *count += 1;
+            }
             *count
         })
         .collect()
@@ -918,8 +939,16 @@ impl Pass<'_> {
         let mut unchanged = HashSet::new();
         for pending in &self.pending_names {
             for (_, name) in chosen.iter().filter(|(a, _)| **a == pending.action) {
-                message.segments[pending.index].name.clone_from(name);
-                if self.original.segments[pending.index].name == *name {
+                #[expect(
+                    clippy::indexing_slicing,
+                    reason = "RCA-EXC-2: a pending index was read from these segments"
+                )]
+                let (segment, sent) = (
+                    &mut message.segments[pending.index],
+                    &self.original.segments[pending.index],
+                );
+                segment.name.clone_from(name);
+                if sent.name == *name {
                     unchanged.extend(pending.row);
                 }
             }
@@ -931,13 +960,15 @@ impl Pass<'_> {
             changes.retain(|_| row.next().is_none_or(|row| !unchanged.contains(&row)));
         }
 
-        for (index, segment) in message.segments.iter_mut().enumerate() {
+        for (index, (segment, sent)) in message
+            .segments
+            .iter_mut()
+            .zip(&self.original.segments)
+            .enumerate()
+        {
             if segment.name.trim().is_empty()
                 && segment.to_er7(&self.separators).trim().is_empty()
-                && !self.original.segments[index]
-                    .to_er7(&self.separators)
-                    .trim()
-                    .is_empty()
+                && !sent.to_er7(&self.separators).trim().is_empty()
             {
                 segment.name.clone_from(&blank_line);
                 if let Some(changes) = &mut self.changes {
@@ -1075,18 +1106,14 @@ impl Pass<'_> {
         if !is_standard_segment_id(&segment.name) && !self.named_segments.contains(&at.index) {
             self.redact_segment_name(segment, at, action)?;
         }
-        for (field_index, node) in segment.fields.iter_mut().enumerate() {
-            let field = field_index + 1;
+        for (field, node) in (1_usize..).zip(segment.fields.iter_mut()) {
             // D5 again: the posture reaches no further than a rule does.
             if is_delimiter_field(header, at.index, field) {
                 continue;
             }
-            for (repetition_index, node) in node.repetitions.iter_mut().enumerate() {
-                let repetition = repetition_index + 1;
-                for (component_index, node) in node.components.iter_mut().enumerate() {
-                    let component = component_index + 1;
-                    for (subcomponent_index, leaf) in node.subcomponents.iter_mut().enumerate() {
-                        let subcomponent = subcomponent_index + 1;
+            for (repetition, node) in (1_usize..).zip(node.repetitions.iter_mut()) {
+                for (component, node) in (1_usize..).zip(node.components.iter_mut()) {
+                    for (subcomponent, leaf) in (1_usize..).zip(node.subcomponents.iter_mut()) {
                         let position = (at.index, field, repetition, component, subcomponent);
                         if self.named.contains(&position) {
                             continue;
@@ -1244,12 +1271,13 @@ impl Pass<'_> {
         if value.chars().count() < MIN_KNOWN_VALUE_LENGTH {
             return;
         }
-        // `First(n)` and `Last(n)` are positional slices for fixed-format
+        // `Year` reads a date, so a note would be cleared whole. `First(n)` and
+        // `Last(n)` are positional slices for fixed-format
         // fields; running them whole-leaf on an arbitrary free-text note can
         // preserve prefix/suffix PHI (e.g. "MARY called about DOB 19610615"
         // truncated to "MARY"). Use `REDACTED` for swept hits instead.
         let sweep_action = match action {
-            Action::First(_) | Action::Last(_) => Action::redacted(),
+            Action::First(_) | Action::Last(_) | Action::Year => Action::redacted(),
             other => other.clone(),
         };
         self.known.insert(value, &sweep_action);
@@ -1345,18 +1373,14 @@ impl Pass<'_> {
         {
             self.redact_segment_name(segment, at, &action)?;
         }
-        for (field_index, node) in segment.fields.iter_mut().enumerate() {
-            let field = field_index + 1;
+        for (field, node) in (1_usize..).zip(segment.fields.iter_mut()) {
             // D5 again: the sweep reaches no further than a rule does.
             if is_delimiter_field(header, at.index, field) {
                 continue;
             }
-            for (repetition_index, node) in node.repetitions.iter_mut().enumerate() {
-                let repetition = repetition_index + 1;
-                for (component_index, node) in node.components.iter_mut().enumerate() {
-                    let component = component_index + 1;
-                    for (subcomponent_index, leaf) in node.subcomponents.iter_mut().enumerate() {
-                        let subcomponent = subcomponent_index + 1;
+            for (repetition, node) in (1_usize..).zip(node.repetitions.iter_mut()) {
+                for (component, node) in (1_usize..).zip(node.components.iter_mut()) {
+                    for (subcomponent, leaf) in (1_usize..).zip(node.subcomponents.iter_mut()) {
                         let position = (at.index, field, repetition, component, subcomponent);
                         if self.named.contains(&position) {
                             continue;
@@ -1536,36 +1560,48 @@ impl KnownValues {
                 let Some(start) = run_start.checked_sub(offset) else {
                     continue;
                 };
-                if matches_whole_word_at(leaf, start, &self.values[index].0) {
+                #[expect(
+                    clippy::indexing_slicing,
+                    reason = "RCA-EXC-2: an indexed position is one that values holds"
+                )]
+                let value = &self.values[index].0;
+                if matches_whole_word_at(leaf, start, value) {
                     best = Some(index);
                 }
             }
         }
         for &index in &self.unindexed {
             // No alphanumeric edge, so no boundary to require (spec §2.10).
-            if best.is_none_or(|b| index < b) && leaf.contains(&self.values[index].0) {
+            #[expect(
+                clippy::indexing_slicing,
+                reason = "RCA-EXC-2: an indexed position is one that values holds"
+            )]
+            let value = &self.values[index].0;
+            if best.is_none_or(|b| index < b) && leaf.contains(value) {
                 best = Some(index);
             }
         }
-        best.map(|index| &self.values[index].1)
+        #[expect(
+            clippy::indexing_slicing,
+            reason = "RCA-EXC-2: an indexed position is one that values holds"
+        )]
+        let found = best.map(|index| &self.values[index].1);
+        found
     }
 }
 
 /// Every maximal alphanumeric run in `text`, paired with its byte offset.
 fn alphanumeric_runs(text: &str) -> impl Iterator<Item = (usize, &str)> {
     let mut rest = text;
-    let mut offset = 0;
     std::iter::from_fn(move || {
-        let skip = rest.find(char::is_alphanumeric)?;
-        offset += skip;
-        rest = &rest[skip..];
-        let len = rest
-            .find(|c: char| !c.is_alphanumeric())
-            .unwrap_or(rest.len());
-        let start = offset;
-        let run = &rest[..len];
-        offset += len;
-        rest = &rest[len..];
+        let from = rest.trim_start_matches(|c: char| !c.is_alphanumeric());
+        if from.is_empty() {
+            return None;
+        }
+        let after = from.trim_start_matches(char::is_alphanumeric);
+        let start = text.len().checked_sub(from.len())?;
+        let run = from.get(..from.len().checked_sub(after.len())?)?;
+        rest = after;
         Some((start, run))
     })
 }
@@ -2864,21 +2900,29 @@ mod tests {
 
     #[test]
     fn sweep_does_not_leak_prefix_phi_when_first_or_last_matches_a_note() {
-        // H-1: under default Policy::patient_identifiers(), PID-7 `first 4`
-        // precedes NK1-2 `replace REDACTED`. Running `first 4` on NTE-3 would
-        // leave "MARY" verbatim.
-        let mut message = er7::parse(
-            "MSH|^~\\&|LAB\r\
-             PID|1||PATID1234||EVERYWOMAN^EVE||19610615\r\
-             NK1|1|MARY^JONES|SPO\r\
-             NTE|1||MARY called about DOB 19610615",
-        )
-        .unwrap();
-        redact(Policy::patient_identifiers(), &mut message);
-        let out = message.to_er7();
-        assert!(!out.contains("MARY"), "{out}");
-        assert!(!out.contains("19610615"), "{out}");
-        assert!(out.ends_with("NTE|1||REDACTED"), "{out}");
+        // H-1: a PID-7 rule that precedes NK1-2 `replace REDACTED` must not
+        // have its own action run on NTE-3: `first 4` there would leave
+        // "MARY" verbatim. The built-in policy says `year`, and a file
+        // written from an earlier release says `first 4`.
+        for older in [false, true] {
+            let mut message = er7::parse(
+                "MSH|^~\\&|LAB\r\
+                 PID|1||PATID1234||EVERYWOMAN^EVE||19610615\r\
+                 NK1|1|MARY^JONES|SPO\r\
+                 NTE|1||MARY called about DOB 19610615",
+            )
+            .unwrap();
+            let policy = if older {
+                Policy::parse("PID-7 first 4\nNK1-2 replace REDACTED").unwrap()
+            } else {
+                Policy::patient_identifiers()
+            };
+            redact(policy, &mut message);
+            let out = message.to_er7();
+            assert!(!out.contains("MARY"), "{out}");
+            assert!(!out.contains("19610615"), "{out}");
+            assert!(out.ends_with("NTE|1||REDACTED"), "{out}");
+        }
     }
 
     #[test]

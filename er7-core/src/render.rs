@@ -154,6 +154,10 @@ impl fmt::Display for Message {
 
 fn render_to_string(write: impl FnOnce(&mut String) -> fmt::Result) -> String {
     let mut out = String::new();
+    #[expect(
+        clippy::expect_used,
+        reason = "RCA-EXC-2: writing to a String returns no error"
+    )]
     write(&mut out).expect("writing to a String is infallible");
     out
 }

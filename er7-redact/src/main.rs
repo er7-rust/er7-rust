@@ -15,6 +15,36 @@
 //! The input/output contract — options, formats, exit codes — is specified
 //! by spec §10, and pinned by the `cli_*` tests in `tests/main.rs`.
 #![forbid(unsafe_code)]
+// spec/rust-checked-arithmetic, RCA-ENF-1. Test code is exempt (RCA-EXC-5).
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::arithmetic_side_effects,
+        clippy::integer_division,
+        clippy::modulo_arithmetic,
+        clippy::default_numeric_fallback,
+        clippy::as_conversions,
+        clippy::cast_lossless,
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        clippy::cast_precision_loss,
+        clippy::cast_sign_loss,
+        clippy::checked_conversions,
+        clippy::float_arithmetic,
+        clippy::float_cmp,
+        clippy::lossy_float_literal,
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::string_slice,
+        clippy::unreachable,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::allow_attributes,
+        clippy::allow_attributes_without_reason
+    )
+)]
 
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
@@ -106,6 +136,10 @@ struct Cli {
     max_bytes: Option<u64>,
     input: Option<OsString>,
     output: Option<OsString>,
+    /// Whether a key was given, by either option.
+    key_given: bool,
+    /// One warning for each option that another one makes useless.
+    ignored: Vec<String>,
 }
 
 fn parse_which(value: OsString) -> Result<usize, Exit> {
@@ -196,6 +230,18 @@ enum Parsed {
     Run(Cli),
 }
 
+/// What to write. `--uncovered` wins if both are given, the same tolerant
+/// precedence the starting-posture flags already use.
+fn output_mode(report_only: bool, uncovered_only: bool) -> OutputMode {
+    if uncovered_only {
+        OutputMode::Uncovered
+    } else if report_only {
+        OutputMode::Report
+    } else {
+        OutputMode::Redact
+    }
+}
+
 fn parse_args() -> Result<Parsed, Exit> {
     let mut policies: Vec<OsString> = Vec::new();
     let mut rules: Vec<String> = Vec::new();
@@ -207,7 +253,7 @@ fn parse_args() -> Result<Parsed, Exit> {
     let mut uncovered_only = false;
     let mut show_policy = false;
     let mut which: Option<usize> = None;
-    let mut terminator = Terminator::Cr;
+    let mut terminator: Option<Terminator> = None;
     let mut max_bytes: Option<u64> = None;
     let mut input: Option<OsString> = None;
     let mut output: Option<OsString> = None;
@@ -225,7 +271,8 @@ fn parse_args() -> Result<Parsed, Exit> {
             None => fail(format!("missing value for {name}")),
         };
         // Every option is UTF-8; anything else is a file name or a mistake.
-        match arg.to_str().unwrap_or_default() {
+        // What is not UTF-8 is no option's name, and "" matches none.
+        match arg.to_str().unwrap_or("") {
             "--" => after_options = true,
             "-h" | "--help" => return Ok(Parsed::Print(format!("{USAGE}\n"))),
             "-V" | "--version" => {
@@ -260,7 +307,8 @@ fn parse_args() -> Result<Parsed, Exit> {
             "--key-file" => key_file = Some(value("--key-file")?),
             "-m" | "--message" => which = Some(parse_which(value("--message")?)?),
             "-t" | "--terminator" => {
-                terminator = parse_terminator(&utf8(value("--terminator")?, "--terminator")?)?;
+                let kind = utf8(value("--terminator")?, "--terminator")?;
+                terminator = Some(parse_terminator(&kind)?);
             }
             "--max-bytes" => max_bytes = Some(parse_max_bytes(value("--max-bytes")?)?),
             // Guarded like any other input: without the check, a second
@@ -273,15 +321,20 @@ fn parse_args() -> Result<Parsed, Exit> {
         }
     }
 
-    // --uncovered wins if both are given, the same tolerant precedence
-    // the starting-posture flags already use: whichever is checked first.
-    let mode = if uncovered_only {
-        OutputMode::Uncovered
-    } else if report_only {
-        OutputMode::Report
-    } else {
-        OutputMode::Redact
-    };
+    let mode = output_mode(report_only, uncovered_only);
+    let key_given = key.is_some() || key_file.is_some();
+    let ignored = ignored_options(
+        &[
+            ("--report", report_only),
+            ("--uncovered", uncovered_only),
+            ("--message", which.is_some()),
+            ("--terminator", terminator.is_some()),
+            ("--key", key_given),
+            ("--max-bytes", max_bytes.is_some()),
+            ("FILE", input.is_some()),
+        ],
+        show_policy,
+    );
 
     Ok(Parsed::Run(Cli {
         policies,
@@ -292,11 +345,51 @@ fn parse_args() -> Result<Parsed, Exit> {
         mode,
         show_policy,
         which,
-        terminator,
+        terminator: terminator.unwrap_or(Terminator::Cr),
         max_bytes,
         input,
         output,
+        key_given,
+        ignored,
     }))
+}
+
+/// One warning for each option that was given and can do nothing, because of
+/// another one (spec §10.4). `given` says which of them were.
+fn ignored_options(given: &[(&str, bool)], show_policy: bool) -> Vec<String> {
+    let has = |name: &str| given.iter().any(|&(option, was)| option == name && was);
+    if show_policy {
+        return given
+            .iter()
+            .filter(|&&(_, was)| was)
+            .map(|(option, _)| format!("{option} does nothing with --show-policy"))
+            .collect();
+    }
+    let mut ignored = Vec::new();
+    if has("--report") && has("--uncovered") {
+        ignored.push("--report does nothing with --uncovered".to_string());
+    }
+    if has("--terminator") && (has("--report") || has("--uncovered")) {
+        ignored.push("--terminator does nothing with --report or --uncovered".to_string());
+    }
+    ignored
+}
+
+/// True when some action of `policy` is `pseudonym`, the one that reads the
+/// key.
+fn uses_the_key(policy: &Policy) -> bool {
+    let is_pseudonym = |action: &Action| *action == Action::Pseudonym;
+    policy.rules.iter().any(|rule| is_pseudonym(&rule.action))
+        || matches!(&policy.posture, Posture::Reject(action) if is_pseudonym(action))
+        || matches!(&policy.unrecognised, Unrecognised::Apply(action) if is_pseudonym(action))
+}
+
+fn warn(warnings: &[String]) {
+    for warning in warnings {
+        // The output is already written, so a closed standard error is no
+        // reason to fail.
+        let _ = writeln!(std::io::stderr(), "er7-redact: warning: {warning}");
+    }
 }
 
 fn run() -> Result<(), Exit> {
@@ -309,7 +402,9 @@ fn run() -> Result<(), Exit> {
     if cli.show_policy {
         // Deliberately before any input is read, so this works with no
         // FILE argument and never blocks on standard input (spec §10.3).
-        return write_output(cli.output.as_deref(), &policy.to_string());
+        write_output(cli.output.as_deref(), &policy.to_string())?;
+        warn(&cli.ignored);
+        return Ok(());
     }
 
     let text = read_input(cli.input.as_deref(), cli.max_bytes)?;
@@ -333,7 +428,17 @@ fn run() -> Result<(), Exit> {
     write_output(cli.output.as_deref(), &rendered)?;
 
     let policy = redactor.policy();
-    let mut warnings = absent_segments(&policy.rules[built_in..], &payloads);
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "RCA-EXC-2: rules are only appended to the ones the policy started with"
+    )]
+    let added = &policy.rules[built_in..];
+    let mut warnings = cli.ignored;
+    if cli.key_given && !uses_the_key(policy) {
+        warnings
+            .push("the policy has no \"pseudonym\" action, so the key was not used".to_string());
+    }
+    warnings.extend(absent_segments(added, &payloads));
     warnings.extend(misspelled_segments(policy, &payloads));
     if !cli.accept_all && cannot_redact(policy) {
         warnings.push(
@@ -341,11 +446,7 @@ fn run() -> Result<(), Exit> {
                 .to_string(),
         );
     }
-    for warning in warnings {
-        // The output is already written, so a closed standard error is no
-        // reason to fail.
-        let _ = writeln!(std::io::stderr(), "er7-redact: warning: {warning}");
-    }
+    warn(&warnings);
     Ok(())
 }
 
@@ -462,17 +563,20 @@ fn split_input(
     if sources.is_empty() {
         return fail("input contains no HL7 segments");
     }
-    let selected = match which {
+    match which {
         Some(n) if n > sources.len() => {
             return fail(format!(
                 "--message {n}, but the input holds {}",
                 sources.len()
             ));
         }
-        Some(n) => n - 1..n,
-        None => 0..sources.len(),
-    };
-    Ok(selected.map(move |index| (index + 1, sources[index])))
+        _ => {}
+    }
+    let selected: Vec<(usize, &str)> = (1_usize..)
+        .zip(sources)
+        .filter(|(number, _)| which.is_none_or(|which| which == *number))
+        .collect();
+    Ok(selected.into_iter())
 }
 
 /// Redact every payload of the input (spec §10.1).
@@ -822,12 +926,12 @@ fn report(payloads: &[(usize, Payload)], policy: &Policy) -> String {
             }
         };
         let paths: Vec<String> = report.changes.iter().map(|c| c.path.to_string()).collect();
-        let width = paths
-            .iter()
-            .map(String::len)
-            .max()
-            .unwrap_or(0)
-            .clamp(8, 28);
+        // The path column is 8 to 28 characters wide (spec §10.3).
+        let width = match paths.iter().map(String::len).max() {
+            None | Some(..8) => 8,
+            Some(29..) => 28,
+            Some(width) => width,
+        };
         for (path, change) in paths.iter().zip(&report.changes) {
             let _ = writeln!(out, "{path:<width$}  {}", change.action);
         }

@@ -34,8 +34,9 @@ fn main() -> Result<(), er7_core::Error> {
 
     for (index, source) in sources.iter().enumerate() {
         let message = er7_core::parse(source)?;
-        let acknowledged = message.query("MSA-2")?.unwrap_or_default();
-        let code = message.query("MSA-1")?.unwrap_or_default();
+        // An acknowledgment that names no message, or gives no code, prints blank.
+        let acknowledged = message.query("MSA-2")?.unwrap_or(String::new());
+        let code = message.query("MSA-1")?.unwrap_or(String::new());
         let outcome = match code.as_str() {
             "AA" => "accepted",
             "AE" => "rejected: application error",
@@ -45,7 +46,7 @@ fn main() -> Result<(), er7_core::Error> {
         println!(
             "{}. {} acknowledges {acknowledged}: {outcome}",
             index + 1,
-            message.control_id().unwrap_or_default(),
+            message.control_id().as_deref().unwrap_or(""),
         );
         if let Some(text) = message.query("ERR-3.2")? {
             println!("   error: {text}");

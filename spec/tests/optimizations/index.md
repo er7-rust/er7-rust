@@ -47,6 +47,7 @@ Checks always run cheap-first and fail-fast unless `--keep-going` is supplied:
      `README.md` for a directory.
    - `bin/check-cryptography` (when Rust, CI, or site scope applies)
    - `bin/check-arithmetic` (when Rust, site, scripts, or CI scope applies)
+   - `bin/check-benchmarks` (same scopes as `check-links`)
    - `bin/adoption-selftest` (offline registry fixtures when scripts or CI scope applies)
    - `bin/check-release-signers-selftest` (disposable Git repositories and keys when scripts or CI scope applies, including `allowed_signers` changes)
    - `bin/homebrew-formula-selftest --skip-notices`, `bin/winget-manifest-selftest`, `bin/choco-package-selftest`, and `bin/scoop-manifest-selftest` check local archives for script or CI changes. Hosted CI also checks the notices, which require Cargo metadata.

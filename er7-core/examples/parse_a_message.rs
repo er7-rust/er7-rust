@@ -38,10 +38,10 @@ fn main() -> Result<(), er7_core::Error> {
     assert_eq!(message.version().as_deref(), Some("2.5"));
     println!(
         "message: {}^{} {} (HL7 {})",
-        message.message_code().unwrap_or_default(),
-        message.trigger_event().unwrap_or_default(),
-        message.control_id().unwrap_or_default(),
-        message.version().unwrap_or_default(),
+        message.message_code().as_deref().unwrap_or(""),
+        message.trigger_event().as_deref().unwrap_or(""),
+        message.control_id().as_deref().unwrap_or(""),
+        message.version().as_deref().unwrap_or(""),
     );
 
     // A fragment with no header of its own: supply the delimiters yourself.

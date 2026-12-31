@@ -234,6 +234,7 @@ fi
 if [ "$docs" = "true" ] || [ "$site" = "true" ] || [ "$rust" = "true" ] || [ "$scripts" = "true" ] || [ "$ci" = "true" ]; then
 	run_step "trademarks" "$root/bin/check-trademarks"
 	run_step "links" "$root/bin/check-links"
+	run_step "benchmark figures" "$root/bin/check-benchmarks"
 fi
 
 if [ "$rust" = "true" ] || [ "$ci" = "true" ] || [ "$site" = "true" ]; then

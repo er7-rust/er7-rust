@@ -52,7 +52,7 @@ Here are four examples from `samples/adt_a08.er7`.
 | ------- | -------- | ------ |
 | `PID-3[1].1` `PATID1234` | `11a9d74f8a6a54a7` | `pseudonym` |
 | `PID-5` `JONES^WILLIAM^A^III` | `REDACTED^REDACTED^REDACTED^REDACTED` | `replace` |
-| `PID-7` `19610615` | `1961` | `first 4` |
+| `PID-7` `19610615` | `1961` | `year` |
 | `PID-11` `1200 N ELM STREET^^GREENSBORO^NC^27401-1020` | `^^^^` | `clear` |
 
 What did **not** happen matters as much:
@@ -74,7 +74,7 @@ use er7_redact::Action;
 let policy = Policy::accept_all()
     .with("PID-3.1", Action::Pseudonym)?
     .with("PID-5", Action::redacted())?
-    .with("PID-7", Action::First(4))?
+    .with("PID-7", Action::Year)?
     .with("NTE-3", Action::Clear)?;
 ```
 
@@ -90,10 +90,10 @@ The paths are `er7`'s, so everything that notation does works here: `OBX-5`
 covers every `OBX` in the message, `PID-13[2]` names one repetition, and
 `PID-5.1` reaches one component.
 
-The [eight built-in actions](../../spec/03-actions/index.md) are `keep`,
-`clear`, `null`, `replace`, `mask`, `first`, `last`, and `pseudonym`. A
-ninth, [`Action::custom`](../../spec/03-actions/index.md#38-a-caller-supplied-action-d24),
-runs your own function instead, for whatever the eight cannot express.
+The [nine built-in actions](../../spec/03-actions/index.md) are `keep`,
+`clear`, `null`, `replace`, `mask`, `first`, `last`, `year`, and `pseudonym`. A
+tenth, [`Action::custom`](../../spec/03-actions/index.md#38-a-caller-supplied-action-d24),
+runs your own function instead, for whatever the nine cannot express.
 
 ## 4. Starting from the built-in
 
@@ -209,6 +209,8 @@ The command warns about a suspect segment name such as `PDI` when it
 occurs nowhere in the batch. A missing field in a present segment gives
 no warning. It also warns about a segment sent as ` PID` or `pid`, which no
 `PID` rule reaches. Check the report even when standard error is empty.
+It warns, too, about an option that can do nothing, such as `--terminator` with
+`--report`.
 
 ## 8. What this does not do
 

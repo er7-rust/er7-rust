@@ -181,7 +181,7 @@ leaf values. Actions can include replacement text from the policy.
 PID[1]-3[1].1.1   pseudonym
 PID[1]-5[1].1.1   replace REDACTED
 PID[1]-5[1].2.1   replace REDACTED
-PID[1]-7[1].1.1   first 4
+PID[1]-7[1].1.1   year
 PID[1]-13[1].1.1  clear
 PID[1]-13[2].1.1  clear
 ```

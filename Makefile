@@ -19,6 +19,7 @@ help:
 	@echo 'check-links       require every relative Markdown link to resolve'
 	@echo 'check-cryptography  require the inventory to name cryptographic packages'
 	@echo 'check-arithmetic  refuse saturating and wrapping calls in production code'
+	@echo 'check-benchmarks  refuse a published benchmark figure with a wide interval'
 	@echo 'check-containers  enforce Podman container policy invariants (spec §21)'
 	@echo 'check-apt         verify Debian apt packaging configuration and repository checks (spec §19)'
 	@echo 'check-dist        verify cargo-dist configuration and release plans (spec §22)'
@@ -69,6 +70,11 @@ check-cryptography:
 .PHONY: check-arithmetic
 check-arithmetic:
 	@bin/check-arithmetic
+
+# BENCHMARKS.md: no published interval wider than 20% of its estimate.
+.PHONY: check-benchmarks
+check-benchmarks:
+	@bin/check-benchmarks
 
 # spec/containerization-with-podman/images/index.md (rules P1-P10).
 .PHONY: check-containers

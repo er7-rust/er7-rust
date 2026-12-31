@@ -22,14 +22,23 @@ and never lands in a patch
   built-in policy wrote the patient's name out and said nothing. The values
   are still not redacted, and the exit code is still 0; there is now a line on
   standard error.
-- **The built-in `first 4` date rules keep the year only of a year-first
-  date**, and the documentation now says so: `06151961` keeps `0615`. The
-  behaviour is unchanged; use `clear` for senders that write dates another way
-  (`er7-redact` spec §15, T16).
+- **`er7-redact`: the built-in policy no longer keeps the month and day of a
+  date that is not written year-first.** `first 4` kept `0615` of
+  `06151961`. A new `year` action keeps the year of a year-first date and
+  clears anything else, and the built-in date rules use it. Breaking:
+  `Action` has a new variant, and reports now say `year`. A policy file that
+  says `first 4` behaves as before, so change those lines to `year`.
 - **`er7`:** `--help` and the specification say that `--query --raw` writes
   control characters as they are.
 - **The query and redaction benchmark figures of 2026-12-27 are withdrawn.**
-  They were measured on a busy machine.
+  They were measured on a busy machine. `bin/check-benchmarks` now fails on a
+  published interval wider than 20% of its estimate.
+- **`er7-redact`: the command warns about an option that does nothing**, such
+  as `--terminator` with `--report`, or a key that no action uses. The output
+  and the exit code are as before.
+- Every library and binary denies the checked-arithmetic lints outside tests
+  (RCA-ENF-1), and `clippy.toml` bans `unwrap_or_default` and `clamp`
+  (RCA-ENF-2). No behaviour changes.
 - CI and `bin/ci-local` run `bin/check-arithmetic`, which refuses saturating,
   wrapping, and overflowing calls in production code. A change to a tutorial
   that a test includes now runs that test. `bin/ci-local --full` says when it

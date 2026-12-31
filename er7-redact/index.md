@@ -129,7 +129,7 @@ A policy is an ordered list of rules — an HL7 path and an action:
 let policy = Policy::accept_all()
     .with("PID-3.1", Action::Pseudonym)?   // stable stand-in, so messages still join
     .with("PID-5", Action::redacted())?    // REDACTED^REDACTED
-    .with("PID-7", Action::First(4))?      // 19610615 → 1961
+    .with("PID-7", Action::Year)?          // 19610615 → 1961
     .with("PID-11", Action::Clear)?        // ^^^^
     .with("PID-19", Action::Null)?;        // "" — tell the receiver to clear its copy
 let mut example = er7::parse(text)?;
@@ -143,7 +143,7 @@ request:
 ```
 PID-3.1  pseudonym
 PID-5    replace REDACTED
-PID-7    first 4       # keeps the year of a year-first date
+PID-7    year          # a birth date reduced to its year
 PID-11   clear
 PID-19   null
 ```
@@ -179,7 +179,7 @@ unrecognised  refuse
 | **Keeps absent, empty, and null apart** | An empty field stays empty — writing `REDACTED` into it would invent a value. An explicit `""` stays null — overwriting it would turn "clear this" into a value. |
 | **Never creates a position** | A rule for a field the message does not carry does nothing, rather than padding the segment out to reach it. |
 | **Cannot corrupt the message** | Replacement text goes in escaped, so a `\|` in a placeholder can never split a field. |
-| **Eight built-in actions, plus a caller-supplied ninth** | `keep`, `clear`, `null`, `replace`, `mask`, `first`, `last`, `pseudonym` — or `Action::custom` for a real MAC, a lookup table, or a date shift. |
+| **Nine built-in actions, plus your own** | `keep`, `clear`, `null`, `replace`, `mask`, `first`, `last`, `year`, `pseudonym` — or `Action::custom` for a real MAC, a lookup table, or a date shift. |
 | **Sweeps for repeated known values** | By default, a qualifying whole-word match can change an entire note. The sweep uses `replace REDACTED` for `first` and `last` rules. Short values, adjacent letters, and different Unicode spellings can leave a note untouched. See the [worked examples](docs/policies/index.md#values-found-elsewhere). |
 | **Finds what a policy is missing** | `--uncovered` (or `Redactor::uncovered`) lists unnamed text positions in the input, including those a sweep or rejecting default can change. |
 | **Stable pseudonyms** | The same identifier maps the same way in every message redacted with the same key, so a redacted export is still joinable. |

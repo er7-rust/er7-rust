@@ -27,6 +27,36 @@
 //! International and their use of these trademarks does not constitute an
 //! endorsement by HL7.
 #![forbid(unsafe_code)]
+// spec/rust-checked-arithmetic, RCA-ENF-1. Test code is exempt (RCA-EXC-5).
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::arithmetic_side_effects,
+        clippy::integer_division,
+        clippy::modulo_arithmetic,
+        clippy::default_numeric_fallback,
+        clippy::as_conversions,
+        clippy::cast_lossless,
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        clippy::cast_precision_loss,
+        clippy::cast_sign_loss,
+        clippy::checked_conversions,
+        clippy::float_arithmetic,
+        clippy::float_cmp,
+        clippy::lossy_float_literal,
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::string_slice,
+        clippy::unreachable,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::allow_attributes,
+        clippy::allow_attributes_without_reason
+    )
+)]
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
@@ -397,22 +427,24 @@ fn execute() -> Result<(), Exit> {
     if sources.is_empty() {
         return fail("input contains no HL7 segments");
     }
-    let selected = match cli.which {
+    match cli.which {
         Some(n) if n > sources.len() => {
             return fail(format!(
                 "--message {n}, but the input holds {}",
                 sources.len()
             ));
         }
-        Some(n) => n - 1..n,
-        None => 0..sources.len(),
-    };
+        _ => {}
+    }
 
-    let mut messages = Vec::with_capacity(selected.len());
-    for index in selected {
-        match er7::parse(sources[index]) {
+    let mut messages = Vec::new();
+    for (number, source) in (1_usize..).zip(&sources) {
+        if cli.which.is_some_and(|which| which != number) {
+            continue;
+        }
+        match er7::parse(source) {
             Ok(message) => messages.push(message),
-            Err(e) => return fail(format!("message {}: {e}", index + 1)),
+            Err(e) => return fail(format!("message {number}: {e}")),
         }
     }
 
@@ -589,30 +621,39 @@ fn outline(messages: &[Message], raw: bool, limit: u64) -> Result<String, Exit> 
     let mut out = String::new();
     let mut remaining = limit;
     let mut charge = |bytes: usize| {
-        remaining = remaining
-            .checked_sub(bytes as u64)
+        remaining = u64::try_from(bytes)
+            .ok()
+            .and_then(|bytes| remaining.checked_sub(bytes))
             .ok_or_else(|| Exit::Failed(format!("outline exceeds --max-outline-bytes {limit}")))?;
         Ok::<(), Exit>(())
     };
-    for (index, message) in messages.iter().enumerate() {
+    for (number, message) in (1_usize..).zip(messages) {
         if messages.len() > 1 {
-            let gap = if index == 0 { "" } else { "\n" };
-            let heading = format!("{gap}# message {}{}\n", index + 1, describe(message));
+            let gap = if number == 1 { "" } else { "\n" };
+            let heading = format!("{gap}# message {number}{}\n", describe(message));
             charge(heading.len())?;
             out.push_str(&heading);
         }
         let segments = rows(message, raw);
-        let width = segments
+        let widest = segments
             .iter()
             .flat_map(|segment| {
-                segment
-                    .fields
-                    .iter()
-                    .map(|(suffix, _)| segment.width + suffix.len())
+                segment.fields.iter().map(|(suffix, _)| {
+                    #[expect(
+                        clippy::arithmetic_side_effects,
+                        reason = "RCA-EXC-2: both are lengths of strings held in memory"
+                    )]
+                    let width = segment.width + suffix.len();
+                    width
+                })
             })
-            .max()
-            .unwrap_or(0)
-            .clamp(8, 28);
+            .max();
+        // The column is 8 to 28 characters wide (spec §12.3).
+        let width = match widest {
+            None | Some(..8) => 8,
+            Some(29..) => 28,
+            Some(width) => width,
+        };
 
         for segment in segments {
             // The suffix is ASCII. Alignment counts characters, the budget counts bytes.
@@ -665,23 +706,35 @@ fn rows(message: &Message, raw: bool) -> Vec<SegmentRows> {
         let (total, _) = counts
             .entry(segment.name.as_str())
             .or_insert((0usize, 0usize));
-        *total += 1;
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "RCA-EXC-2: it counts segments held in a Vec"
+        )]
+        {
+            *total += 1;
+        }
     }
     let mut segments = Vec::new();
     for segment in &message.segments {
+        // Every name was counted above, so this finds its entry.
         let (total, occurrence) = counts
-            .get_mut(segment.name.as_str())
-            .expect("segment counted above");
+            .entry(segment.name.as_str())
+            .or_insert((0usize, 0usize));
         let name = label_name(&segment.name);
         let prefix = if *total > 1 {
-            *occurrence += 1;
+            #[expect(
+                clippy::arithmetic_side_effects,
+                reason = "RCA-EXC-2: it counts segments held in a Vec"
+            )]
+            {
+                *occurrence += 1;
+            }
             format!("{name}[{occurrence}]")
         } else {
             name
         };
         let mut rows = Vec::new();
-        for (index, field) in segment.fields.iter().enumerate() {
-            let number = index + 1;
+        for (number, field) in (1_usize..).zip(&segment.fields) {
             let label = format!("-{number}");
             // A header's first two fields are the delimiters themselves.
             if segment.is_header() && number <= 2 {
@@ -697,11 +750,11 @@ fn rows(message: &Message, raw: bool) -> Vec<SegmentRows> {
             match field.repetitions.as_slice() {
                 [only] => push_repetition(&mut rows, label, only, message, raw),
                 many => {
-                    for (index, repetition) in many.iter().enumerate() {
+                    for (number, repetition) in (1_usize..).zip(many) {
                         if repetition.is_empty() {
                             continue;
                         }
-                        let label = format!("{label}[{}]", index + 1);
+                        let label = format!("{label}[{number}]");
                         push_repetition(&mut rows, label, repetition, message, raw);
                     }
                 }
@@ -737,11 +790,11 @@ fn push_repetition(
     match repetition.components.as_slice() {
         [only] if only.subcomponents.len() <= 1 => push_component(rows, label, only, message, raw),
         many => {
-            for (index, component) in many.iter().enumerate() {
+            for (number, component) in (1_usize..).zip(many) {
                 if component.is_empty() {
                     continue;
                 }
-                let label = format!("{label}.{}", index + 1);
+                let label = format!("{label}.{number}");
                 push_component(rows, label, component, message, raw);
             }
         }
@@ -758,11 +811,11 @@ fn push_component(
     match component.subcomponents.as_slice() {
         [only] => rows.push((label, leaf(only, message, raw))),
         many => {
-            for (index, subcomponent) in many.iter().enumerate() {
+            for (number, subcomponent) in (1_usize..).zip(many) {
                 if subcomponent.is_empty() {
                     continue;
                 }
-                let label = format!("{label}.{}", index + 1);
+                let label = format!("{label}.{number}");
                 rows.push((label, leaf(subcomponent, message, raw)));
             }
         }

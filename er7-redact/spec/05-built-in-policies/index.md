@@ -66,7 +66,7 @@ list of what accepting by default still means in practice.
 | `PID-4.1` | Alternate patient ID | `pseudonym` | as `PID-3.1` |
 | `PID-5` | Patient name | `replace REDACTED` | a blank name reads as a parsing bug; a placeholder does not |
 | `PID-6` | Mother's maiden name | `replace REDACTED` | a classic knowledge-based authenticator |
-| `PID-7` | Date of birth | `first 4` | the year is usually what a test needs; the day is what identifies. Only a year-first value is reduced to its year ([§3.1](../03-actions/index.md)) |
+| `PID-7` | Date of birth | `year` | the year is usually what a test needs; the day is what identifies. A value not written year-first is cleared ([§3.9](../03-actions/index.md#39-the-year-of-a-date)) |
 | `PID-9` | Patient alias | `replace REDACTED` | as `PID-5` |
 | `PID-11` | Patient address | `clear` | no placeholder is meaningful for an address |
 | `PID-12` | County code | `clear` | geography narrows a population fast |
@@ -77,7 +77,7 @@ list of what accepting by default still means in practice.
 | `PID-20` | Driver's licence number | `clear` | as `PID-19` |
 | `PID-21.1` | Mother's identifier | `pseudonym` | identifies a second person |
 | `PID-23` | Birth place | `clear` | as `PID-12` |
-| `PID-29` | Death date and time | `first 4` | as `PID-7` |
+| `PID-29` | Death date and time | `year` | as `PID-7` |
 | `PID-40` | Patient telecommunication information | `clear` | directly contactable (v2.7+) |
 
 ### NK1 — next of kin
@@ -90,7 +90,7 @@ list of what accepting by default still means in practice.
 | `NK1-6` | Business phone number | `clear` |
 | `NK1-12.1` | Next of kin's employee number | `pseudonym` |
 | `NK1-13` | Organization name | `replace REDACTED` |
-| `NK1-16` | Date/time of birth | `first 4` |
+| `NK1-16` | Date/time of birth | `year` |
 | `NK1-26` | Mother's maiden name | `replace REDACTED` |
 | `NK1-30` | Contact person's name | `replace REDACTED` |
 | `NK1-31` | Contact person's telephone number | `clear` |
@@ -111,8 +111,8 @@ list of what accepting by default still means in practice.
 | `PV1-9` | Consulting doctor | `replace REDACTED` |
 | `PV1-17` | Admitting doctor | `replace REDACTED` |
 | `PV1-19.1` | Visit number | `pseudonym` |
-| `PV1-44` | Admit date/time | `first 4` |
-| `PV1-45` | Discharge date/time | `first 4` |
+| `PV1-44` | Admit date/time | `year` |
+| `PV1-45` | Discharge date/time | `year` |
 | `PV1-50.1` | Alternate visit ID | `pseudonym` |
 | `PV1-52` | Other healthcare provider | `replace REDACTED` |
 
@@ -130,7 +130,7 @@ most often objected to in a shared message.
 | `GT1-5` | Guarantor address | `clear` |
 | `GT1-6` | Guarantor home phone | `clear` |
 | `GT1-7` | Guarantor business phone | `clear` |
-| `GT1-8` | Guarantor date of birth | `first 4` |
+| `GT1-8` | Guarantor date of birth | `year` |
 | `GT1-12` | Guarantor SSN | `clear` |
 | `GT1-16` | Guarantor employer name | `replace REDACTED` |
 | `GT1-17` | Guarantor employer address | `clear` |
@@ -147,7 +147,7 @@ most often objected to in a shared message.
 | Path | Field | Action |
 | ---- | ----- | ------ |
 | `IN1-16` | Name of insured | `replace REDACTED` |
-| `IN1-18` | Insured's date of birth | `first 4` |
+| `IN1-18` | Insured's date of birth | `year` |
 | `IN1-19` | Insured's address | `clear` |
 | `IN1-36` | Policy number | `pseudonym` |
 | `IN1-49.1` | Insured's ID number | `pseudonym` |
@@ -265,17 +265,16 @@ is a list of positions someone wrote down. It is not:
   before trusting any policy, including this one;
 - **proof against inference.** A rare diagnosis, a timestamp, and a
   facility identify a patient with no name at all;
-- **an age rule.** `first 4` keeps the year of a birth date (`PID-7`,
+- **an age rule.** `year` keeps the year of a birth date (`PID-7`,
   `NK1-16`, `GT1-8`, `IN1-18`) whatever the patient's age. A year that shows
   someone is over 89 is itself identifying (the US HIPAA Safe Harbor
   method, for one, requires such ages to be aggregated), and the crate does
   no date arithmetic. Add a `clear` rule for those positions where such
   patients can appear;
-- **date parsing.** `first 4` leaves the year only of a date written
-  year-first. `06151961` keeps its month and day
-  ([§3.1](../03-actions/index.md)). Use `clear` for senders that may write
-  dates another way;
-- **leak-free by construction.** `Mask` preserves length. `First(4)` on a
+- **date parsing.** `year` reads only as much of a date as it needs to find
+  the year of one written year-first, and clears anything else
+  ([§3.9](../03-actions/index.md#39-the-year-of-a-date));
+- **leak-free by construction.** `Mask` preserves length. `Year` on a
   birth date preserves the year. `Pseudonym` preserves *equality*, which
   is the whole point of it and is also what makes a frequency analysis
   possible ([§7.3](../07-pseudonyms/index.md)).

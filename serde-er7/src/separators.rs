@@ -194,7 +194,8 @@ impl<'de> Visitor<'de> for SeparatorsVisitor {
             return Err(de::Error::invalid_length(5, &SEQUENCE));
         };
         if seq.next_element::<de::IgnoredAny>()?.is_some() {
-            return Err(de::Error::invalid_length(FIELDS.len() + 1, &SEQUENCE));
+            const ONE_TOO_MANY: usize = FIELDS.len() + 1;
+            return Err(de::Error::invalid_length(ONE_TOO_MANY, &SEQUENCE));
         }
         let [field, component, repetition, escape, subcomponent] = delimiters;
         build_separators(er7::Separators {

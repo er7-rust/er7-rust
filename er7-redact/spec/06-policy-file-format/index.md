@@ -67,6 +67,7 @@ accept
 | `mask C` | `Mask(C)` | `C` is one character |
 | `first N` | `First(N)` | `N` is a non-negative integer |
 | `last N` | `Last(N)` | as `first` |
+| `year` | `Year` | no argument ([§3.9](../03-actions/index.md#39-the-year-of-a-date)) |
 | `pseudonym` | `Pseudonym` | |
 
 Action names are matched **case-insensitively** (`CLEAR` and `clear` are

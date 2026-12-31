@@ -438,7 +438,7 @@ fn parse_known_values(argument: &str) -> Result<bool, Error> {
 /// // Redact what is listed...
 /// let listed = Policy::accept_all()
 ///     .with("PID-5", Action::redacted())?
-///     .with("PID-7", Action::First(4))?;
+///     .with("PID-7", Action::Year)?;
 ///
 /// // ...or redact everything that is not.
 /// let everything_else = Policy::reject_all().with("MSH", Action::Keep)?;
@@ -606,7 +606,7 @@ impl Policy {
             ("PID-4.1", Action::Pseudonym),
             ("PID-5", Action::redacted()),
             ("PID-6", Action::redacted()),
-            ("PID-7", Action::First(4)),
+            ("PID-7", Action::Year),
             ("PID-9", Action::redacted()),
             ("PID-11", Action::Clear),
             ("PID-12", Action::Clear),
@@ -617,7 +617,7 @@ impl Policy {
             ("PID-20", Action::Clear),
             ("PID-21.1", Action::Pseudonym),
             ("PID-23", Action::Clear),
-            ("PID-29", Action::First(4)),
+            ("PID-29", Action::Year),
             ("PID-40", Action::Clear),
             // NK1 — next of kin.
             ("NK1-2", Action::redacted()),
@@ -626,7 +626,7 @@ impl Policy {
             ("NK1-6", Action::Clear),
             ("NK1-12.1", Action::Pseudonym),
             ("NK1-13", Action::redacted()),
-            ("NK1-16", Action::First(4)),
+            ("NK1-16", Action::Year),
             ("NK1-26", Action::redacted()),
             ("NK1-30", Action::redacted()),
             ("NK1-31", Action::Clear),
@@ -643,8 +643,8 @@ impl Policy {
             ("PV1-9", Action::redacted()),
             ("PV1-17", Action::redacted()),
             ("PV1-19.1", Action::Pseudonym),
-            ("PV1-44", Action::First(4)),
-            ("PV1-45", Action::First(4)),
+            ("PV1-44", Action::Year),
+            ("PV1-45", Action::Year),
             ("PV1-50.1", Action::Pseudonym),
             ("PV1-52", Action::redacted()),
             // GT1 — guarantor.
@@ -654,7 +654,7 @@ impl Policy {
             ("GT1-5", Action::Clear),
             ("GT1-6", Action::Clear),
             ("GT1-7", Action::Clear),
-            ("GT1-8", Action::First(4)),
+            ("GT1-8", Action::Year),
             ("GT1-12", Action::Clear),
             ("GT1-16", Action::redacted()),
             ("GT1-17", Action::Clear),
@@ -667,7 +667,7 @@ impl Policy {
             ("GT1-56", Action::Clear),
             // IN1 — insurance.
             ("IN1-16", Action::redacted()),
-            ("IN1-18", Action::First(4)),
+            ("IN1-18", Action::Year),
             ("IN1-19", Action::Clear),
             ("IN1-36", Action::Pseudonym),
             ("IN1-49.1", Action::Pseudonym),
@@ -685,6 +685,10 @@ impl Policy {
             ("MRG-6.1", Action::Pseudonym),
             ("MRG-7", Action::redacted()),
         ];
+        #[expect(
+            clippy::expect_used,
+            reason = "RCA-EXC-2: every path is a literal above, and a test builds the policy"
+        )]
         let rules = table
             .iter()
             .map(|(path, action)| {
@@ -738,10 +742,14 @@ impl Policy {
     /// caller can cause.
     #[must_use]
     pub fn all_but_the_header() -> Policy {
-        Policy::reject_all()
+        #[expect(
+            clippy::expect_used,
+            reason = "RCA-EXC-2: the path is a literal, and a test builds the policy"
+        )]
+        let kept = Policy::reject_all()
             .with("MSH", Action::Keep)
-            .expect("built-in paths are well-formed")
-            .on_unrecognised(Unrecognised::Refuse)
+            .expect("built-in paths are well-formed");
+        kept.on_unrecognised(Unrecognised::Refuse)
     }
 
     /// Add a rule, for building a policy in one expression.
@@ -845,8 +853,7 @@ impl Policy {
     pub fn parse(text: &str) -> Result<Policy, Error> {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let mut policy = Policy::accept_all().on_unrecognised(Unrecognised::Refuse);
-        for (index, line) in text.lines().enumerate() {
-            let number = index + 1;
+        for (number, line) in (1_usize..).zip(text.lines()) {
             // Before the comment goes, since it could hide a rule (D28).
             one_line(line).map_err(|e| Error::BadPolicy(format!("policy line {number}: {e}")))?;
             // A `#` starts a comment wherever it appears, so replacement
@@ -1002,12 +1009,12 @@ impl fmt::Display for Policy {
     ///
     /// let policy = Policy::accept_all()
     ///     .with("PID-5", Action::redacted())?
-    ///     .with("PID-7", Action::First(4))?
+    ///     .with("PID-7", Action::Year)?
     ///     .posture(er7_redact::Posture::Reject(Action::Clear));
     ///
     /// assert_eq!(policy.to_string(), "\
     /// PID-5  replace REDACTED
-    /// PID-7  first 4
+    /// PID-7  year
     ///
     /// reject        clear
     /// unrecognised  pass

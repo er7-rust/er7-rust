@@ -732,6 +732,14 @@ and saturation never are.
   allow_attributes_without_reason = "deny"
   ```
 
+  A workspace MAY instead deny the same lints at the root of each library and binary, so that test code is exempt
+  (RCA-EXC-5) while `cargo clippy --all-targets` still checks all production code:
+
+  ```rust
+  #![cfg_attr(not(test), deny(clippy::arithmetic_side_effects, /* ... the list above */))]
+  ```
+
+  This workspace does that. Examples, tests, and benchmark targets are not covered.
 - **RCA-ENF-2. Disallowed methods and types.** The workspace MUST ban what bypasses checking, in `clippy.toml`:
 
   ```toml

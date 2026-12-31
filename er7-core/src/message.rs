@@ -976,8 +976,8 @@ impl Message {
             ));
         }
 
-        for (seg_index, segment) in self.segments.iter().enumerate() {
-            check_not_blank(segment, seg_index, &self.separators)?;
+        for (number, segment) in (1_usize..).zip(&self.segments) {
+            check_not_blank(segment, number, &self.separators)?;
             if segment.name.is_empty()
                 || segment
                     .name
@@ -986,8 +986,7 @@ impl Message {
             {
                 return Err(ValidationError::new(format!(
                     "segment {} has an invalid name {:?}",
-                    seg_index + 1,
-                    segment.name
+                    number, segment.name
                 )));
             }
             // Checked above for the first segment, so this finds later ones.
@@ -996,20 +995,19 @@ impl Message {
                 && single_raw(field) != Some(field_sep)
             {
                 return Err(ValidationError::new(format!(
-                    "header segment {} field 1 does not match message.separators.field",
-                    seg_index + 1
+                    "header segment {number} field 1 does not match message.separators.field"
                 )));
             }
-            for (field_index, field) in segment.fields.iter().enumerate() {
+            for (field_number, field) in (1_usize..).zip(&segment.fields) {
                 // Fields 1 and 2 of the first header, and field 1 of a
                 // later one, were checked above.
-                let checked = (seg_index == 0 && field_index < 2)
-                    || (segment.is_header() && field_index == 0);
+                let checked = (number == 1 && field_number <= 2)
+                    || (segment.is_header() && field_number == 1);
                 if checked {
                     continue;
                 }
-                if segment.is_header() && field_index == 1 {
-                    check_later_header_encoding(field, seg_index, &self.separators)?;
+                if segment.is_header() && field_number == 2 {
+                    check_later_header_encoding(field, number, &self.separators)?;
                     continue;
                 }
                 for repetition in &field.repetitions {
@@ -1025,9 +1023,7 @@ impl Message {
                             }) {
                                 return Err(ValidationError::new(format!(
                                     "subcomponent at {}-{} contains unescaped structural character {:?}",
-                                    segment.name,
-                                    field_index + 1,
-                                    bad
+                                    segment.name, field_number, bad
                                 )));
                             }
                         }
@@ -1042,7 +1038,7 @@ impl Message {
 /// Refuse a segment whose line `parse` would drop as blank (spec §4.1).
 fn check_not_blank(
     segment: &Segment,
-    seg_index: usize,
+    number: usize,
     separators: &Separators,
 ) -> Result<(), ValidationError> {
     // An empty name is reported as an invalid name instead. The name starts
@@ -1051,8 +1047,7 @@ fn check_not_blank(
     let blank_name = !segment.name.is_empty() && segment.name.trim().is_empty();
     if blank_name && segment.to_er7(separators).trim().is_empty() {
         return Err(ValidationError::new(format!(
-            "segment {} would be dropped as a blank line",
-            seg_index + 1
+            "segment {number} would be dropped as a blank line"
         )));
     }
     Ok(())
@@ -1062,14 +1057,13 @@ fn check_not_blank(
 /// delimiters but must be absent or one string on one line.
 fn check_later_header_encoding(
     field: &Field,
-    seg_index: usize,
+    number: usize,
     separators: &Separators,
 ) -> Result<(), ValidationError> {
     let breaks = |c| c == '\r' || c == '\n' || c == separators.field;
     if !field.repetitions.is_empty() && single_raw(field).is_none_or(|raw| raw.contains(breaks)) {
         return Err(ValidationError::new(format!(
-            "header segment {} field 2 is not one literal value",
-            seg_index + 1
+            "header segment {number} field 2 is not one literal value"
         )));
     }
     Ok(())

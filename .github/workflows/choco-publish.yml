@@ -35,6 +35,7 @@ jobs:
       commit: ${{ steps.tag.outputs.commit }}
       tag: ${{ steps.tag.outputs.tag }}
       version: ${{ steps.tag.outputs.version }}
+      tools: ${{ steps.tag.outputs.tools }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -75,6 +76,8 @@ jobs:
             echo "commit=$commit"
             echo "tag=$tag"
             echo "version=$RELEASE_VERSION"
+            # The build job takes its packaging tools from this one commit.
+            echo "tools=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
 
   build:
@@ -92,7 +95,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: main
+          ref: ${{ needs.verify.outputs.tools }}
           path: tools
           persist-credentials: false
       - name: write package files from the release archives

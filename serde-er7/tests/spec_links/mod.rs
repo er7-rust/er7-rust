@@ -16,7 +16,7 @@ fn specification_links_in_rustdoc_resolve() {
         let path = entry.unwrap().path();
         let source = std::fs::read_to_string(&path).unwrap();
         for target in source.split("](").skip(1) {
-            let target = target.split(')').next().unwrap_or_default();
+            let target = target.split(')').next().unwrap_or("");
             assert!(
                 !target.starts_with("../"),
                 "{}: relative link {target}",

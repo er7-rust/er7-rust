@@ -156,14 +156,28 @@ pub fn split_messages(text: &str) -> Vec<&str> {
         if kind != Line::Body
             && let Some(span) = current.take()
         {
+            #[expect(
+                clippy::string_slice,
+                reason = "RCA-EXC-2: a span runs from the start of a line of text to the end of one"
+            )]
             messages.push(&text[span]);
         }
         if !envelope {
+            #[expect(
+                clippy::arithmetic_side_effects,
+                reason = "RCA-EXC-2: a line at start lies inside text"
+            )]
             let end = start + line.len();
             current.get_or_insert(start..end).end = end;
         }
     }
-    messages.extend(current.map(|span| &text[span]));
+    #[expect(
+        clippy::string_slice,
+        reason = "RCA-EXC-2: a span runs from the start of a line of text to the end of one"
+    )]
+    {
+        messages.extend(current.map(|span| &text[span]));
+    }
     messages
 }
 
@@ -183,7 +197,7 @@ enum Line {
 /// field separator in use, is a local segment rather than a header declaring
 /// a new set (spec §9.2).
 fn is_local(line: &str, latest: char) -> bool {
-    let mut rest = line[segment_name(line).len()..].chars();
+    let mut rest = after_segment_name(line).chars();
     let Some(separator) = rest.next() else {
         return false;
     };
@@ -216,7 +230,7 @@ impl Boundaries {
 
     fn classify(&mut self, line: &str) -> Line {
         let name = segment_name(line);
-        let mut after = line[name.len()..].chars();
+        let mut after = after_segment_name(line).chars();
         let separator = after.next();
         let active = self.active();
         match name {
@@ -246,7 +260,7 @@ impl Boundaries {
             }
             "BTS" => {
                 // A bare trailer, or no header yet to say what separates.
-                if line[name.len()..].trim().is_empty()
+                if after_segment_name(line).trim().is_empty()
                     || active.is_none()
                     || separator == active
                     || separator == self.batch
@@ -259,7 +273,7 @@ impl Boundaries {
                 }
             }
             "FTS" => {
-                if line[name.len()..].trim().is_empty()
+                if after_segment_name(line).trim().is_empty()
                     || active.is_none()
                     || separator == active
                     || separator == self.file
@@ -421,10 +435,13 @@ impl<R: BufRead> Iterator for MessageReader<R> {
                 }
                 None => current = Some(line),
                 Some(mut acc) => {
-                    if self
-                        .max_message_bytes
-                        .is_some_and(|max| acc.len() + 1 + line.len() > max)
-                    {
+                    if self.max_message_bytes.is_some_and(|max| {
+                        // A total too large to count is over the limit.
+                        acc.len()
+                            .checked_add(line.len())
+                            .and_then(|total| total.checked_add(1))
+                            .is_none_or(|total| total > max)
+                    }) {
                         self.done_reading = true;
                         return Some(Err(message_too_large()));
                     }
@@ -463,11 +480,21 @@ fn read_raw_line<R: BufRead>(
         }
         let found = available.iter().position(|&b| b == b'\r' || b == b'\n');
         let take = found.unwrap_or(available.len());
-        if max_bytes.is_some_and(|max| buf.len() + take > max) {
+        // A total too large to count is over the limit.
+        if max_bytes.is_some_and(|max| buf.len().checked_add(take).is_none_or(|total| total > max))
+        {
             return Err(message_too_large());
         }
+        #[expect(
+            clippy::indexing_slicing,
+            reason = "RCA-EXC-2: take is a position in available, or its length"
+        )]
         buf.extend_from_slice(&available[..take]);
         if found.is_some() {
+            #[expect(
+                clippy::arithmetic_side_effects,
+                reason = "RCA-EXC-2: take is a position in available here"
+            )]
             reader.consume(take + 1);
             return Ok(true);
         }
@@ -489,10 +516,14 @@ fn strip_bom(text: &str) -> &str {
 /// keeps a local segment such as `BTSX` from being read as the batch
 /// trailer `BTS`.
 fn segment_name(line: &str) -> &str {
-    let end = line
-        .find(|c: char| !c.is_alphanumeric())
-        .unwrap_or(line.len());
-    &line[..end]
+    line.split_once(|c: char| !c.is_alphanumeric())
+        .map_or(line, |(name, _)| name)
+}
+
+/// What follows the [`segment_name`] of a line: the field separator, if the
+/// line has one, and the fields.
+fn after_segment_name(line: &str) -> &str {
+    line.trim_start_matches(char::is_alphanumeric)
 }
 
 /// Every non-blank line of `text`, as (byte offset, line).
@@ -506,7 +537,13 @@ fn segment_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
         let start = offset;
         // Each separator is one byte. The empty line between CR and LF
         // advances the offset too, keeping slices aligned with the input.
-        offset += line.len() + 1;
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "RCA-EXC-2: offsets run to one past the end of text at most"
+        )]
+        {
+            offset += line.len() + 1;
+        }
         (!line.trim().is_empty()).then_some((start, line))
     })
 }

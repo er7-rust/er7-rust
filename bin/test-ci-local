@@ -172,6 +172,26 @@ if "$root/bin/check-arithmetic" "$tmpdir/no-such-root" >/dev/null 2>&1; then
 	fail "check-arithmetic passed with no source to read"
 fi
 
+# bin/check-benchmarks refuses a figure whose interval is too wide to mean much.
+benchmarks="$tmpdir/benchmarks"
+mkdir -p "$benchmarks"
+# shellcheck disable=SC2016 # the backticks are Markdown
+printf '| `a` | 981 µs [900 – 1,096] |\n| `b` | 2.32 µs [2.29 – 2.36] |\n' >"$benchmarks/BENCHMARKS.md"
+"$root/bin/check-benchmarks" "$benchmarks" >/dev/null || fail "check-benchmarks rejected a 20% interval"
+# shellcheck disable=SC2016
+printf '| `c` | 491 µs [329 – 671] |\n' >>"$benchmarks/BENCHMARKS.md"
+if "$root/bin/check-benchmarks" "$benchmarks" >/dev/null 2>&1; then
+	fail "check-benchmarks passed an interval 70% as wide as its estimate"
+fi
+printf '| x | about 3 µs [2 – 4] |\n| y | fast [2.0 – 2.1] |\n' >"$benchmarks/BENCHMARKS.md"
+if "$root/bin/check-benchmarks" "$benchmarks" >/dev/null 2>&1; then
+	fail "check-benchmarks passed an interval with no estimate"
+fi
+printf 'No figures.\n' >"$benchmarks/BENCHMARKS.md"
+if "$root/bin/check-benchmarks" "$benchmarks" >/dev/null 2>&1; then
+	fail "check-benchmarks passed a file with nothing to check"
+fi
+
 # 2. bin/ci-local --list tests.
 list_smoke=$(CARGO_NEXTEST=0 "$root/bin/ci-local" --list)
 assert_contains "$list_smoke" "[trademarks]" "list smoke trademarks"
@@ -238,6 +258,7 @@ EOF
 cp "$doc_repo/bin/check-dist" "$doc_repo/bin/check-dist-selftest"
 cp "$doc_repo/bin/check-apt" "$doc_repo/bin/adoption-selftest"
 cp "$doc_repo/bin/check-apt" "$doc_repo/bin/check-arithmetic"
+cp "$doc_repo/bin/check-apt" "$doc_repo/bin/check-benchmarks"
 cp "$doc_repo/bin/check-apt" "$doc_repo/bin/check-release-signers-selftest"
 cat >"$doc_repo/bin/homebrew-formula-selftest" <<'EOF'
 #!/bin/sh
@@ -375,6 +396,7 @@ cp "$doc_repo/bin/check-cryptography" "$kache_repo/bin/check-cryptography"
 cp "$doc_repo/bin/check-containers" "$kache_repo/bin/check-containers"
 cp "$doc_repo/bin/check-apt" "$kache_repo/bin/check-apt"
 cp "$doc_repo/bin/check-arithmetic" "$kache_repo/bin/check-arithmetic"
+cp "$doc_repo/bin/check-benchmarks" "$kache_repo/bin/check-benchmarks"
 cp "$doc_repo/bin/adoption-selftest" "$kache_repo/bin/adoption-selftest"
 cp "$doc_repo/bin/check-release-signers-selftest" "$kache_repo/bin/check-release-signers-selftest"
 cp "$doc_repo/bin/homebrew-formula-selftest" "$kache_repo/bin/homebrew-formula-selftest"

@@ -102,14 +102,12 @@ impl Path {
         let mut rest = text;
         let bad = |detail: &str| Error::BadPath(format!("{text:?}: {detail}"));
 
-        let end = rest
-            .find(|c: char| !c.is_ascii_alphanumeric())
-            .unwrap_or(rest.len());
-        let segment = rest[..end].to_string();
+        let (segment, after) = split_run(rest, |c| c.is_ascii_alphanumeric());
+        let segment = segment.to_string();
         if segment.is_empty() {
             return Err(bad("expected a segment name"));
         }
-        rest = &rest[end..];
+        rest = after;
         let segment_occurrence = take_occurrence(&mut rest, text)?;
 
         if rest.is_empty() {
@@ -122,10 +120,10 @@ impl Path {
                 subcomponent: None,
             });
         }
-        if !rest.starts_with(['-', '.']) {
+        let Some(after) = rest.strip_prefix(['-', '.']) else {
             return Err(bad("expected '-' or '.' after the segment name"));
-        }
-        rest = &rest[1..];
+        };
+        rest = after;
         let field = Some(take_index(&mut rest, text)?);
         let repetition = take_occurrence(&mut rest, text)?;
         let component = take_step(&mut rest, text)?;
@@ -148,41 +146,45 @@ impl Path {
     }
 }
 
+/// The leading run of characters that `keep` accepts, and what follows it.
+fn split_run(text: &str, keep: impl Fn(char) -> bool) -> (&str, &str) {
+    text.find(|c| !keep(c))
+        .and_then(|end| text.split_at_checked(end))
+        // Every character is in the run, so nothing follows it.
+        .unwrap_or((text, ""))
+}
+
 /// Consume `.` followed by an index, if the next character is `.`.
 fn take_step(rest: &mut &str, text: &str) -> Result<Option<usize>, Error> {
-    if !rest.starts_with('.') {
+    let Some(after) = rest.strip_prefix('.') else {
         return Ok(None);
-    }
-    *rest = &rest[1..];
+    };
+    *rest = after;
     take_index(rest, text).map(Some)
 }
 
 /// Consume a bracketed 1-based occurrence such as `[2]`, if present.
 fn take_occurrence(rest: &mut &str, text: &str) -> Result<Option<usize>, Error> {
-    if !rest.starts_with('[') {
+    let Some(after) = rest.strip_prefix('[') else {
         return Ok(None);
-    }
-    let close = rest
-        .find(']')
+    };
+    let (mut inner, after) = after
+        .split_once(']')
         .ok_or_else(|| Error::BadPath(format!("{text:?}: unclosed '['")))?;
-    let mut inner = &rest[1..close];
     let index = take_index(&mut inner, text)?;
     if !inner.is_empty() {
         return Err(Error::BadPath(format!(
             "{text:?}: unexpected {inner:?} inside brackets"
         )));
     }
-    *rest = &rest[close + 1..];
+    *rest = after;
     Ok(Some(index))
 }
 
 /// Consume a run of digits as a 1-based index; `0` is rejected because HL7
 /// numbering starts at 1 and a `0` here is nearly always an off-by-one.
 fn take_index(rest: &mut &str, text: &str) -> Result<usize, Error> {
-    let end = rest
-        .find(|c: char| !c.is_ascii_digit())
-        .unwrap_or(rest.len());
-    let digits = &rest[..end];
+    let (digits, after) = split_run(rest, |c| c.is_ascii_digit());
     let index: usize = digits.parse().map_err(|e: std::num::ParseIntError| {
         let detail = if *e.kind() == std::num::IntErrorKind::PosOverflow {
             "index is too large"
@@ -196,7 +198,7 @@ fn take_index(rest: &mut &str, text: &str) -> Result<usize, Error> {
             "{text:?}: indices are 1-based, so 0 is not a position"
         )));
     }
-    *rest = &rest[end..];
+    *rest = after;
     Ok(index)
 }
 

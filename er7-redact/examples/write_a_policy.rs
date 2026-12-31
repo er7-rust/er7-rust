@@ -15,7 +15,7 @@ fn main() -> Result<(), er7_redact::Error> {
     let built = Policy::accept_all()
         .with("PID-3.1", Action::Pseudonym)?
         .with("PID-5", Action::redacted())?
-        .with("PID-7", Action::First(4))?
+        .with("PID-7", Action::Year)?
         .with("PID-19", Action::Clear)?;
 
     // 2. Read from a policy file — the same thing, in the form a team
@@ -24,7 +24,7 @@ fn main() -> Result<(), er7_redact::Error> {
         "
         PID-3.1  pseudonym    # keep linkage, lose the record number
         PID-5    replace REDACTED
-        PID-7    first 4      # keeps the year of a year-first date
+        PID-7    year         # a birth date reduced to its year
         PID-19   clear
         ",
     )?;

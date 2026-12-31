@@ -31,7 +31,7 @@ fuzz_target!(|data: &[u8]| {
     let body: String = chars.collect();
     let input = format!("MSH{field}{encoding}{field}LAB\r{body}");
 
-    let first_line = input.split(['\r', '\n']).next().unwrap_or_default();
+    let first_line = input.split(['\r', '\n']).next().unwrap_or("");
     match er7_core::parse(&input) {
         Err(er7_core::Error::BadHeader(_)) => {}
         Err(er7_core::Error::MissingHeader(_)) if field.is_alphanumeric() => {}

@@ -304,6 +304,25 @@ that line, and would break a policy that relies on it. The case left over is
 in Rust: `Policy::accept_all` starts from `Unrecognised::Pass`, and the
 documentation of `append` says what to call instead.
 
+## 16.16 Added: a `year` action (T16)
+
+**Considered.** The built-in policy applied `first 4` to dates, which is the
+year only of a date written year-first. From `06151961` it kept the month and
+day, and said nothing.
+
+**Why the eight were not enough.** `clear` loses the year that test data
+usually needs. `first 4` cannot refuse a value, and giving it that power
+would change what `first 4` means on every other field. A caller-supplied
+action ([§16.11](#1611-added-a-ninth-action-caller-supplied-d24)) has no
+policy-file spelling, so the built-in policy could not be written out and read
+back (D18).
+
+**What it costs.** A little knowledge of date layout, which
+[§16.12](#1612-declined-a-built-in-date-shift-action) was wary of: the range
+of a year and of a month, and no calendar. Adding a variant to `Action` is a
+breaking change ([§13.1](../13-compatibility-and-versioning/index.md)). A
+policy file that says `first 4` keeps its old behaviour.
+
 ---
 
 HL7®, and FHIR® are the registered trademarks of Health Level Seven

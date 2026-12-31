@@ -1348,6 +1348,61 @@ fn cli_warns_about_a_misspelled_segment_name_in_the_input() {
 }
 
 #[test]
+fn cli_warns_about_an_option_that_does_nothing() {
+    const INPUT: &str = "MSH|^~\\&|A\rPID|1||PATID1234||SMITH^JO";
+    let stderr = |args: &[&str]| {
+        let (ok, stdout, stderr) = cli(args, INPUT);
+        assert!(ok, "{args:?}: {stderr:?}");
+        assert!(!stdout.is_empty(), "{args:?}");
+        stderr
+    };
+    let warns = |args: &[&str], says: &str| {
+        let line = format!("er7-redact: warning: {says}\n");
+        assert_eq!(stderr(args), line, "{args:?}");
+    };
+
+    warns(
+        &["--report", "--uncovered"],
+        "--report does nothing with --uncovered",
+    );
+    for mode in ["--report", "--uncovered"] {
+        warns(
+            &[mode, "-t", "lf"],
+            "--terminator does nothing with --report or --uncovered",
+        );
+    }
+    warns(
+        &["--reject-all", "--key", "7"],
+        "the policy has no \"pseudonym\" action, so the key was not used",
+    );
+    for (option, name) in [
+        (&["--report"][..], "--report"),
+        (&["--uncovered"][..], "--uncovered"),
+        (&["-m", "1"][..], "--message"),
+        (&["-t", "lf"][..], "--terminator"),
+        (&["-k", "7"][..], "--key"),
+        (&["--max-bytes", "99"][..], "--max-bytes"),
+        (&["message.er7"][..], "FILE"),
+    ] {
+        warns(
+            &[&["--show-policy"][..], option].concat(),
+            &format!("{name} does nothing with --show-policy"),
+        );
+    }
+
+    // What is used is not warned about.
+    for args in [
+        &["-t", "lf"][..],
+        &["--key", "7"],
+        &["--accept-all", "-r", "PID-5 pseudonym", "--key", "7"],
+        &["--reject-all", "-r", "PID-3 pseudonym", "--key", "7"],
+        &["--show-policy"],
+    ] {
+        assert_eq!(stderr(args), "", "{args:?}");
+    }
+}
+
+#[test]
 fn cli_warns_about_a_policy_that_cannot_redact() {
     // D8, spec §10.4: an empty file, as a failed `--show-policy >` leaves,
     // would otherwise write out the patient's name without a word.
@@ -2327,7 +2382,7 @@ fn cli_snapshots_pin_redact_report_uncovered_policy_and_errors() {
 PID[1]-3[1].1.1  pseudonym
 PID[1]-5[1].1.1  replace REDACTED
 PID[1]-5[1].2.1  replace REDACTED
-PID[1]-7[1].1.1  first 4
+PID[1]-7[1].1.1  year
 NTE[1]-3[1].1.1  replace REDACTED
 "
     );
@@ -2430,4 +2485,43 @@ fn cli_max_bytes_bounds_input_and_rejects_invalid_values() {
             .unwrap()
             .contains("EVERYWOMAN")
     );
+}
+
+#[test]
+fn a_birth_date_never_keeps_its_month_and_day() {
+    // T16, spec §3.9: the built-in policy keeps a year only from a value
+    // written year-first. Anything else is cleared, not sliced.
+    for (sent, kept) in [
+        ("19610615", "1961"),
+        ("196106", "1961"),
+        ("1961", "1961"),
+        ("19610615103000-0500", "1961"),
+        ("1961-06-15", "1961"),
+        ("1961/6/15", "1961"),
+        // Month first, day first, and punctuated dates.
+        ("06151961", ""),
+        ("12061961", ""),
+        ("15/06/1961", ""),
+        ("06/15/1961", ""),
+        ("15.06.1961", ""),
+        // Day first, where the first four digits look like a year.
+        ("19061961", ""),
+        ("20121961", ""),
+        ("191261", ""),
+        ("2006/1961", ""),
+        // Not a date at all.
+        ("15 JUNE 1961", ""),
+        ("١٩٦١", ""),
+        // Shorter than a year, and a century followed by no digits.
+        ("61", ""),
+        ("19XX0615", ""),
+    ] {
+        let mut message = parse(&format!("MSH|^~\\&|A\rPID|1||||||{sent}"));
+        Redactor::default().redact(&mut message).unwrap();
+        assert_eq!(
+            message.query("PID-7").unwrap().as_deref().unwrap_or(""),
+            kept,
+            "{sent}"
+        );
+    }
 }

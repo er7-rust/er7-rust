@@ -119,6 +119,36 @@
 //! spec-driven process [`er7`] itself uses. A tutorial is in
 //! `docs/usage/index.md`, and runnable programs are in `examples/`.
 #![forbid(unsafe_code)]
+// spec/rust-checked-arithmetic, RCA-ENF-1. Test code is exempt (RCA-EXC-5).
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::arithmetic_side_effects,
+        clippy::integer_division,
+        clippy::modulo_arithmetic,
+        clippy::default_numeric_fallback,
+        clippy::as_conversions,
+        clippy::cast_lossless,
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        clippy::cast_precision_loss,
+        clippy::cast_sign_loss,
+        clippy::checked_conversions,
+        clippy::float_arithmetic,
+        clippy::float_cmp,
+        clippy::lossy_float_literal,
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::string_slice,
+        clippy::unreachable,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::allow_attributes,
+        clippy::allow_attributes_without_reason
+    )
+)]
 #![deny(missing_docs)]
 
 mod borrow;
@@ -154,7 +184,10 @@ pub use er7;
 pub(crate) fn cautious_capacity<T>(hint: Option<usize>) -> usize {
     const MAX_PREALLOC_BYTES: usize = 4096;
     let element = std::mem::size_of::<T>().max(1);
-    hint.unwrap_or(0).min(MAX_PREALLOC_BYTES / element)
+    // `element` is at least 1, so there is always a quotient.
+    MAX_PREALLOC_BYTES
+        .checked_div(element)
+        .map_or(0, |most| hint.unwrap_or(0).min(most))
 }
 
 /// Zero-allocation map key identifier for struct deserialization (`Message`,

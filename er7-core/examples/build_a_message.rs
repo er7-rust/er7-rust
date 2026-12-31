@@ -26,11 +26,12 @@ fn main() -> Result<(), er7_core::Error> {
     // --- MSH: mostly copied, one field genuinely new ------------------------
     // Sending and receiving swap places; the timestamp and the ACK's own
     // control ID are the only values this segment did not already have.
-    let sending_application = inbound.query("MSH-5")?.unwrap_or_default();
-    let sending_facility = inbound.query("MSH-6")?.unwrap_or_default();
-    let receiving_application = inbound.query("MSH-3")?.unwrap_or_default();
-    let receiving_facility = inbound.query("MSH-4")?.unwrap_or_default();
-    let control_id = inbound.query("MSH-10")?.unwrap_or_default();
+    // What the inbound message leaves out, the reply leaves empty.
+    let sending_application = inbound.query("MSH-5")?.unwrap_or(String::new());
+    let sending_facility = inbound.query("MSH-6")?.unwrap_or(String::new());
+    let receiving_application = inbound.query("MSH-3")?.unwrap_or(String::new());
+    let receiving_facility = inbound.query("MSH-4")?.unwrap_or(String::new());
+    let control_id = inbound.query("MSH-10")?.unwrap_or(String::new());
 
     let header_text = format!(
         "MSH|^~\\&|{sending_application}|{sending_facility}|{receiving_application}|\

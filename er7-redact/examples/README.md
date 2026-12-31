@@ -13,7 +13,7 @@ file with no setup, invoked via `cargo run --example <name>`.
 | [pseudonyms_and_linkage](pseudonyms_and_linkage.rs) | Why an identifier becomes a pseudonym rather than a blank, what that buys, and what it costs. |
 | [read_the_report](read_the_report.rs) | The audit trail: one row per position changed, and no values in it. |
 | [redact_absent_empty_null](redact_absent_empty_null.rs) | The three states HL7® keeps apart, and why redaction leaves two of them alone. |
-| [date_shift_with_a_custom_action](date_shift_with_a_custom_action.rs) | A per-patient date shift, built entirely on `Action::custom` — why this crate has no built-in ninth action for it. |
+| [date_shift_with_a_custom_action](date_shift_with_a_custom_action.rs) | A per-patient date shift, built entirely on `Action::custom` — why this crate has no built-in action for it. |
 
 ## Running
 
@@ -46,7 +46,7 @@ one before:
    price of doing so.
 6. **reject_by_default** — what to do when you do not trust the list.
 7. **date_shift_with_a_custom_action** — a caller-supplied action, for
-   what the eight built-ins cannot express.
+   what the built-ins cannot express.
 
 ## Guarantees
 

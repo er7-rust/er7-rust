@@ -179,26 +179,26 @@ impl<'a> Iterator for Escapes<'a> {
         if self.rest.is_empty() {
             return None;
         }
-        let width = self.escape.len_utf8();
-        match self.rest.find(self.escape) {
+        // A sequence starts here.
+        if let Some(after) = self.rest.strip_prefix(self.escape) {
+            return match after.split_once(self.escape) {
+                None => Some(Escape::Unterminated(self.take_all())),
+                Some((body, rest)) => {
+                    self.rest = rest;
+                    Some(classify(body))
+                }
+            };
+        }
+        match self
+            .rest
+            .find(self.escape)
+            .and_then(|start| self.rest.split_at_checked(start))
+        {
             // No sequence left: the rest is one literal run.
             None => Some(Escape::Text(self.take_all())),
-            // A sequence starts here.
-            Some(0) => {
-                let after = &self.rest[width..];
-                match after.find(self.escape) {
-                    None => Some(Escape::Unterminated(self.take_all())),
-                    Some(end) => {
-                        let body = &after[..end];
-                        self.rest = &after[end + width..];
-                        Some(classify(body))
-                    }
-                }
-            }
             // Literal text up to the next sequence.
-            Some(start) => {
-                let text = &self.rest[..start];
-                self.rest = &self.rest[start..];
+            Some((text, rest)) => {
+                self.rest = rest;
                 Some(Escape::Text(text))
             }
         }
@@ -259,12 +259,15 @@ pub fn decode_hex(body: &str) -> Option<String> {
     if body.is_empty() || !body.len().is_multiple_of(2) || !body.is_ascii() {
         return None;
     }
-    let mut bytes = Vec::with_capacity(body.len() / 2);
+    let mut bytes = Vec::with_capacity(body.len().checked_div(2)?);
     let mut digits = body.chars();
     while let (Some(high), Some(low)) = (digits.next(), digits.next()) {
         // Two hex digits are one byte by construction: each is at most 15,
         // so the value is at most 0xFF and the conversion cannot fail.
-        let byte = high.to_digit(16)? * 16 + low.to_digit(16)?;
+        let byte = high
+            .to_digit(16)?
+            .checked_mul(16)?
+            .checked_add(low.to_digit(16)?)?;
         bytes.push(u8::try_from(byte).ok()?);
     }
     Some(String::from_utf8_lossy(&bytes).into_owned())
@@ -310,6 +313,10 @@ pub fn unescape<'a>(text: &'a str, separators: &Separators) -> Cow<'a, str> {
     let mut out = None;
     let mut literal_start = 0;
     loop {
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "RCA-EXC-2: what is left of text is no longer than text"
+        )]
         let token_start = text.len() - tokens.rest.len();
         let Some(token) = tokens.next() else { break };
         let mut utf8 = [0; 4];
@@ -330,12 +337,26 @@ pub fn unescape<'a>(text: &'a str, separators: &Separators) -> Cow<'a, str> {
             _ => continue,
         };
         let buffer = out.get_or_insert_with(|| String::with_capacity(text.len()));
+        #[expect(
+            clippy::string_slice,
+            reason = "RCA-EXC-2: both ends are token boundaries of text, in order"
+        )]
         buffer.push_str(&text[literal_start..token_start]);
         buffer.push_str(replacement);
-        literal_start = text.len() - tokens.rest.len();
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "RCA-EXC-2: what is left of text is no longer than text"
+        )]
+        {
+            literal_start = text.len() - tokens.rest.len();
+        }
     }
     match out {
         Some(mut buffer) => {
+            #[expect(
+                clippy::string_slice,
+                reason = "RCA-EXC-2: literal_start is a token boundary of text"
+            )]
             buffer.push_str(&text[literal_start..]);
             Cow::Owned(buffer)
         }
@@ -404,6 +425,10 @@ pub fn escape<'a>(text: &'a str, separators: &Separators) -> Cow<'a, str> {
         }
         return Cow::Borrowed(text);
     }
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "RCA-EXC-2: a str holds at most isize::MAX bytes"
+    )]
     let mut out = String::with_capacity(text.len() + 8);
     for c in text.chars() {
         // The escape character is written first in this match so that a

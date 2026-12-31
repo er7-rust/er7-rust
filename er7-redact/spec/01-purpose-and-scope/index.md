@@ -29,7 +29,7 @@ redacted real messages.
 | ---------- | ------- |
 | A policy: an ordered list of rules, each an HL7 path and an action | [§2](../02-redaction-model/index.md) |
 | Two postures: accept by default, or reject by default | [§2.6](../02-redaction-model/index.md) |
-| Eight built-in actions — keep, clear, null, replace, mask, first, last, pseudonym — plus a caller-supplied ninth | [§3](../03-actions/index.md) |
+| Nine built-in actions — keep, clear, null, replace, mask, first, last, year, pseudonym — plus a caller-supplied one | [§3](../03-actions/index.md) |
 | Shape preservation, and the absent/empty/null contract | [§4](../04-what-redaction-preserves/index.md) |
 | Four built-in policies, and the curated positions behind two of them | [§5](../05-built-in-policies/index.md) |
 | A line-oriented policy file, readable and writable | [§6](../06-policy-file-format/index.md) |

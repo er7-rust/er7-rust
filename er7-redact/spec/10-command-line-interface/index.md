@@ -354,6 +354,18 @@ er7-redact: warning: the policy has no rule that redacts and no "reject", so not
 `--accept-all` asks for that outcome, so with it there is no such warning. The
 exit code, standard output, `--show-policy`, and a run that fails are as above.
 
+**An option that can do nothing gets a warning.** The output is what it would
+have been without the option, so the exit code stays 0. The `er7` command
+makes the like mistake an error (its rule C6); this command does not, so that a
+script which passes such an option keeps working.
+
+| Given | Warning, after `er7-redact: warning: ` |
+| ----- | -------------------------------------- |
+| `--report` with `--uncovered` | `--report does nothing with --uncovered` |
+| `--terminator` with `--report` or `--uncovered` | `--terminator does nothing with --report or --uncovered` |
+| a key, and no `pseudonym` action in the policy | `the policy has no "pseudonym" action, so the key was not used` |
+| `--show-policy` with `FILE`, `--report`, `--uncovered`, `--message`, `--terminator`, `--max-bytes`, or a key | one line each, such as `FILE does nothing with --show-policy`; a key is named `--key`, however it was given |
+
 A closed output pipe (`er7-redact … | head -3`) exits 0 rather than
 reporting a broken-pipe error, which is what every other Unix filter does.
 Writing to standard output flushes the stream before exiting and reports any

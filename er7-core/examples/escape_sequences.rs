@@ -125,7 +125,8 @@ fn to_plain_text(value: &str, separators: &Separators) -> String {
             Escape::Subcomponent => out.push(separators.subcomponent),
             Escape::Repetition => out.push(separators.repetition),
             Escape::EscapeCharacter => out.push(separators.escape),
-            Escape::Hex(body) => out.push_str(&decode_hex(body).unwrap_or_default()),
+            // A body that is not whole hexadecimal bytes adds nothing.
+            Escape::Hex(body) => out.extend(decode_hex(body)),
             // Highlighting, character sets, local and unknown sequences:
             // nothing to render, so drop them.
             _ => {}

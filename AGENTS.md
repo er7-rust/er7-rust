@@ -101,6 +101,13 @@ not named in the [inventory](spec/post-quantum-cryptography/inventory/index.md).
 `bin/check-arithmetic` (or `make check-arithmetic`) fails on a
 `saturating_*`, `wrapping_*`, or `overflowing_*` call in production code
 ([checked arithmetic](spec/rust-checked-arithmetic/index.md), RCA-ENF-5).
+Each published crate root also denies the arithmetic, conversion, and panic
+lints outside tests (RCA-ENF-1); a proven exception takes
+`#[expect(..., reason = "RCA-EXC-2: ...")]` on the statement.
+
+After editing figures in [`BENCHMARKS.md`](BENCHMARKS.md), run
+`bin/check-benchmarks` (or `make check-benchmarks`): it fails when an interval
+is wider than 20% of its estimate, which means the machine was busy.
 
 After changing `Containerfile`, `.containerignore`, container scripts, or
 `container-vuln-exceptions.json`, run `bin/check-containers` (or

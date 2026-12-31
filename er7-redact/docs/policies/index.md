@@ -16,7 +16,7 @@ One rule per line: a path, whitespace, an action.
 
 PID-3.1  pseudonym          # keep linkage, lose the record number
 PID-5    replace REDACTED
-PID-7    first 4            # keeps the year of a year-first date
+PID-7    year               # a birth date reduced to its year
 PID-11   clear
 PID-19   null               # tell the receiver to clear its copy
 NTE-3    clear
@@ -43,7 +43,8 @@ NTE-3    clear
 | `replace NOT ON FILE` | `NOT ON FILE` | a name, where a placeholder reads better than a blank |
 | `mask` | `*********` | shorthand for `mask *` |
 | `mask X` | `XXXXXXXXX` | a value whose length is wanted and whose content is not |
-| `first 4` | `PATI` | a year-first birth date reduced to its year |
+| `first 4` | `PATI` | a fixed-width prefix |
+| `year` | | a birth date reduced to its year (`19610615` → `1961`); anything not written year-first is cleared |
 | `last 4` | `1234` | an account number reduced to the digits a human matches on |
 | `pseudonym` | `11a9d74f8a6a54a7` | an identifier that must stay linkable |
 
@@ -74,7 +75,7 @@ Every policy is one of the two, and says which on its last lines.
 
 ```
 PID-5  replace REDACTED
-PID-7  first 4
+PID-7  year
 
 accept
 unrecognised  refuse
@@ -188,7 +189,7 @@ summary:
 | ------- | ------ |
 | `PID` | patient and account identifiers, names, birth and death dates, address, county, phones, SSN, driver's licence, mother's identifier, birth place |
 | `NK1` | next of kin and contact person names, mother's maiden name, addresses, phones, identifiers, organization name, birth date and place, SSN |
-| `PV1` | preadmit, visit, and alternate visit numbers, attending, referring, consulting, admitting, and other providers, admit and discharge dates (`first 4`) |
+| `PV1` | preadmit, visit, and alternate visit numbers, attending, referring, consulting, admitting, and other providers, admit and discharge dates (to the year) |
 | `GT1` | guarantor number, names, address, phones, birth date and place, SSN, mother's maiden name, employer, employee ID, contact person |
 | `IN1` | insured's name, birth date, address, policy number, identifier |
 | `IN2` | insured's employee ID, SSN, member number, home phone |
@@ -253,12 +254,14 @@ A one-digit value cannot trigger a match.
 | other dates (`MSH-7`, `EVN-2`, `OBR-7`, `OBX-14`) | event times, usually the point of the test | only by coincidence |
 | set IDs (`PID-1`, `OBX-1`) | ordinal numbers, not data | yes, if long enough to match a known value |
 
-The default policy **does** name `PID-7`. Its `first 4` rule can leave
-the birth year visible. Use `clear` where the year must also go.
+The default policy **does** name `PID-7`. Its `year` rule leaves the birth
+year visible. Use `clear` where the year must also go.
 
-`first 4` does not read dates. It leaves the year only because HL7® v2 writes a
-date year-first. A sender that writes `06151961` keeps the month and day
-(`0615`), so check how yours write dates, and use `clear` if in doubt.
+`year` keeps a year only from a date written year-first, as HL7® v2 writes
+one, and clears anything else
+([spec §3.9](../../spec/03-actions/index.md#39-the-year-of-a-date)). A policy
+file written from an earlier release still says `first 4`, which keeps
+`0615` of `06151961`: change those lines to `year`.
 
 ## Reviewing a policy
 

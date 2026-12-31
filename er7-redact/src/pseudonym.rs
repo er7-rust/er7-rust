@@ -82,7 +82,11 @@ pub fn pseudonym(key: u64, value: &str) -> String {
 /// exactly, and the result is its low eight bytes. Destructuring the byte array has no
 /// failure path, so there is nothing to recover from.
 fn mul_mod_2_64(a: u64, b: u64) -> u64 {
-    let product = u128::from(a) * u128::from(b); // cannot overflow: (2^64 - 1)^2 < 2^128
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "RCA-EXC-2: (2^64 - 1)^2 < 2^128, so the product fits"
+    )]
+    let product = u128::from(a) * u128::from(b);
     let [b0, b1, b2, b3, b4, b5, b6, b7, ..] = product.to_le_bytes();
     u64::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7])
 }

@@ -6,14 +6,16 @@ numbers (§3.x) are stable and cited from code, tests, and commit messages.
 Implemented in `src/action.rs`.
 
 An action is what happens to a value the policy has selected. There are
-eight built in, and no more are added to that closed set without a section
+nine built in, and no more are added to that closed set without a section
 in [§16](../16-open-questions-and-declined-decisions/index.md) saying why
-the existing eight were not enough. A ninth, [§3.8](#38-a-caller-supplied-action-d24),
-is not part of that set — it is the caller's own code, not a new built-in
-— and [§16.11](../16-open-questions-and-declined-decisions/index.md) is
-the section that admitted it.
+the existing ones were not enough; [§16.16](../16-open-questions-and-declined-decisions/index.md)
+is that section for `year`. A caller's own action
+([§3.8](#38-a-caller-supplied-action-d24)) is not part of the set — it is the
+caller's code, not a new built-in — and
+[§16.11](../16-open-questions-and-declined-decisions/index.md) is the
+section that admitted it.
 
-## 3.1 The eight built-in actions
+## 3.1 The nine built-in actions
 
 | Action | Spelled | `PATID1234` becomes | Use for |
 | ------ | ------- | ------------------- | ------- |
@@ -22,19 +24,16 @@ the section that admitted it.
 | `Null` | `null` | `""` | telling a receiver to *clear its stored value*, not merely that none was sent |
 | `Replace(text)` | `replace REDACTED` | `REDACTED` | a name, where an obvious placeholder reads better than a blank |
 | `Mask(char)` | `mask *` | `*********` | a value whose length is wanted and whose content is not |
-| `First(n)` | `first 4` | `PATI` | a year-first birth date reduced to its year (`19610615` → `1961`) |
+| `First(n)` | `first 4` | `PATI` | a fixed-width prefix, such as the area of a postal code |
 | `Last(n)` | `last 4` | `1234` | an account number reduced to the digits a human matches on |
+| `Year` | `year` | (empty) | a birth date reduced to its year (`19610615` → `1961`, [§3.9](#39-the-year-of-a-date)) |
 | `Pseudonym` | `pseudonym` | `11a9d74f8a6a54a7` | an identifier that must stay *linkable* across messages ([§7](../07-pseudonyms/index.md)) |
 
 `Action::redacted()` is the shorthand for `Replace("REDACTED")`, and the
 placeholder every built-in policy uses.
 
-**`First` counts characters; it does not read dates.** HL7® v2 writes a date
-year-first, so `first 4` leaves the year of a conforming value. A value written
-another way keeps whatever its first four characters are: `06151961` becomes
-`0615`, and `15/06/1961` becomes `15/0`. Check how your senders write dates, and
-use `clear` where they may not be year-first. See
-[T16](../15-open-tasks/index.md).
+**`First` counts characters; it does not read dates.** `first 4` keeps
+`0615` of `06151961`. Use [`year`](#39-the-year-of-a-date) for a date.
 
 ## 3.2 Actions read and write decoded values
 
@@ -123,6 +122,7 @@ every action except `Pseudonym`:
 - `First(n)`, `Last(n)` — a value already `n` characters or shorter is
   unchanged.
 - `Mask(c)` — a run of `c` masks to a run of the same length.
+- `Year` — a year reads as a year, and empty stays empty.
 - `Pseudonym` — **not idempotent.** A pseudonym is a value like any other,
   so a second pass hashes the first pass's output and produces a different
   one. Redact once; if a message must be redacted again, redact the
@@ -146,8 +146,8 @@ also avoids rule-named and surviving original segment IDs, so a replay
 never activates a rule that did not match on the first pass. Redact the
 original rather than redacted output whenever you can.
 
-This is a guarantee about the eight built-ins, provable because this crate
-wrote all eight. It is not extended to
+This is a guarantee about the built-ins, provable because this crate
+wrote all of them. It is not extended to
 [§3.8](#38-a-caller-supplied-action-d24): a caller's own closure can do
 anything, idempotent or not, and that is the caller's decision to make and
 the caller's property to prove.
@@ -162,7 +162,7 @@ unambiguous.
 ## 3.8 A caller-supplied action [D24]
 
 `Action::Custom(CustomAction)` runs the caller's own function instead of
-one of the eight built-ins — a real MAC, a lookup table keyed on
+one of the built-ins — a real MAC, a lookup table keyed on
 something outside the message, a per-patient date shift
 ([T5](../15-open-tasks/index.md)). [§16.11](../16-open-questions-and-declined-decisions/index.md)
 is why it exists at all; this section is what it is.
@@ -229,6 +229,30 @@ It is not a ninth built-in, and
 
 [`er7::Subcomponent::value`]: https://docs.rs/er7/latest/er7/message/struct.Subcomponent.html#method.value
 [`er7::Subcomponent::set`]: https://docs.rs/er7/latest/er7/message/struct.Subcomponent.html#method.set
+
+## 3.9 The year of a date
+
+`year` keeps the year of a date or time written year-first, which is how
+HL7® v2 writes one, and clears every other value. It keeps the first four
+characters only when both of these hold:
+
+1. they are ASCII digits from `1800` to `2199`;
+2. what follows is nothing, or a month: two digits from `01` to `12`, or one
+   of `-`, `/`, `.`, or `+` and then one or two digits from 1 to 12.
+
+| Sent | Becomes |
+| ---- | ------- |
+| `19610615`, `196106`, `1961`, `1961-06-15` | `1961` |
+| `06151961`, `15/06/1961`, `15 JUNE 1961` | (empty) |
+| `19061961`, day first | (empty): `19` is not a month |
+
+The second condition matters because a day and month can pass for a year.
+An eight-digit date written day first or month first has `19` or `20` where a
+month would be, so it is cleared.
+
+It reads no more of a date than that. It does not check the day or the time,
+and a two-digit year can still mislead it: `200612` is read as December 2006,
+whatever the sender meant.
 
 ---
 

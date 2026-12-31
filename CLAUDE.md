@@ -21,3 +21,7 @@ for c in er7 er7-core er7-redact serde-er7 er7-cli er7-fake; do
     cargo rustdoc --lib -p "$c" -- -D warnings -D missing-docs
 done
 ```
+
+The first command builds no optional feature of the `er7` facade, so it skips
+that crate's feature tests. After changing the facade or what it re-exports,
+also run `cargo test -p er7 --all-features`, as CI does.
