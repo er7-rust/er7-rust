@@ -23,20 +23,10 @@
     { name: 'escape/tokenize_sequenced', time: '103.5 ns', range: '101.9 – 105.2', extra: 'Iterating the sequences without decoding' }
   ];
 
-  // Remeasured on 2026-12-27 with distinct first and last notes.
-  const queries = [
-    { name: 'query/field', time: '3.74 µs', range: '2.65 – 4.93', extra: 'PID-3' },
-    { name: 'query/subcomponent', time: '0.97 µs', range: '0.63 – 1.34', extra: 'PID-3.4.2' },
-    { name: 'query/first_note', time: '1.57 µs', range: '0.50 – 2.98', extra: 'NTE-3' },
-    { name: 'query/last_segment', time: '27.01 µs', range: '19.53 – 35.44', extra: 'NTE[200]-3' },
-    { name: 'query/all_segments', time: '149.81 µs', range: '108.71 – 193.52', extra: 'query_all("OBX-5") — 200 matches' }
-  ];
-
   const groups = [
     { heading: 'Parsing', rows: parsing },
     { heading: 'Writing', rows: writing },
-    { heading: 'Escape sequences', rows: escapes },
-    { heading: 'Queries', rows: queries }
+    { heading: 'Escape sequences', rows: escapes }
   ];
 </script>
 
@@ -44,7 +34,7 @@
   <title>{data.title}</title>
   <meta
     name="description"
-    content="Measured figures for parsing, writing, escaping, and querying HL7® v2 messages in ER7 — with the machine, the toolchain, the confidence intervals, and how not to read them."
+    content="Measured figures for parsing, writing, and escaping HL7® v2 messages in ER7 — with the machine, the toolchain, the confidence intervals, and how not to read them."
   />
 </svelte:head>
 
@@ -68,8 +58,8 @@
       <span class="stat-label">cheaper to write a message than to parse it</span>
     </div>
     <div class="stat">
-      <span class="stat-value">1.57 µs</span>
-      <span class="stat-label">to find the first of 200 notes</span>
+      <span class="stat-value">9.1 ns</span>
+      <span class="stat-label">to escape a value that needs no escaping</span>
     </div>
     <div class="stat">
       <span class="stat-value">0</span>
@@ -122,8 +112,8 @@
       Parsing, writing and escapes measured <strong>2026-12-25</strong>. Apple M4 Max, macOS 27.2.1, <code>rustc 1.100.1</code>,
       <code>aarch64-apple-darwin</code>, release profile. Criterion, 100 samples per benchmark; the
       figure is Criterion&rsquo;s estimate and the bracket is its confidence interval.
-      Queries and redaction were remeasured on <strong>2026-12-27</strong>.
-      The wide intervals make comparisons across runs unreliable.
+      Query and redaction figures are withdrawn: they were measured on a busy machine, and are
+      no guide to what either costs.
     </p>
   </div>
   {#each groups as group (group.heading)}
@@ -148,7 +138,7 @@
   {/each}
   <div class="prose">
     <p>
-      A <code>query</code> stops at the requested match. In this 402-segment fixture,
+      A <code>query</code> stops at the requested match. In the 402-segment fixture,
       <code>NTE-3</code> finds the first note and <code>NTE[200]-3</code> finds the last.
       A late match or a miss can require scanning the entire message.
       <code>query_all</code> visits every segment.
@@ -251,9 +241,7 @@ cargo bench -p er7-bench --bench er7 -- parse`}</code></pre>
   <div class="prose">
     <p>
       See <a href="{links.repository}/blob/main/BENCHMARKS.md"><code>BENCHMARKS.md</code></a> for
-      measured baselines and methodology. A single message took 491 µs [329 – 671].
-      The batch of 50 took 68.65 ms [47.08 – 92.18], including report collection.
-      In both cases, Criterion drops the edited messages and reports after timing.
+      the method. No redaction figures are published at present.
       The default policy searches free text for repeated identifiers.
     </p>
   </div>

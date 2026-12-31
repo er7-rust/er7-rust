@@ -101,8 +101,9 @@
 //! not know whether the positions it redacts are the ones your senders
 //! use; it cannot tell you whether what remains is de-identified, because
 //! that is a judgement about a whole data set made by a person who is
-//! accountable for it; and it cannot find an identifier written into free
-//! text, because no positional rule can.
+//! accountable for it; and it cannot find every identifier written into free
+//! text. No positional rule can, and the known-value sweep finds only repeats
+//! of values that a rule changed elsewhere in the same message.
 //!
 //! There is also no way back. No mapping table, no key escrow, no undo.
 //!

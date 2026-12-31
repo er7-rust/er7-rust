@@ -161,6 +161,11 @@ such as `GT1`, cause no warning. A policy with no rule that redacts, such as an
 empty file, does
 ([spec §10.4](../../spec/10-command-line-interface/index.md)).
 
+The command also warns when the input has a segment such as ` PID` or `pid`.
+Segment names are matched exactly, so the `PID` rules do not reach it, and the
+built-in policy leaves its values in place. Fix the sender, or use
+`--all-but-the-header`, which redacts it.
+
 ## Will the built-in policy change?
 
 It may **grow** in a minor release, and never shrink

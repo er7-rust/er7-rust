@@ -80,9 +80,12 @@ pub enum Action {
     /// The length is exactly what this leaks; use [`Action::Clear`] or
     /// [`Action::Replace`] where that matters (spec §5.5).
     Mask(char),
-    /// Keep the first `n` characters and drop the rest — a birth date
-    /// reduced to its year, say. `First(0)` is legal and equivalent to
+    /// Keep the first `n` characters and drop the rest — a year-first birth
+    /// date reduced to its year, say. `First(0)` is legal and equivalent to
     /// [`Action::Clear`] (spec §3.7).
+    ///
+    /// It counts characters and does not read dates: `06151961` keeps its
+    /// month and day (spec §3.1).
     First(usize),
     /// Keep the last `n` characters and drop the rest — an account number
     /// reduced to the digits a human matches on.

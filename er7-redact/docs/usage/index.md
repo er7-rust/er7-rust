@@ -207,7 +207,8 @@ the same labels. The ordinary `redact` report retains the original IDs.
 
 The command warns about a suspect segment name such as `PDI` when it
 occurs nowhere in the batch. A missing field in a present segment gives
-no warning. Check the report even when standard error is empty.
+no warning. It also warns about a segment sent as ` PID` or `pid`, which no
+`PID` rule reaches. Check the report even when standard error is empty.
 
 ## 8. What this does not do
 

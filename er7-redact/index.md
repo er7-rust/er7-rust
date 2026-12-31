@@ -143,7 +143,7 @@ request:
 ```
 PID-3.1  pseudonym
 PID-5    replace REDACTED
-PID-7    first 4       # the birth year is enough for most tests
+PID-7    first 4       # keeps the year of a year-first date
 PID-11   clear
 PID-19   null
 ```

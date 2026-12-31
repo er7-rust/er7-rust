@@ -119,6 +119,14 @@ assert_eq "$rust" "false" "container-only rust"
 classify_paths "er7-fake/src/lib.rs"
 assert_eq "$crates" "-p er7 -p er7-cli -p er7-fake" "er7-fake crates"
 
+# A document that a test includes runs that test, not the docs checks alone.
+classify_paths "docs/cli-paths/index.md"
+assert_eq "$rust" "true" "tested CLI tutorial runs Cargo"
+assert_contains "$crates" "-p er7-cli" "tested CLI tutorial crate"
+classify_paths "docs/redaction-review/index.md"
+assert_eq "$rust" "true" "tested redaction tutorial runs Cargo"
+assert_contains "$crates" "-p er7-redact" "tested redaction tutorial crate"
+
 classify_paths "er7-cli/src/lib.rs"
 assert_eq "$crates" "-p er7 -p er7-cli" "er7-cli crates"
 
@@ -151,10 +159,24 @@ cp "$root/bin/ci-changes" "$mv_repo/bin/ci-changes"
 	assert_eq "$rust" "true" "rename out of a crate"
 )
 
+# bin/check-arithmetic (RCA-ENF-5) reads production code and skips test modules.
+arithmetic="$tmpdir/arithmetic"
+mkdir -p "$arithmetic/er7/src"
+printf 'pub fn f(a: u8) -> Option<u8> {\n    a.checked_sub(1)\n}\n#[cfg(test)]\nmod tests {\n    fn g() {\n        1u8.wrapping_add(1);\n    }\n}\n' >"$arithmetic/er7/src/lib.rs"
+"$root/bin/check-arithmetic" "$arithmetic" >/dev/null || fail "check-arithmetic rejected test-only wrapping"
+printf 'pub fn h(a: u8) -> u8 {\n    a.saturating_sub(1)\n}\n' >>"$arithmetic/er7/src/lib.rs"
+if "$root/bin/check-arithmetic" "$arithmetic" >/dev/null 2>&1; then
+	fail "check-arithmetic passed saturating_sub after a test module"
+fi
+if "$root/bin/check-arithmetic" "$tmpdir/no-such-root" >/dev/null 2>&1; then
+	fail "check-arithmetic passed with no source to read"
+fi
+
 # 2. bin/ci-local --list tests.
 list_smoke=$(CARGO_NEXTEST=0 "$root/bin/ci-local" --list)
 assert_contains "$list_smoke" "[trademarks]" "list smoke trademarks"
 assert_contains "$list_smoke" "[apt]" "list smoke apt"
+assert_contains "$list_smoke" "[arithmetic]" "list smoke arithmetic"
 assert_contains "$list_smoke" "[dist]" "list smoke dist"
 assert_contains "$list_smoke" "[adoption-selftest]" "list smoke registry fixtures"
 assert_contains "$list_smoke" "[check-release-signers-selftest]" "list smoke signer rotation"
@@ -215,6 +237,7 @@ fi
 EOF
 cp "$doc_repo/bin/check-dist" "$doc_repo/bin/check-dist-selftest"
 cp "$doc_repo/bin/check-apt" "$doc_repo/bin/adoption-selftest"
+cp "$doc_repo/bin/check-apt" "$doc_repo/bin/check-arithmetic"
 cp "$doc_repo/bin/check-apt" "$doc_repo/bin/check-release-signers-selftest"
 cat >"$doc_repo/bin/homebrew-formula-selftest" <<'EOF'
 #!/bin/sh
@@ -351,6 +374,7 @@ cp "$doc_repo/bin/check-links" "$kache_repo/bin/check-links"
 cp "$doc_repo/bin/check-cryptography" "$kache_repo/bin/check-cryptography"
 cp "$doc_repo/bin/check-containers" "$kache_repo/bin/check-containers"
 cp "$doc_repo/bin/check-apt" "$kache_repo/bin/check-apt"
+cp "$doc_repo/bin/check-arithmetic" "$kache_repo/bin/check-arithmetic"
 cp "$doc_repo/bin/adoption-selftest" "$kache_repo/bin/adoption-selftest"
 cp "$doc_repo/bin/check-release-signers-selftest" "$kache_repo/bin/check-release-signers-selftest"
 cp "$doc_repo/bin/homebrew-formula-selftest" "$kache_repo/bin/homebrew-formula-selftest"

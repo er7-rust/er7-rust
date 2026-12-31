@@ -17,6 +17,24 @@ and never lands in a patch
 
 ## Unreleased
 
+- **`er7-redact`: the command warns about a misspelled segment name.** A
+  segment sent as ` PID` or `pid` is reached by no `PID` rule, so the
+  built-in policy wrote the patient's name out and said nothing. The values
+  are still not redacted, and the exit code is still 0; there is now a line on
+  standard error.
+- **The built-in `first 4` date rules keep the year only of a year-first
+  date**, and the documentation now says so: `06151961` keeps `0615`. The
+  behaviour is unchanged; use `clear` for senders that write dates another way
+  (`er7-redact` spec §15, T16).
+- **`er7`:** `--help` and the specification say that `--query --raw` writes
+  control characters as they are.
+- **The query and redaction benchmark figures of 2026-12-27 are withdrawn.**
+  They were measured on a busy machine.
+- CI and `bin/ci-local` run `bin/check-arithmetic`, which refuses saturating,
+  wrapping, and overflowing calls in production code. A change to a tutorial
+  that a test includes now runs that test. `bin/ci-local --full` says when it
+  skips coverage, and the release workflow warns when it skips a smoke test.
+
 - **Minimum supported Rust version (N-2 policy) raised from 1.98 to 1.99**
   (current stable is 1.101). `rust-version` bumped in all eight root workspace
   members, `er7-core/fuzz`, and `er7-rust.github.io/demo`. Breaking under

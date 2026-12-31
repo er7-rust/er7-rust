@@ -1309,6 +1309,45 @@ fn cli_does_not_warn_about_a_rule_that_is_not_suspect() {
 }
 
 #[test]
+fn cli_warns_about_a_misspelled_segment_name_in_the_input() {
+    // D8, spec §10.4: no rule reaches ` PID` or `pid`, so the patient's name
+    // is written out as it was, and only a warning can show it.
+    let warning = "er7-redact: warning: a segment name in the input differs from PID \
+                   only by case or surrounding space, so the PID rules did not reach it\n";
+    for name in [" PID", "pid", "PID ", "\u{feff}PID", "\tPid"] {
+        let input = format!("MSH|^~\\&|A\r{name}|1||||SMITH^JO");
+        for args in [vec![], vec!["--report"], vec!["--uncovered"]] {
+            let (ok, stdout, stderr) = cli(&args, &input);
+            assert!(ok, "{stderr}");
+            assert_eq!(stderr, warning, "{name:?} {args:?}");
+            assert!(!stdout.contains("warning"), "{stdout}");
+        }
+    }
+
+    // One line for each segment, however many times it is misspelled.
+    let batch = "MSH|^~\\&|A\rpid|1\r nk1|1\rMSH|^~\\&|B\rPid|1";
+    let (ok, _, stderr) = cli(&[], batch);
+    assert!(ok);
+    assert_eq!(stderr.lines().count(), 2, "{stderr}");
+    assert!(stderr.starts_with(warning), "{stderr}");
+    assert!(stderr.contains("differs from NK1 only"), "{stderr}");
+
+    // Nothing to say: a rejecting posture reaches such a segment anyway, a
+    // `keep` rule would change nothing, and no rule names `ZZZ`.
+    let input = "MSH|^~\\&|A\rpid|1||||SMITH^JO";
+    for args in [
+        vec!["--all-but-the-header"],
+        vec!["--reject-all"],
+        vec!["--accept-all", "-r", "PID-5 keep"],
+    ] {
+        let (ok, _, stderr) = cli(&args, input);
+        assert!(ok, "{args:?}: {stderr}");
+        assert_eq!(stderr, "", "{args:?}");
+    }
+    assert_eq!(cli(&[], "MSH|^~\\&|A\rzzz|1\rNTE|1||ok").2, "");
+}
+
+#[test]
 fn cli_warns_about_a_policy_that_cannot_redact() {
     // D8, spec §10.4: an empty file, as a failed `--show-policy >` leaves,
     // would otherwise write out the patient's name without a word.

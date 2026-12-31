@@ -294,6 +294,15 @@ if [ -n "$raw_files" ]; then
 		er7-redact-bench/*)
 			mark_er7_redact_bench
 			;;
+		# Tests include these two tutorials, so a change to one can break them.
+		docs/cli-paths/*)
+			docs=true
+			mark_er7_cli
+			;;
+		docs/redaction-review/*)
+			docs=true
+			mark_er7_redact
+			;;
 		docs/* | spec/* | help/* | LICENSES/* | er7-skill/* | er7-rust-maintainer-skill/* | llms.txt | llms.json | CITATION.cff | LICENSE.md | *.md)
 			docs=true
 			;;

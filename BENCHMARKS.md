@@ -51,7 +51,7 @@ traffic.
 Parsing, writing and escapes measured **2026-12-25**. Apple M4 Max, macOS 27.2.1, `rustc 1.100.1`,
 `aarch64-apple-darwin`, release profile, which has overflow checks on. Criterion,
 100 samples per benchmark; the figure is Criterion's estimate and the bracket
-is its confidence interval. Queries were remeasured separately below.
+is its confidence interval. Query figures are withdrawn (below).
 
 Turning overflow checks off made no measurable difference.
 
@@ -92,18 +92,19 @@ whole-message writing cheap.
 
 #### Queries
 
-Measured **2026-12-27** on the 402-segment fixture with 100 Criterion
-samples per case. The first and last notes have distinct, equal-length
-markers. Assertions check both results before timing. The intervals are
-wide on this run. Avoid comparing these times with the December 25 run.
+**No figures are published at present.** The ones measured on 2026-12-27 are
+withdrawn: the machine was busy with other work, the confidence intervals ran
+from about ±30% to ±80% of the estimate, and they are no guide to what a query
+costs. Measure on an idle machine before quoting a number:
 
-| Benchmark | Query | Time |
-| --------- | ----- | ---- |
-| `query/field` | `PID-3` | 3.74 µs [2.65 – 4.93] |
-| `query/subcomponent` | `PID-3.4.2` | 0.97 µs [0.63 – 1.34] |
-| `query/first_note` | `NTE-3` | 1.57 µs [0.50 – 2.98] |
-| `query/last_segment` | `NTE[200]-3` | 27.01 µs [19.53 – 35.44] |
-| `query/all_segments` | `query_all("OBX-5")`, 200 matches | 149.81 µs [108.71 – 193.52] |
+```sh
+cargo bench -p er7-bench --bench er7 -- query
+```
+
+The cases run on the 402-segment fixture: `PID-3`, `PID-3.4.2`, the first note
+(`NTE-3`), the last (`NTE[200]-3`), and `query_all("OBX-5")` with 200 matches.
+The first and last notes have distinct, equal-length markers, and assertions
+check both results before timing.
 
 `query` stops at the requested match. A late match or a miss can require
 scanning the entire message. `query_all` visits all segments. Older runs
@@ -177,22 +178,23 @@ until timing ends in both cases. Batch timing includes collecting the
 
 ### Results
 
-Measured **2026-12-27** on macOS arm64 with `rustc 1.100.1` in the release
-profile. Each row gives the Criterion estimate and confidence interval
-from 100 samples. The wide intervals make precise ratios unreliable.
+**No figures are published at present.** The ones measured on 2026-12-27 are
+withdrawn: the machine was busy with other work, the confidence intervals ran
+to about ±35% of the estimate, and both the times and the differences between
+them are no guide to what redaction costs. Measure on an idle machine before
+quoting a number.
 
-| Benchmark | Time | Work |
-| --------- | ---- | ---- |
-| `redact/small` | 491 µs [329 – 671] | One message |
-| `redact/known_value_sweep_long_note` | 1.54 ms [1.09 – 2.01] | Adds a repeated note and callback number |
-| `redact/batch_of_50` | 68.65 ms [47.08 – 92.18] | 50 messages, about 1.37 ms each |
-| `posture/accept_by_default` | 981 µs [747 – 1,226] | `Policy::patient_identifiers()` |
-| `posture/accept_without_known_values` | 568 µs [378 – 788] | Same policy with `search_known_values(false)` |
-| `posture/reject_by_default` | 1.10 ms [0.83 – 1.41] | `Policy::all_but_the_header()` |
+| Benchmark | Work |
+| --------- | ---- |
+| `redact/small` | One message |
+| `redact/known_value_sweep_long_note` | Adds a repeated note and callback number |
+| `redact/batch_of_50` | 50 messages |
+| `posture/accept_by_default` | `Policy::patient_identifiers()` |
+| `posture/accept_without_known_values` | Same policy with `search_known_values(false)` |
+| `posture/reject_by_default` | `Policy::all_but_the_header()` |
 
-The two accept policies differ by about 412 µs at their point estimates.
-Their intervals overlap. The default search checks for values repeated in
-uncovered text, such as a name in a note
+The default policy searches uncovered text for repeated values, such as a name
+in a note
 ([`er7-redact` §2.10](er7-redact/spec/02-redaction-model/index.md)).
 
 ### How to read these numbers, and how not to

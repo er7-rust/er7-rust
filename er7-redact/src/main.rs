@@ -8,14 +8,15 @@
 //! caller turns the built-in default into a file to edit.
 //!
 //! This binary adds no behaviour of its own: everything it writes is the
-//! library's output, formatted, except a warning about a rule that may be
-//! mistyped (spec §10.4). It uses the published public API only, so
+//! library's output, formatted, except the warnings of spec §10.4, such as
+//! one about a rule that may be mistyped. It uses the published public API only, so
 //! anything it needs, a downstream crate can have too.
 //!
 //! The input/output contract — options, formats, exit codes — is specified
 //! by spec §10, and pinned by the `cli_*` tests in `tests/main.rs`.
 #![forbid(unsafe_code)]
 
+use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::fmt::Write as _;
 use std::fs::{File, OpenOptions, Permissions};
@@ -24,7 +25,9 @@ use std::path::{Path as OsPath, PathBuf};
 use std::process::ExitCode;
 
 use er7::{Message, Path, RenderOptions, Terminator};
-use er7_redact::{Action, Policy, Posture, Redactor, Report, Rule, Unrecognised};
+use er7_redact::{
+    Action, Policy, Posture, Redactor, Report, Rule, Unrecognised, is_standard_segment_id,
+};
 
 const USAGE: &str = "\
 Redact patient detail from HL7® v2 messages in the ER7 pipe-hat encoding.
@@ -331,6 +334,7 @@ fn run() -> Result<(), Exit> {
 
     let policy = redactor.policy();
     let mut warnings = absent_segments(&policy.rules[built_in..], &payloads);
+    warnings.extend(misspelled_segments(policy, &payloads));
     if !cli.accept_all && cannot_redact(policy) {
         warnings.push(
             "the policy has no rule that redacts and no \"reject\", so nothing in an ER7 message was redacted"
@@ -389,6 +393,47 @@ fn absent_segments(rules: &[Rule], payloads: &[(usize, Payload)]) -> Vec<String>
             format!(
                 "no {segment} segment in the input, so nothing was done for {}",
                 named.join(", ")
+            )
+        })
+        .collect()
+}
+
+/// One warning for each segment that `policy` redacts and a message spells
+/// another way, such as ` PID` or `pid`: no rule reaches it, so under an
+/// accepting posture it is written as it was (D8, spec §10.4). A rejecting
+/// posture redacts an unnamed segment of that shape itself.
+///
+/// The warning names the policy's segment, never the sender's text (D26).
+fn misspelled_segments(policy: &Policy, payloads: &[(usize, Payload)]) -> Vec<String> {
+    if policy.posture != Posture::Accept {
+        return Vec::new();
+    }
+    let found: HashSet<String> = payloads
+        .iter()
+        .filter_map(|(_, payload)| match payload {
+            Payload::Message(message, ..) => Some(&message.segments),
+            Payload::Unrecognised(_) => None,
+        })
+        .flatten()
+        .filter(|segment| !is_standard_segment_id(&segment.name))
+        .map(|segment| {
+            segment
+                .name
+                .trim_matches(|c: char| c.is_whitespace() || c.is_control() || c == '\u{feff}')
+                .to_ascii_uppercase()
+        })
+        .collect();
+    let mut warned = HashSet::new();
+    policy
+        .rules
+        .iter()
+        .filter(|rule| rule.action != Action::Keep)
+        .map(|rule| rule.path.segment.as_str())
+        .filter(|name| found.contains(*name) && warned.insert(*name))
+        .map(|name| {
+            format!(
+                "a segment name in the input differs from {name} only by case or surrounding \
+                 space, so the {name} rules did not reach it"
             )
         })
         .collect()

@@ -9,7 +9,7 @@ detail: scripts depend on it, so it is specified here and pinned by the
 
 The CLI adds **no behaviour** of its own. Everything it writes is the
 library's output, formatted ([§1.1](../01-purpose-and-scope/index.md)),
-except for one warning ([§10.4](#104-exit-codes-and-diagnostics)).
+except for its warnings ([§10.4](#104-exit-codes-and-diagnostics)).
 
 ## 10.1 Synopsis
 
@@ -319,6 +319,28 @@ er7-redact: warning: no OBX[9] segment in the input, so nothing was done for OBX
 - The exit code stays 0, and standard output is unchanged. A run that fails
   writes its error and no warning.
 - It quotes the policy and never the input.
+
+**A segment name that looks misspelled gets a warning** (D8). Segment names
+are matched exactly, so no rule reaches a segment sent as ` PID` or `pid`, and
+under an accepting posture its values are written out as they were. When a
+segment's name is not the standard shape ([§10.3](#103-output)), but matches a
+name the policy redacts once surrounding white space, control characters, and
+byte-order marks are trimmed and ASCII letters are upper-cased, there is one
+line on standard error for each such policy name, in rule order:
+
+```
+er7-redact: warning: a segment name in the input differs from PID only by case or surrounding space, so the PID rules did not reach it
+```
+
+- Every rule that would change something counts, the built-in ones included. A
+  `keep` rule does not.
+- A rejecting posture already redacts an unnamed segment of this kind
+  ([§4](../04-what-redaction-preserves/index.md)), so it gives no such warning.
+- The input, `--report`, `--uncovered`, the exit code, standard output, and a
+  run that fails are as for the warning above.
+- It quotes the policy and never the input (D26).
+- It catches these two mistakes only. A segment sent as `PlD` or `P1D` has no
+  warning.
 
 **A policy that cannot redact anything gets a warning**: it accepts by default,
 and has no rule except `keep` rules. An empty policy file is the usual cause. It is

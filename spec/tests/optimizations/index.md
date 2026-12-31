@@ -28,8 +28,9 @@ None of these optimizations weaken any gate: `-D warnings` remains enabled on Cl
    - Changes in `er7-redact` also select `er7-redact-bench` and `er7`.
    - Changes in `er7-bench/` or `er7-redact-bench/` (outside pure docs) select `-p er7-bench` or `-p er7-redact-bench` and set `benches=true`.
    - Changes to root `Cargo.toml`, `Cargo.lock`, `clippy.toml`, `rust-toolchain.toml`, `.config/nextest.toml`, or `.cargo/*` set `rust=true` and `crates='all'`.
+   - Tests include `docs/cli-paths/` and `docs/redaction-review/`, so a change to the first selects `er7-cli` and a change to the second selects `er7-redact`, both with `docs=true`.
    - Changes to `er7-rust.github.io/demo/*` or `er7-rust.github.io/src/lib/query.ts` set `site=true` and `demo=true` (while keeping `rust=false` so root-workspace crates are not rebuilt unnecessarily).
-3. **Zero-Cargo non-Rust changes.** Changes restricted to top-level Markdown, `docs/`, `spec/`, `help/`, `llms.txt`, `llms.json`, skill folders, per-crate `docs/`/`AGENTS/`/`index.md`/`README.md`/`SECURITY.md`, non-demo `er7-rust.github.io/` files (`site=true`, `demo=false`), `bin/`, `Makefile`, `.githooks/` (`scripts=true`), or `.github/`/`deny.toml`/`dist-workspace.toml` (`ci=true`) keep `rust=false`, `demo=false`, and `crates=''`. In `bin/ci-local --changed`, `rust=false` with `demo=false` executes zero Cargo invocations, including version probes. This includes indirect Cargo calls from `dist plan`. Run the static distribution checks with `--skip-plan` when `rust=false`. The self-test counts calls with a discoverable nextest executable and simulates the Cargo metadata probe from `dist plan`.
+3. **Zero-Cargo non-Rust changes.** Changes restricted to top-level Markdown, `docs/` (other than the two tested tutorials above), `spec/`, `help/`, `llms.txt`, `llms.json`, skill folders, per-crate `docs/`/`AGENTS/`/`index.md`/`README.md`/`SECURITY.md`, non-demo `er7-rust.github.io/` files (`site=true`, `demo=false`), `bin/`, `Makefile`, `.githooks/` (`scripts=true`), or `.github/`/`deny.toml`/`dist-workspace.toml` (`ci=true`) keep `rust=false`, `demo=false`, and `crates=''`. In `bin/ci-local --changed`, `rust=false` with `demo=false` executes zero Cargo invocations, including version probes. This includes indirect Cargo calls from `dist plan`. Run the static distribution checks with `--skip-plan` when `rust=false`. The self-test counts calls with a discoverable nextest executable and simulates the Cargo metadata probe from `dist plan`.
 
 ## §17.3 Tiered local runner (`bin/ci-local`)
 
@@ -45,6 +46,7 @@ Checks always run cheap-first and fail-fast unless `--keep-going` is supplied:
      A Markdown fragment must name a heading or anchor, using the tracked
      `README.md` for a directory.
    - `bin/check-cryptography` (when Rust, CI, or site scope applies)
+   - `bin/check-arithmetic` (when Rust, site, scripts, or CI scope applies)
    - `bin/adoption-selftest` (offline registry fixtures when scripts or CI scope applies)
    - `bin/check-release-signers-selftest` (disposable Git repositories and keys when scripts or CI scope applies, including `allowed_signers` changes)
    - `bin/homebrew-formula-selftest --skip-notices`, `bin/winget-manifest-selftest`, `bin/choco-package-selftest`, and `bin/scoop-manifest-selftest` check local archives for script or CI changes. Hosted CI also checks the notices, which require Cargo metadata.

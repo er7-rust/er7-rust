@@ -796,8 +796,9 @@ impl Policy {
     ///
     /// Blank lines and `#` comments are ignored; every other line is
     /// either a path, whitespace, and an action, in the order they apply,
-    /// or one of the three reserved first words — `accept`, `reject`, and
-    /// `unrecognised` — that set what the policy does by default.
+    /// or one of the four reserved first words — `accept`, `reject`,
+    /// `unrecognised`, and `known-values` — that set what the policy does
+    /// by default.
     ///
     /// A file that states no defaults accepts by default and **refuses** a
     /// payload that is not ER7: unlike [`Policy::accept_all`], a file was

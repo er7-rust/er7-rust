@@ -143,7 +143,9 @@ Rules:
   reorder text, U+202A to U+202E and U+2066 to U+2069, are escaped the same
   way, so a value cannot be shown in a false order; the marks U+200E and
   U+200F are not, because ordinary right-to-left text uses them. Under `--query --raw`, literal
-  tabs in the raw value are preserved verbatim.
+  tabs in the raw value are preserved verbatim, as is every other control
+  character. A terminal acts on an escape sequence that the sender put there, so
+  redirect this output when the sender is not trusted.
 - Labels are padded to a common character width, clamped between 8 and 28
   characters, then two spaces before the value.
 

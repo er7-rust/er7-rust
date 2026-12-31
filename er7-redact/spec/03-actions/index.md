@@ -22,12 +22,19 @@ the section that admitted it.
 | `Null` | `null` | `""` | telling a receiver to *clear its stored value*, not merely that none was sent |
 | `Replace(text)` | `replace REDACTED` | `REDACTED` | a name, where an obvious placeholder reads better than a blank |
 | `Mask(char)` | `mask *` | `*********` | a value whose length is wanted and whose content is not |
-| `First(n)` | `first 4` | `PATI` | a birth date reduced to its year (`19610615` → `1961`) |
+| `First(n)` | `first 4` | `PATI` | a year-first birth date reduced to its year (`19610615` → `1961`) |
 | `Last(n)` | `last 4` | `1234` | an account number reduced to the digits a human matches on |
 | `Pseudonym` | `pseudonym` | `11a9d74f8a6a54a7` | an identifier that must stay *linkable* across messages ([§7](../07-pseudonyms/index.md)) |
 
 `Action::redacted()` is the shorthand for `Replace("REDACTED")`, and the
 placeholder every built-in policy uses.
+
+**`First` counts characters; it does not read dates.** HL7® v2 writes a date
+year-first, so `first 4` leaves the year of a conforming value. A value written
+another way keeps whatever its first four characters are: `06151961` becomes
+`0615`, and `15/06/1961` becomes `15/0`. Check how your senders write dates, and
+use `clear` where they may not be year-first. See
+[T16](../15-open-tasks/index.md).
 
 ## 3.2 Actions read and write decoded values
 

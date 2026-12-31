@@ -66,7 +66,7 @@ list of what accepting by default still means in practice.
 | `PID-4.1` | Alternate patient ID | `pseudonym` | as `PID-3.1` |
 | `PID-5` | Patient name | `replace REDACTED` | a blank name reads as a parsing bug; a placeholder does not |
 | `PID-6` | Mother's maiden name | `replace REDACTED` | a classic knowledge-based authenticator |
-| `PID-7` | Date of birth | `first 4` | the year is usually what a test needs; the day is what identifies |
+| `PID-7` | Date of birth | `first 4` | the year is usually what a test needs; the day is what identifies. Only a year-first value is reduced to its year ([§3.1](../03-actions/index.md)) |
 | `PID-9` | Patient alias | `replace REDACTED` | as `PID-5` |
 | `PID-11` | Patient address | `clear` | no placeholder is meaningful for an address |
 | `PID-12` | County code | `clear` | geography narrows a population fast |
@@ -271,6 +271,10 @@ is a list of positions someone wrote down. It is not:
   method, for one, requires such ages to be aggregated), and the crate does
   no date arithmetic. Add a `clear` rule for those positions where such
   patients can appear;
+- **date parsing.** `first 4` leaves the year only of a date written
+  year-first. `06151961` keeps its month and day
+  ([§3.1](../03-actions/index.md)). Use `clear` for senders that may write
+  dates another way;
 - **leak-free by construction.** `Mask` preserves length. `First(4)` on a
   birth date preserves the year. `Pseudonym` preserves *equality*, which
   is the whole point of it and is also what makes a frequency analysis

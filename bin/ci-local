@@ -152,7 +152,7 @@ if [ "$changed_mode" -eq 1 ]; then
 	eval "$scope"
 	if [ "$changed" != "true" ]; then
 		if [ "$list_only" -eq 1 ]; then
-			echo "mode=$mode changed=true (no changed files; 0 steps)"
+			echo "mode=$mode changed=false (no changed files; 0 steps)"
 		else
 			echo "ci-local: no changed files; nothing to run."
 		fi
@@ -238,6 +238,10 @@ fi
 
 if [ "$rust" = "true" ] || [ "$ci" = "true" ] || [ "$site" = "true" ]; then
 	run_step "cryptography" "$root/bin/check-cryptography"
+fi
+
+if [ "$rust" = "true" ] || [ "$scripts" = "true" ] || [ "$ci" = "true" ] || [ "$site" = "true" ]; then
+	run_step "arithmetic" "$root/bin/check-arithmetic"
 fi
 
 if [ "$docs" = "true" ] || [ "$scripts" = "true" ] || [ "$ci" = "true" ]; then
@@ -350,6 +354,8 @@ if [ "$mode" = "full" ]; then
 		run_step "site examples" "$root/bin/check-site-examples"
 		if command -v cargo-llvm-cov >/dev/null 2>&1; then
 			run_step "coverage" "$root/bin/test-coverage"
+		else
+			echo "ci-local: coverage skipped: cargo-llvm-cov is not installed" >&2
 		fi
 	fi
 

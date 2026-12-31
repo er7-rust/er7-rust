@@ -21,7 +21,7 @@ enforces it. A rule with no test is a bug in this table.
 | D5 | `never_touches_the_delimiter_fields` | `src/redact.rs` |
 | D6 | `null_collapses_the_named_position`, `null_does_not_collapse_a_container_of_only_empty_and_null_leaves` | `src/redact.rs`, `tests/main.rs` |
 | D7 | `applies_rules_in_order` | `src/redact.rs` |
-| D8 | `a_rule_that_matches_nothing_does_nothing`, `cli_warns_about_a_rule_whose_segment_is_nowhere_in_the_input`, `cli_warns_about_a_policy_that_cannot_redact` | `src/redact.rs`, `tests/main.rs` |
+| D8 | `a_rule_that_matches_nothing_does_nothing`, `cli_warns_about_a_rule_whose_segment_is_nowhere_in_the_input`, `cli_warns_about_a_policy_that_cannot_redact`, `cli_warns_about_a_misspelled_segment_name_in_the_input` | `src/redact.rs`, `tests/main.rs` |
 | D9 | `rejecting_by_default_covers_what_no_rule_named`, `a_segment_wide_accept_is_not_narrowed` | `src/redact.rs` |
 | D10 | `every_action_but_pseudonym_is_idempotent`, `a_second_pass_changes_nothing_with_the_sweep_on`, `a_rewritten_segment_name_never_collides_with_existing_or_rule_paths`, `segment_name_redaction_decodes_escapes_and_stays_idempotent`, `a_placeholder_segment_name_survives_a_second_pass`, `each_action_gets_its_own_placeholder_segment_name` | `src/action.rs`, `src/redact.rs`, `tests/main.rs` |
 | D11 | `replacement_text_cannot_break_the_message` | `tests/main.rs` |
@@ -217,15 +217,8 @@ carries exactly one runtime dependency (D16) and, until this crate
 existed, zero development ones, and Criterion's own tree stays out of
 that count.
 
-Measured 2026-08-28: redacting the standard reference `ADT^A08` example
-under the default policy costs about 17.6 µs; a batch of 50 costs about
-793.6 µs, or roughly 15.9 µs/message — consistent with the single-message
-figure, which is the sanity check that matters, since nothing in
-`Redactor::redact` shares state across messages. Rejecting by default
-costs about 9% more than accepting by default on this message, tracking
-the shape of the work: a reject-by-default policy walks and judges every
-leaf, not just the ones a rule names. Full figures, method, and the
-caveats that make them meaningful are in
-[`BENCHMARKS.md`](../../../BENCHMARKS.md) at the workspace root.
+Measured figures, the method, and the caveats that make them meaningful belong
+in [`BENCHMARKS.md`](../../../BENCHMARKS.md) at the workspace root, and only
+there, so that one copy cannot go stale while the other is updated.
 
 This closes [T4](../15-open-tasks/index.md).

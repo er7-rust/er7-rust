@@ -125,6 +125,13 @@ warns, and still succeeds
 that cannot redact anything, such as an empty file. The library does not warn;
 `Policy::rules` and the message give a Rust caller the same facts.
 
+The mistake can also be in the message. Segment names are matched exactly, so
+no `PID` rule reaches a segment sent as ` PID` or `pid`, and an accepting
+policy writes it out unchanged. The CLI warns about that too
+([§10.4](../10-command-line-interface/index.md)). To redact such a segment
+rather than be told about it, reject by default
+([§2.6](#26-the-two-postures-d9)).
+
 The [report](../08-report/index.md) is where this becomes visible: a rule
 that matched nothing contributes no rows, so an empty report means nothing
 was found to redact — which is either good news or a wrong policy, and the

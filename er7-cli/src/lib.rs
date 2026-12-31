@@ -61,7 +61,8 @@ Options:
   -n, --normalize          Rewrite the input as canonical ER7
   -m, --message <N>        Use only the Nth message of the input
   -r, --raw                Show text as sent, without decoding escapes;
-                           not with --normalize
+                           not with --normalize. With --query, control
+                           characters are written as they are
   -t, --terminator <KIND>  Segment terminator for --normalize to write:
                            cr (default), lf, crlf
       --max-bytes <BYTES>  Refuse input larger than BYTES bytes
@@ -615,7 +616,8 @@ fn outline(messages: &[Message], raw: bool, limit: u64) -> Result<String, Exit> 
 
         for segment in segments {
             // The suffix is ASCII. Alignment counts characters, the budget counts bytes.
-            let padding = width.saturating_sub(segment.width);
+            // A label wider than the clamped column gets no padding.
+            let padding = width.max(segment.width).abs_diff(segment.width);
             for (suffix, value) in &segment.fields {
                 charge(segment.prefix.len())?;
                 charge(suffix.len().max(padding))?;

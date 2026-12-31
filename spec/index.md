@@ -45,6 +45,7 @@ specific crate does.
 | [§22 `cargo-dist`](cargo-dist/index.md) | Prebuilt archives, shell and PowerShell installers, and `cargo-binstall` metadata for `er7-cli` and `er7-redact`, built inside the hardened release workflow |
 | [§23 Chocolatey](chocolatey/index.md) | The `er7` Chocolatey package for Windows: archives, `.nuspec` and install script generator, Windows CI verification, and publishing steps |
 | [§24 Scoop](scoop/index.md) | The `er7` Scoop manifest for Windows: archives, `er7.json` generator, Windows CI verification, bucket layout, and publishing steps |
+| [§25 Rust checked arithmetic](rust-checked-arithmetic/index.md) | No panicking, wrapping, or saturating arithmetic, and no invented fallbacks, in production code; `bin/check-arithmetic` enforces RCA-ENF-5 |
 
 ## What belongs here vs. in a crate's own spec
 

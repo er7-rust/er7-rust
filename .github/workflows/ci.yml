@@ -412,6 +412,17 @@ jobs:
           persist-credentials: false
       - run: bin/check-cryptography
 
+  # spec/rust-checked-arithmetic, RCA-ENF-5.
+  arithmetic:
+    name: checked arithmetic
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: bin/check-arithmetic
+
   # deny.toml governs advisories, licenses, bans, and sources — checked
   # against all three workspaces in this repository: the root one,
   # er7-core/fuzz's own [workspace], and er7-rust.github.io/demo's own

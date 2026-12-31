@@ -86,6 +86,10 @@ bin/test-ci-local                # (make test-ci-local): self-tests for ci-chang
 bin/install-hooks                # (make install-hooks): set core.hooksPath=.githooks (multi-mirror dedup)
 ```
 
+`cargo test --workspace` builds no optional feature of the `er7` facade, so
+after changing the facade or what it re-exports, also run
+`cargo test -p er7 --all-features`, as CI does.
+
 `cargo test --workspace` stays the documented gate. Ignored tests stay ignored
 (`--run-ignored only` runs them). The `ci` profile (`-P ci`) is the same without
 retries; retries are off by default so a flaky test is never hidden.
@@ -93,6 +97,10 @@ retries; retries are off by default so a flaky test is never hidden.
 After a lockfile change, run `bin/check-cryptography` (or
 `make check-cryptography`): it fails when a known cryptographic package is
 not named in the [inventory](spec/post-quantum-cryptography/inventory/index.md).
+
+`bin/check-arithmetic` (or `make check-arithmetic`) fails on a
+`saturating_*`, `wrapping_*`, or `overflowing_*` call in production code
+([checked arithmetic](spec/rust-checked-arithmetic/index.md), RCA-ENF-5).
 
 After changing `Containerfile`, `.containerignore`, container scripts, or
 `container-vuln-exceptions.json`, run `bin/check-containers` (or

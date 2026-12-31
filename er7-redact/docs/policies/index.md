@@ -16,7 +16,7 @@ One rule per line: a path, whitespace, an action.
 
 PID-3.1  pseudonym          # keep linkage, lose the record number
 PID-5    replace REDACTED
-PID-7    first 4            # a birth date reduced to its year
+PID-7    first 4            # keeps the year of a year-first date
 PID-11   clear
 PID-19   null               # tell the receiver to clear its copy
 NTE-3    clear
@@ -43,7 +43,7 @@ NTE-3    clear
 | `replace NOT ON FILE` | `NOT ON FILE` | a name, where a placeholder reads better than a blank |
 | `mask` | `*********` | shorthand for `mask *` |
 | `mask X` | `XXXXXXXXX` | a value whose length is wanted and whose content is not |
-| `first 4` | `PATI` | a birth date reduced to its year |
+| `first 4` | `PATI` | a year-first birth date reduced to its year |
 | `last 4` | `1234` | an account number reduced to the digits a human matches on |
 | `pseudonym` | `11a9d74f8a6a54a7` | an identifier that must stay linkable |
 
@@ -188,7 +188,7 @@ summary:
 | ------- | ------ |
 | `PID` | patient and account identifiers, names, birth and death dates, address, county, phones, SSN, driver's licence, mother's identifier, birth place |
 | `NK1` | next of kin and contact person names, mother's maiden name, addresses, phones, identifiers, organization name, birth date and place, SSN |
-| `PV1` | preadmit, visit, and alternate visit numbers, attending, referring, consulting, admitting, and other providers, admit and discharge dates (to the year) |
+| `PV1` | preadmit, visit, and alternate visit numbers, attending, referring, consulting, admitting, and other providers, admit and discharge dates (`first 4`) |
 | `GT1` | guarantor number, names, address, phones, birth date and place, SSN, mother's maiden name, employer, employee ID, contact person |
 | `IN1` | insured's name, birth date, address, policy number, identifier |
 | `IN2` | insured's employee ID, SSN, member number, home phone |
@@ -255,6 +255,10 @@ A one-digit value cannot trigger a match.
 
 The default policy **does** name `PID-7`. Its `first 4` rule can leave
 the birth year visible. Use `clear` where the year must also go.
+
+`first 4` does not read dates. It leaves the year only because HL7® v2 writes a
+date year-first. A sender that writes `06151961` keeps the month and day
+(`0615`), so check how yours write dates, and use `clear` if in doubt.
 
 ## Reviewing a policy
 

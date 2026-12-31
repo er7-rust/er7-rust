@@ -5,7 +5,7 @@
 MSH-7      keep          # the timestamp a test asserts on
 PID-3.1    pseudonym     # keep linkage, lose the record number
 PID-5      replace REDACTED
-PID-7      first 4       # the birth year is enough
+PID-7      first 4       # keeps the year of a year-first date
 PID-11     clear
 PID-13     mask *        # keep the shape of a phone number
 PID-19     null          # tell the receiver to clear its copy

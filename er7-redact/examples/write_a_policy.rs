@@ -24,7 +24,7 @@ fn main() -> Result<(), er7_redact::Error> {
         "
         PID-3.1  pseudonym    # keep linkage, lose the record number
         PID-5    replace REDACTED
-        PID-7    first 4      # the birth year is enough for most tests
+        PID-7    first 4      # keeps the year of a year-first date
         PID-19   clear
         ",
     )?;

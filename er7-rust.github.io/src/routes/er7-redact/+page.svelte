@@ -13,7 +13,7 @@
     { written: 'null', becomes: '""', use: 'telling a receiver to clear its stored value' },
     { written: 'replace REDACTED', becomes: 'REDACTED', use: 'a name, where a placeholder reads better than a blank' },
     { written: 'mask *', becomes: '*********', use: 'a value whose length is wanted and whose content is not' },
-    { written: 'first 4', becomes: 'PATI', use: 'a birth date reduced to its year' },
+    { written: 'first 4', becomes: 'PATI', use: 'a year-first birth date reduced to its year' },
     { written: 'last 4', becomes: '1234', use: 'an account number reduced to the digits a human matches on' },
     { written: 'pseudonym', becomes: '73f419a72093eda0', use: 'an identifier that must stay linkable across messages' },
     { written: '(Rust only)', becomes: 'whatever your function returns', use: 'a real MAC, a lookup table, or a date shift — Action::custom, with no policy-file spelling' }
@@ -309,7 +309,7 @@ er7-redact --policy de-identify.policy message.er7`}</code></pre>
 
 PID-3.1  pseudonym          # keep linkage, lose the record number
 PID-5    replace REDACTED
-PID-7    first 4            # a birth date reduced to its year
+PID-7    first 4            # keeps the year of a year-first date
 PID-11   clear
 NTE-3    clear              # free text, where identifiers hide
 

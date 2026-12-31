@@ -18,6 +18,7 @@ help:
 	@echo 'check-trademarks  enforce the HL7 fair-use rules across the tree'
 	@echo 'check-links       require every relative Markdown link to resolve'
 	@echo 'check-cryptography  require the inventory to name cryptographic packages'
+	@echo 'check-arithmetic  refuse saturating and wrapping calls in production code'
 	@echo 'check-containers  enforce Podman container policy invariants (spec §21)'
 	@echo 'check-apt         verify Debian apt packaging configuration and repository checks (spec §19)'
 	@echo 'check-dist        verify cargo-dist configuration and release plans (spec §22)'
@@ -63,6 +64,11 @@ check-links:
 .PHONY: check-cryptography
 check-cryptography:
 	@bin/check-cryptography
+
+# spec/rust-checked-arithmetic/index.md, RCA-ENF-5.
+.PHONY: check-arithmetic
+check-arithmetic:
+	@bin/check-arithmetic
 
 # spec/containerization-with-podman/images/index.md (rules P1-P10).
 .PHONY: check-containers
