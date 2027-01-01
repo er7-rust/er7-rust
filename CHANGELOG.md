@@ -17,9 +17,6 @@ and never lands in a patch
 
 ## Unreleased
 
-- **`er7`:** typed with no arguments at a terminal, the command prints its help
-  and exits 0, where it used to wait for input. Piped and redirected input is
-  outlined as before.
 - `er7-core`, `serde-er7` and `er7-fake` require Rust 1.99, up from 1.98. No
   release of those three carries this yet.
 - **The query and redaction benchmark figures of 2026-12-27 are withdrawn.**
@@ -121,6 +118,12 @@ and never lands in a patch
   writes text that parses, and reports exactly what changed.
 - CI compares `rust-version` across every workspace member and makes an SBOM
   for each of the six published crates.
+
+## 2027-01-01, `er7-cli` 0.4.1
+
+- **`er7`:** typed with no arguments at a terminal, the command prints its help
+  and exits 0, where it used to wait for input. Piped and redirected input is
+  outlined as before.
 
 ## 2027-01-01, `er7-redact` 0.11.0, `er7-cli` 0.4.0 and `er7` 0.10.0
 

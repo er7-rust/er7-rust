@@ -7,6 +7,13 @@ changed in the code, change by change; this file records what is worth
 telling someone who is not reading diffs. The same material, written for
 readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 
+## 2027-01-01 · er7-cli 0.4.1
+
+Typed with no arguments at a terminal, `er7` now prints its help instead of
+waiting for input. Pipelines behave as before.
+
+**Upgrading:** run `cargo install er7-cli`.
+
 ## 2027-01-01 · er7-redact 0.11.0, er7-cli 0.4.0 and er7 0.10.0
 
 The built-in redaction policy no longer keeps the month and day of a date

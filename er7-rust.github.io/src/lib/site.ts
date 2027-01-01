@@ -36,7 +36,7 @@ export const pendingVersions = {} as const;
 export const version = versions.er7;
 
 /** The separately released er7 command. */
-export const cliVersion = '0.4.0';
+export const cliVersion = '0.4.1';
 
 /**
  * The header ThemePicker's catalog, attribute-based

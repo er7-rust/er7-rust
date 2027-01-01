@@ -159,7 +159,7 @@ bin/container-test
 podman run --rm --user 65532:65532 --read-only --read-only-tmpfs=false \
   --cap-drop=ALL --security-opt=no-new-privileges --network=none \
   --memory=64m --memory-swap=64m --cpus=1 --pids-limit=16 \
-  localhost/er7:0.4.0 fake --seed 1 oru-r01
+  localhost/er7:0.4.1 fake --seed 1 oru-r01
 ```
 
 ### Using the commands

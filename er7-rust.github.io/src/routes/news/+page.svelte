@@ -53,6 +53,16 @@ Henderson. https://er7-rust.github.io`;
 </section>
 
 <section class="section">
+  <h2 class="section-heading-eyebrow">2027-01-01 · er7-cli 0.4.1</h2>
+  <div class="prose">
+    <p>
+      Typed with no arguments at a terminal, <code>er7</code> now prints its help instead of
+      waiting for input. Pipelines behave as before.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading-eyebrow">2027-01-01 · er7-redact 0.11.0 · er7-cli 0.4.0 · er7 0.10.0</h2>
   <div class="prose">
     <p>
