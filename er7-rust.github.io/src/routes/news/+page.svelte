@@ -53,6 +53,25 @@ Henderson. https://er7-rust.github.io`;
 </section>
 
 <section class="section">
+  <h2 class="section-heading-eyebrow">2027-01-01 · er7-redact 0.11.0 · er7-cli 0.4.0 · er7 0.10.0</h2>
+  <div class="prose">
+    <p>
+      The built-in redaction policy no longer keeps the month and day of a date that is not
+      written year-first. A new <code>year</code> action keeps the year of a year-first date and
+      clears anything else. A policy file of your own that says <code>first 4</code> behaves as
+      before, so change those lines to <code>year</code>. <code>er7-redact</code> also warns about
+      a misspelled segment name and about an option that does nothing. All three releases require
+      Rust 1.99.
+    </p>
+    <p>
+      Rust code that matches on every <code>Action</code> needs an arm for <code>Year</code>. If
+      you use the <code>cli</code>, <code>redact</code>, or <code>full</code> feature, update
+      <code>er7</code> to 0.10.
+    </p>
+  </div>
+</section>
+
+<section class="section">
   <h2 class="section-heading-eyebrow">2026-12-29 · er7 0.9.0</h2>
   <div class="prose">
     <p>

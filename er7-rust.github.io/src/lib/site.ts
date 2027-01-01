@@ -30,13 +30,13 @@ export const versions = {
 } as const;
 
 /** Workspace packages awaiting publication. Used only by bin/check-site-examples. */
-export const pendingVersions = {} as const;
+export const pendingVersions = { er7: '0.10.0', 'er7-redact': '0.11.0' } as const;
 
 /** The `er7` version, kept for pages that predate per-crate versions. */
 export const version = versions.er7;
 
 /** The separately released er7 command. */
-export const cliVersion = '0.3.0';
+export const cliVersion = '0.4.0';
 
 /**
  * The header ThemePicker's catalog, attribute-based

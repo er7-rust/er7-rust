@@ -17,39 +17,15 @@ and never lands in a patch
 
 ## Unreleased
 
-- **`er7-redact`: the command warns about a misspelled segment name.** A
-  segment sent as ` PID` or `pid` is reached by no `PID` rule, so the
-  built-in policy wrote the patient's name out and said nothing. The values
-  are still not redacted, and the exit code is still 0; there is now a line on
-  standard error.
-- **`er7-redact`: the built-in policy no longer keeps the month and day of a
-  date that is not written year-first.** `first 4` kept `0615` of
-  `06151961`. A new `year` action keeps the year of a year-first date and
-  clears anything else, and the built-in date rules use it. Breaking:
-  `Action` has a new variant, and reports now say `year`. A policy file that
-  says `first 4` behaves as before, so change those lines to `year`.
-- **`er7`:** `--help` and the specification say that `--query --raw` writes
-  control characters as they are.
+- `er7-core`, `serde-er7` and `er7-fake` require Rust 1.99, up from 1.98. No
+  release of those three carries this yet.
 - **The query and redaction benchmark figures of 2026-12-27 are withdrawn.**
   They were measured on a busy machine. `bin/check-benchmarks` now fails on a
   published interval wider than 20% of its estimate.
-- **`er7-redact`: the command warns about an option that does nothing**, such
-  as `--terminator` with `--report`, or a key that no action uses. The output
-  and the exit code are as before.
-- Every library and binary denies the checked-arithmetic lints outside tests
-  (RCA-ENF-1), and `clippy.toml` bans `unwrap_or_default` and `clamp`
-  (RCA-ENF-2). No behaviour changes.
 - CI and `bin/ci-local` run `bin/check-arithmetic`, which refuses saturating,
   wrapping, and overflowing calls in production code. A change to a tutorial
   that a test includes now runs that test. `bin/ci-local --full` says when it
   skips coverage, and the release workflow warns when it skips a smoke test.
-
-- **Minimum supported Rust version (N-2 policy) raised from 1.98 to 1.99**
-  (current stable is 1.101). `rust-version` bumped in all eight root workspace
-  members, `er7-core/fuzz`, and `er7-rust.github.io/demo`. Breaking under
-  SemVer, so each crate carrying it ships in a minor release rather than a
-  patch; verified with `make ci-minimum-supported-rust-version` on Rust 1.99
-  and 1.100.
 - Coverage checks now reject malformed, duplicate, and incomplete line
   records before reporting a percentage. Local CI runs coverage and
   package self-tests on script and workflow changes without building Rust.
@@ -68,7 +44,6 @@ and never lands in a patch
   Rust examples from packaged library READMEs and the core tutorial.
 - Clarified structural validation, canonical round trips, and the limits
   of redaction in the core documentation and public project descriptions.
-
 - Crate and binary release checks now verify each change to
   `allowed_signers` against the previous list. The binary workflow
   checks the signed tag against the package version in the tagged manifest.
@@ -83,9 +58,6 @@ and never lands in a patch
 - Expanded the Rust API guide and crate selector to cover all six crates.
   The packaged examples now exercise bounded batch reading, structural
   validation, and a synthetic message redacted before a JSON round trip.
-- Enabled release overflow checks for standalone `cargo install` builds of
-  `er7-cli` and `er7-redact`. CI checks the normalized package manifests.
-  The currently published versions, 0.3.0 and 0.10.2, predate this change.
 - Fixed APT staging so unfinished builds cannot add local packages to a
   later release. Verification checks both architectures and compares each
   index entry with its archive. Binary releases generate licence notices
@@ -93,7 +65,6 @@ and never lands in a patch
 - Restored zero Cargo calls for non-Rust changes in `bin/ci-local --changed`.
   Added VS Code reporting tasks and preserved parser source paths when
   debugging with compiler caches installed.
-
 - Added `cargo-dist` (`0.33.1`) configuration (`dist-workspace.toml`,
   `[profile.dist]` inheriting `overflow-checks = true`,
   `bin/install-cargo-dist` with pinned SHA-256 digests, `bin/check-dist`, and
@@ -103,7 +74,6 @@ and never lands in a patch
   both `er7-cli` and `er7-redact` into the hardened
   `.github/workflows/release.yml` workflow without replacing it
   ([`spec/cargo-dist/`](spec/cargo-dist/index.md)).
-
 - Switched Debian and Ubuntu `apt` packaging to `bin/cargo-dist-apt`
   targeting `er7-rust/apt` (<https://er7-rust.github.io/apt>, flat DEB822
   `Suites: ./`, OpenPGP Ed25519 key
@@ -116,7 +86,6 @@ and never lands in a patch
   updated installation docs, `MAINTAINERS.md`, `SECURITY.md`, the
   cryptography inventory, the site, and all four `llms` maps
   ([`spec/apt/`](spec/apt/index.md)).
-
 - Updated workspace `Cargo.lock` (`cc` `1.16.0`, `libc` `0.2.192`,
   `proc-macro2` `1.0.112`, `thiserror` `2.0.24`, and `thiserror-impl`
   `2.0.24`), `er7-core/fuzz/Cargo.lock` (`cc` `1.16.0`, `libc` `0.2.192`),
@@ -149,6 +118,35 @@ and never lands in a patch
   writes text that parses, and reports exactly what changed.
 - CI compares `rust-version` across every workspace member and makes an SBOM
   for each of the six published crates.
+
+## 2027-01-01, `er7-redact` 0.11.0, `er7-cli` 0.4.0 and `er7` 0.10.0
+
+- **`er7-redact`: the built-in policy no longer keeps the month and day of a
+  date that is not written year-first.** `first 4` kept `0615` of
+  `06151961`. A new `year` action keeps the year of a year-first date and
+  clears anything else, and the built-in date rules use it. Breaking:
+  `Action` has a new variant, and reports now say `year`. A policy file that
+  says `first 4` behaves as before, so change those lines to `year`.
+- **`er7-redact`: the command warns about a misspelled segment name.** A
+  segment sent as ` PID` or `pid` is reached by no `PID` rule, so the
+  built-in policy wrote the patient's name out and said nothing. The values
+  are still not redacted, and the exit code is still 0; there is now a line on
+  standard error.
+- **`er7-redact`: the command warns about an option that does nothing**, such
+  as `--terminator` with `--report`, or a key that no action uses. The output
+  and the exit code are as before.
+- **`er7` command:** `--help` and the specification say that `--query --raw` writes
+  control characters as they are.
+- `er7` 0.10.0: the `cli` feature now requires `er7-cli` 0.4, and the `redact`
+  feature now requires `er7-redact` 0.11. **Breaking**, because of the new
+  `Action` variant. With no features, only the minimum Rust version changes.
+- **Breaking:** `er7`, `er7-cli` and `er7-redact` require Rust 1.99, up from
+  1.98 (the N-2 policy; current stable is 1.101).
+- `cargo install er7-cli` and `cargo install er7-redact` now build with release
+  overflow checks. Versions 0.3.0 and 0.10.2 did not.
+- Every library and binary denies the checked-arithmetic lints outside tests
+  (RCA-ENF-1), and `clippy.toml` bans `unwrap_or_default` and `clamp`
+  (RCA-ENF-2). No behaviour changes.
 
 ## 2026-12-29, `er7` 0.9.0
 

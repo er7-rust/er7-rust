@@ -7,6 +7,21 @@ changed in the code, change by change; this file records what is worth
 telling someone who is not reading diffs. The same material, written for
 readers rather than for a repository, is at <https://er7-rust.github.io/news/>.
 
+## 2027-01-01 · er7-redact 0.11.0, er7-cli 0.4.0 and er7 0.10.0
+
+The built-in redaction policy no longer keeps the month and day of a date
+that is not written year-first. Version 0.10.2 kept `0615` of `06151961`.
+A new `year` action keeps the year of a year-first date and clears anything
+else. A policy file of your own that says `first 4` behaves as before, so
+change those lines to `year`. `er7-redact` also warns about a misspelled
+segment name and about an option that does nothing. All three releases
+require Rust 1.99.
+
+**Upgrading:** install the commands with `cargo install er7-cli` and
+`cargo install er7-redact`. Rust code that matches on every `Action` needs
+an arm for `Year`. If you use the `cli`, `redact`, or `full` feature, update
+`er7` to 0.10.
+
 ## 2026-12-29 · er7 0.9.0
 
 The `cli` feature now requires `er7-cli` 0.3, and the `redact` feature now

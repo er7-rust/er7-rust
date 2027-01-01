@@ -5,12 +5,12 @@
 A note disappears from a message. The coverage report still lists it.
 An identifier in the very next line survives. How can both be true?
 
-Run this experiment with [er7-redact 0.10.2](https://crates.io/crates/er7-redact/0.10.2).
+Run this experiment with [er7-redact 0.11.0](https://crates.io/crates/er7-redact/0.11.0).
 It uses an invented message throughout. Keep real messages out of
 fixtures, screenshots, and issue reports, even after redaction.
 
 ```sh
-cargo install er7-redact --locked --version 0.10.2
+cargo install er7-redact --locked --version 0.11.0
 ```
 
 ## Follow two values
