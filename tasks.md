@@ -32,6 +32,28 @@ workspace-level professionalization work only.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Remaining work, 2027-01-01
+
+Released and verified: `er7-redact` 0.11.0, `er7-cli` 0.4.1 and `er7` 0.10.0
+are on crates.io; Homebrew offers `er7` 0.4.1
+([tap tests](https://github.com/er7-rust/homebrew-tap/actions/runs/53174621228)
+passed on all four platforms); the site was deployed at `c7e93a6`.
+
+- [ ] **Maintainer: follow the WinGet request through approval.**
+      [microsoft/winget-pkgs#515470](https://github.com/microsoft/winget-pkgs/pull/515470)
+      is open and offers 0.3.0. Submit the newer version after it merges
+      ([the WinGet checklist](spec/winget/index.md)).
+- [ ] **Re-measure the query and redaction benchmarks on a quiet machine.**
+      The figures of 2026-12-27 stay withdrawn (`BENCHMARKS.md`).
+- [ ] **Maintainer scope: release `er7-core`, `serde-er7` and `er7-fake`.**
+      Their Rust 1.99 requirement and the changes of 2026-12-31 are
+      unreleased (`CHANGELOG.md`, "Unreleased").
+- [ ] **Maintainer decision: merge the audit report.** The branch
+      `audit-2026-12-31` adds `docs/audits/2026-12-31.md` and is not on
+      `main`.
+- [ ] **Maintainer decision: bare `er7-redact` at a terminal.** It waits on
+      standard input, while a bare `er7` now prints help.
+
 ### Local handoff, 2026-12-29
 
 At handoff, `main` has eight local commits from `5b2a181` through
@@ -162,7 +184,8 @@ submission was made in this pass.
       the six workspace archives. Twelve offline self-tests passed.
       A separate Cargo fixture also resolved the local fake generator
       alongside a simulated unpublished core.
-- [ ] **Maintainer scope for the next er7-cli and er7-redact releases.**
+- [x] **Maintainer scope for the next er7-cli and er7-redact releases.**
+      Done 2027-01-01 with `er7-cli` 0.4.0 and `er7-redact` 0.11.0.
       The registry archives for `er7-cli 0.3.0` and `er7-redact 0.10.2`
       predate the standalone release profiles added in `287160f`.
       Choose new versions and release both to ship those profiles.
@@ -190,7 +213,8 @@ submission was made in this pass.
       manifests matched the previous output byte for byte under both
       macOS `sh` and `dash`. The ZIP-only run also passed with `sha256sum`
       and a CRLF checksum list. Both generator self-tests run in local CI.
-- [ ] **Publish Homebrew and submit WinGet for 0.3.0.**
+- [x] **Publish Homebrew and submit WinGet for 0.3.0.** Done 2027-01-01: the tap
+      has since moved to 0.4.1, and the WinGet request is tracked above.
       To regenerate the files, check out the release tag, download the public
       archives, and verify them. Use a fresh directory
       for the bottles and keep the matching formula from the same invocation.
