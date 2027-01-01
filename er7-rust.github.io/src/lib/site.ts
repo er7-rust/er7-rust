@@ -24,13 +24,13 @@ export const links = {
  * with a consumer crate that depends on them, not on the workspace).
  */
 export const versions = {
-  er7: '0.9.0',
-  'er7-redact': '0.10.2',
+  er7: '0.10.0',
+  'er7-redact': '0.11.0',
   'serde-er7': '0.7.1'
 } as const;
 
 /** Workspace packages awaiting publication. Used only by bin/check-site-examples. */
-export const pendingVersions = { er7: '0.10.0', 'er7-redact': '0.11.0' } as const;
+export const pendingVersions = {} as const;
 
 /** The `er7` version, kept for pages that predate per-crate versions. */
 export const version = versions.er7;
