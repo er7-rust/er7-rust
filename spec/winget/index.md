@@ -5,7 +5,8 @@ through [winget](https://learn.microsoft.com/windows/package-manager/), the
 Windows Package Manager.
 
 Status: not available yet. `er7-cli` 0.2.0 is the first release with Windows
-archives; its manifest was submitted to Microsoft on 2026-12-23 and awaits review
+archives. Its manifest was submitted to Microsoft on 2026-12-23, and on
+2027-01-01 the request was updated to 0.3.0. It awaits review
 ([microsoft/winget-pkgs#515470](https://github.com/microsoft/winget-pkgs/pull/515470)).
 
 ## Rules

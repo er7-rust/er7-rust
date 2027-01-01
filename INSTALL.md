@@ -45,9 +45,6 @@ full name `er7-rust/tap/er7` adds this project's
 not work on a machine without it. Update with `brew upgrade er7`. The details
 are in [`spec/homebrew/`](spec/homebrew/index.md).
 
-The formula still installs `er7` 0.2.2, one release behind, which has no
-`--max-outline-bytes` option. Use [cargo](#cargo-any-platform) for 0.3.0.
-
 ### winget (Windows)
 
 **Not available yet.** The package is submitted and
