@@ -37,7 +37,9 @@ er7 fake [OPTIONS] [KIND]
 that name, write `./fake` or `-- fake`.
 
 `FILE` holds one or more messages, or a batch file. `-` or no argument
-reads standard input; `--` ends option parsing so a filename beginning with
+reads standard input. With no arguments at all and a terminal as standard input,
+there is nothing to read, so the command prints its help, as `--help` does, and
+exits 0; piped or redirected input is outlined as before. `--` ends option parsing so a filename beginning with
 `-` can be passed positionally. At most one input may be named: a second
 one, `-` included, is an error rather than a silent replacement of the first.
 

@@ -17,6 +17,9 @@ and never lands in a patch
 
 ## Unreleased
 
+- **`er7`:** typed with no arguments at a terminal, the command prints its help
+  and exits 0, where it used to wait for input. Piped and redirected input is
+  outlined as before.
 - `er7-core`, `serde-er7` and `er7-fake` require Rust 1.99, up from 1.98. No
   release of those three carries this yet.
 - **The query and redaction benchmark figures of 2026-12-27 are withdrawn.**

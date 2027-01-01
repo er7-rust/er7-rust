@@ -83,7 +83,8 @@ Commands:
 
 Arguments:
   [FILE]  Input holding one or more messages, or a batch file;
-          \"-\" or omitted reads standard input
+          \"-\" or omitted reads standard input. With no
+          arguments at a terminal, print this help
 
 Options:
   -q, --query <PATH>       Print the values at an HL7 path such as PID-5.1
@@ -282,9 +283,22 @@ fn utf8(name: &str, value: OsString) -> Result<String, Exit> {
         .or_else(|_| fail(format!("{name} wants UTF-8 text")))
 }
 
+/// A command typed with no arguments at a terminal has no input to read, so it
+/// asks for help (spec §12.1).
+fn help_if_bare(mut arguments: Vec<OsString>, terminal: bool) -> Vec<OsString> {
+    if arguments.len() <= 1 && terminal {
+        arguments.push("--help".into());
+    }
+    arguments
+}
+
 fn parse_args() -> Result<Parsed, Exit> {
     // `args_os`, because a file name need not be UTF-8 (spec C2).
-    let arguments = match Arguments::try_parse_from(std::env::args_os()) {
+    let arguments = help_if_bare(
+        std::env::args_os().collect(),
+        std::io::stdin().is_terminal(),
+    );
+    let arguments = match Arguments::try_parse_from(arguments) {
         Ok(arguments) => arguments,
         Err(e) if matches!(e.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) => {
             return Ok(Parsed::Print(e.render().to_string()));
@@ -869,6 +883,28 @@ fn reorders_text(c: char) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_bare_command_at_a_terminal_asks_for_help() {
+        let arguments = |list: &[&str]| {
+            list.iter()
+                .map(std::ffi::OsString::from)
+                .collect::<Vec<_>>()
+        };
+        let help = super::help_if_bare(arguments(&["er7"]), true);
+        assert_eq!(help, arguments(&["er7", "--help"]));
+        // Piped input is read, and any argument is taken as given.
+        for (list, terminal) in [
+            (&["er7"][..], false),
+            (&["er7", "-"], true),
+            (&["er7", "-n"], true),
+        ] {
+            assert_eq!(
+                super::help_if_bare(arguments(list), terminal),
+                arguments(list)
+            );
+        }
+    }
+
     use super::*;
 
     struct FailingWriter {
